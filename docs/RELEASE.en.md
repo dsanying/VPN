@@ -85,6 +85,7 @@ The Android release keystore must have a local backup outside the repository. Th
     -keyalg RSA -keysize 4096 -validity 10000 -storetype JKS
   ```
 - **Back up**: copy the original `release.jks` to at least two encrypted backup locations outside the repository (for example, an encrypted disk or a password-manager attachment), and store the alias, store password, and key password as separate secret entries. Use the output of `base64 < release.jks` to create or update the `SHADOW_ANDROID_KEYSTORE_BASE64` secret.
+- **Field-proven constraints** (verified during the 2026-12 rebuild): modern keytool produces PKCS12 by default — **the key password must equal the store password** (PKCS12 does not support distinct passwords; keytool silently ignores `-keypass`, and CI signing fails outright when they differ). `SHADOW_ANDROID_KEYSTORE_BASE64` must be **single-line** base64 (macOS `base64` wraps at 76 columns; pipe through `| tr -d '\n'` — the CI validation regex rejects newlines).
 - **Restore**: retrieve `release.jks` from the backup, verify the alias and passwords locally with `keytool -list -keystore release.jks`, then set the repository-external `SHADOW_ANDROID_KEYSTORE` path plus `SHADOW_ANDROID_KEY_ALIAS`, `SHADOW_ANDROID_STORE_PASSWORD`, and `SHADOW_ANDROID_KEY_PASSWORD`. If CI needs the secret again, regenerate the base64 value from that file. If the keystore is lost, upgrade packages for the same application identity can no longer be signed; the application identity must change for a new release.
 
 ## Artifacts
