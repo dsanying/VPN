@@ -90,9 +90,11 @@ export default function NodesPage() {
     [servers, subscriptions, nodeGroups]
   );
   const source = group;
+  // 无来源筛选时也按分组顺序排列(自建 → 自定义组 → 组网 → 各订阅),保证卡片网格按组连续、不跨列混杂;
+  // 勿回退为 config.servers 存储顺序(2026-12 曾回归:订阅顺序与组顺序相反)。
   const sourceNodes = group.length
     ? groups.filter((item) => group.includes(item.id)).flatMap((item) => item.servers)
-    : servers;
+    : groups.flatMap((item) => item.servers);
   const sourceOptions = useMemo(
     () => [
       ...groups.map((item) => ({
