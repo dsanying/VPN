@@ -75,3 +75,20 @@ test('empty or oversized subscriptions fail rather than allowing stored nodes to
     parser.parseSubscriptionContent('中'.repeat(4 * 1024 * 1024), 'group', { allowProviders: true })
   ).rejects.toThrow('体积超过上限');
 });
+
+test('parse failures carry a sanitized body preview for sync diagnostics', async () => {
+  const parser = new PortableSubscriptionParser(jest.fn());
+  const body = '{"code":0,"message":"OK","data":null}  https://user:pass@secret.example.com/sub';
+  const error: Error & { bodyPreview?: string } = await parser
+    .parseSubscriptionContent(body, 'group', { allowProviders: true })
+    .then(
+      () => {
+        throw new Error('expected parse failure');
+      },
+      (failure: Error & { bodyPreview?: string }) => failure
+    );
+  expect(error.message).toContain('解析得到 0 个可用节点');
+  expect(error.bodyPreview).toContain('{"code":0,"message":"OK","data":null}');
+  expect(error.bodyPreview).not.toContain('secret.example.com');
+  expect(error.bodyPreview).not.toContain('user:pass');
+});

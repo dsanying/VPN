@@ -131,6 +131,16 @@ export type TunMtu = 'auto' | number;
 // 订阅配置
 // ============================================================================
 
+/**
+ * 自定义节点组：仅组织无 subscriptionId 的自建节点（endpoint 协议节点恒归组网，不参与）。
+ * 数组顺序即展示顺序（与 subscriptions 数组语义一致）；订阅节点归属仍由订阅 reconcile 决定。
+ */
+export interface NodeGroupConfig {
+  id: string; // 生成 'grp-' + uuid
+  name: string;
+  createdAt: string; // ISO
+}
+
 export interface SubscriptionConfig {
   id: string;
   name: string;
@@ -155,6 +165,17 @@ export interface SubscriptionConfig {
   lastModified?: string;
   // 上次解析含 proxy-providers（Clash provider 型订阅）→ 主正文 304 会掩盖 provider 子资源独立变化 → 不发条件头（保守豁免）。
   hasProviders?: boolean;
+  // 上次同步失败的持久化诊断（拉取/解析失败时写入；成功或 304 提交时清除）。
+  // 节点列表在失败时保留原样（防穿仓），此字段让 UI 无需翻日志即可看到失败原因与响应体预览。
+  lastSyncError?: {
+    at: string;
+    message: string;
+    httpStatus?: number;
+    contentType?: string;
+    bodyPreview?: string;
+    // 从响应体按行业通用键名（message/msg/error/<title>）提取的供应商报错原文（脱敏、仅展示）。
+    upstreamMessage?: string;
+  };
 }
 
 export interface ServerConfig {
@@ -177,6 +198,10 @@ export interface ServerConfig {
   detour?: string;
 
   subscriptionId?: string;
+
+  // 自定义节点组归属（NodeGroupConfig.id）：仅无 subscriptionId 的自建节点有意义；
+  // 带 subscriptionId 的节点携带时加载清洗剥除；指向已删组时清除回落自建默认桶。
+  groupId?: string;
 
   // M1：节点归属的 Clash proxy-provider 名（仅经 proxy-providers 解析的节点有值；内联 proxies / 非 Clash
   // 订阅 / 迁移前存量为 undefined）。用于订阅 partial 失败时按 provider 精确 merge-only——只保留失败 provider
@@ -355,6 +380,9 @@ export interface PendingNodeChanges {
 
 export interface UserConfig {
   subscriptions?: SubscriptionConfig[];
+
+  // 自定义节点组（数组顺序即展示顺序）；旧配置无此字段 = 空数组，无需迁移版本号。
+  nodeGroups?: NodeGroupConfig[];
 
   // 服务器配置
   servers: ServerConfig[];

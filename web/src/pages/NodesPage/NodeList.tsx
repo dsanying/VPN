@@ -53,6 +53,7 @@ function NodeCard({
   const { t } = useTranslation();
   const nodeConfig = useAppStore(state => indexedServer(state.config?.servers, node.id));
   const subscriptions = useAppStore(state => state.config?.subscriptions);
+  const nodeGroups = useAppStore(state => state.config?.nodeGroups);
   const entry = useAppStore(state => state.probeDetails[node.id]?.entry);
   // 来源组名降级为小标签；与共享 NodeIdentity 同源计算，不改变路由身份。
   const group = suppressGroup || !nodeConfig
@@ -60,7 +61,7 @@ function NodeCard({
     : nodeGroupName(nodeConfig, subscriptions, {
         manual: t('common.vocab.manualNodes'),
         mesh: t('common.vocab.meshNetworking'),
-      });
+      }, nodeGroups);
   return (
     <li className="vpn-node-list__item" data-selected={isSelected}>
       <button

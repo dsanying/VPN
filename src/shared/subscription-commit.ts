@@ -52,6 +52,7 @@ export function commitSubscriptionResult(
     if (result.lastModified) subscription.lastModified = result.lastModified;
     // EdgeAudit L1：304 也可能携带新 subscription-userinfo（服务器侧计量独立于正文）→ 一并回写。
     if (result.userInfo) subscription.userInfo = result.userInfo;
+    delete subscription.lastSyncError;
     return { result: unchanged, restartRequired: false };
   }
   if (!Array.isArray(result.servers) || (!result.servers.length && !result.partial))
@@ -88,6 +89,7 @@ export function commitSubscriptionResult(
     subscription.etag = result.etag;
     subscription.lastModified = result.lastModified;
     subscription.hasProviders = result.hasProviders;
+    delete subscription.lastSyncError;
     return {
       result: {
         success: true,
@@ -104,5 +106,6 @@ export function commitSubscriptionResult(
   subscription.etag = result.etag;
   subscription.lastModified = result.lastModified;
   subscription.hasProviders = result.hasProviders;
+  delete subscription.lastSyncError;
   return { result: unchanged, restartRequired: false };
 }

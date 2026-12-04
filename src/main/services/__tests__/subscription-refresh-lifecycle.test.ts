@@ -142,3 +142,54 @@ it('the unified update can prepare a changed group without restarting the active
   expect(apply).not.toHaveBeenCalled();
   expect(config.servers).toHaveLength(1);
 });
+
+describe('subscription reorder persistence', () => {
+  function setup(initialSubs: UserConfig['subscriptions']) {
+    let config = { servers: [], subscriptions: initialSubs } as unknown as UserConfig;
+    const manager = {
+      loadConfig: async () => config,
+      saveConfig: jest.fn(async (next: UserConfig) => {
+        config = next;
+      }),
+    };
+    registerSubscriptionHandlers(
+      { fetchSubscription: async () => ({ notModified: true }) } as never,
+      manager as never
+    );
+    const reorderCalls = jest
+      .mocked(registerIpcHandler)
+      .mock.calls.filter(([channel]) => channel === IPC_CHANNELS.SUBSCRIPTION_REORDER);
+    const handler = reorderCalls[reorderCalls.length - 1][1] as unknown as (
+      event: unknown,
+      args: { orderedIds: string[] }
+    ) => Promise<void>;
+    return { handler, manager, config: () => config };
+  }
+  const sub = (id: string) => ({
+    id,
+    name: id,
+    url: `https://example.com/${id}`,
+    autoUpdate: true,
+    createdAt: '2026-12-01T00:00:00Z',
+  });
+
+  it('reorders subscriptions to the given id order and persists', async () => {
+    const { handler, config } = setup([sub('a'), sub('b'), sub('c')]);
+    await handler({} as never, { orderedIds: ['c', 'a', 'b'] });
+    expect(config().subscriptions!.map((s) => s.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('ignores unknown ids and appends missing subscriptions after the reordered ones', async () => {
+    const { handler, config } = setup([sub('a'), sub('b'), sub('c')]);
+    await handler({} as never, { orderedIds: ['x', 'b'] });
+    expect(config().subscriptions!.map((s) => s.id)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('rejects a malformed order payload without touching configuration', async () => {
+    const { handler, config } = setup([sub('a')]);
+    await expect(handler({} as never, { orderedIds: [42] as unknown as string[] })).rejects.toThrow(
+      'Invalid subscription order'
+    );
+    expect(config().subscriptions!.map((s) => s.id)).toEqual(['a']);
+  });
+});

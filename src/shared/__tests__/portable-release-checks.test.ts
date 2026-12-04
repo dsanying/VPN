@@ -44,7 +44,7 @@ it('manual software and core checks share one flight, verify APK before ready, a
   const first = service.check();
   expect(service.check()).toBe(first);
   const result = await first;
-  expect(ports.read).toHaveBeenCalledTimes(4);
+  expect(ports.read).toHaveBeenCalledTimes(2);
   expect(ports.read.mock.calls.every(([url]) => url.includes('/releases'))).toBe(true);
   expect(ports.prepare).toHaveBeenCalledWith({
     url: asset,

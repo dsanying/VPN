@@ -145,6 +145,43 @@ describe('HIGH-1 + M5 — 0 节点必须 throw（不穿仓）', () => {
     expect(r.servers).toHaveLength(1);
     expect(r.servers[0].protocol).toBe('vless');
   });
+
+  it('空 API 信封（流量用尽）→ 语义化错误 + 携带最新用量', async () => {
+    const log = new FakeLog();
+    const svc = newService(log);
+    const body = JSON.stringify({ code: 0, message: 'OK', data: null });
+    mockFetch.mockResolvedValue(
+      makeResponse({
+        body,
+        headers: {
+          'subscription-userinfo': 'upload=128858769458; download=128858769457; total=257717538915',
+        },
+      })
+    );
+    const error: Error & { userInfo?: unknown } = await svc
+      .fetchSubscription('https://sub.example.com/exhausted', SUB_ID)
+      .then(
+        () => {
+          throw new Error('expected upstream-empty failure');
+        },
+        (failure: Error & { userInfo?: unknown }) => failure
+      );
+    expect(error.message).toContain('上游未下发任何节点');
+    expect(error.message).toContain('流量已用尽');
+    expect(error.userInfo).toMatchObject({ used: 257717538915, total: 257717538915 });
+  });
+
+  it('data 含节点容器的信封不误判 → 走原解析', async () => {
+    const log = new FakeLog();
+    const svc = newService(log);
+    const body = JSON.stringify({
+      code: 0,
+      data: { proxies: [{ name: 'ok', type: 'vless', server: '1.2.3.4', port: 443, uuid: 'u' }] },
+    });
+    mockFetch.mockResolvedValue(makeResponse({ body }));
+    const r = await svc.fetchSubscription('https://sub.example.com/envelope', SUB_ID);
+    expect(r.servers).toHaveLength(1);
+  });
 });
 
 describe('partial → merge-only（reconcile 不删 leftover）', () => {

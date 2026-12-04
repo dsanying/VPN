@@ -3,7 +3,13 @@ import { BRAND_TRAY_PNG, BRAND_TRAY_TEMPLATE_PNG } from '../../shared/brand-icon
 import { Tray, Menu, nativeImage, BrowserWindow, app, MenuItemConstructorOptions } from 'electron';
 import { LogManager } from './LogManager';
 import { releaseWindowMemory } from './window-memory';
-import { ServerConfig, ProxyMode, ProxyModeType, SubscriptionConfig } from '../../shared/types';
+import {
+  ServerConfig,
+  ProxyMode,
+  ProxyModeType,
+  SubscriptionConfig,
+  NodeGroupConfig,
+} from '../../shared/types';
 import { groupServersBySubscription } from '../../shared/server-grouping';
 import { sortServersByLatency } from '../../shared/server-latency-sort';
 import { mt } from '../i18n';
@@ -54,6 +60,7 @@ export interface TrayMenuData {
   hasError?: boolean;
   servers: ServerConfig[];
   subscriptions?: SubscriptionConfig[];
+  nodeGroups?: NodeGroupConfig[];
   selectedServerId: string | null;
   proxyMode: ProxyMode;
   proxyModeType: ProxyModeType;
@@ -85,6 +92,7 @@ export class TrayManager implements ITrayManager {
   private hasError: boolean = false;
   private servers: ServerConfig[] = [];
   private subscriptions: SubscriptionConfig[] = [];
+  private nodeGroups: NodeGroupConfig[] = [];
   private selectedServerId: string | null = null;
   private proxyMode: ProxyMode = 'smart';
   private proxyModeType: ProxyModeType = 'tun';
@@ -233,6 +241,7 @@ export class TrayManager implements ITrayManager {
       hasError: this.hasError,
       servers: this.servers,
       subscriptions: this.subscriptions,
+      nodeGroups: this.nodeGroups,
       selectedServerId: this.selectedServerId,
       proxyMode: this.proxyMode,
       proxyModeType: this.proxyModeType,
@@ -251,6 +260,7 @@ export class TrayManager implements ITrayManager {
     this.hasError = !!data.hasError;
     this.servers = data.servers;
     this.subscriptions = data.subscriptions || [];
+    this.nodeGroups = data.nodeGroups || [];
     this.selectedServerId = data.selectedServerId;
     this.proxyMode = data.proxyMode;
     this.proxyModeType = data.proxyModeType;
@@ -289,10 +299,15 @@ export class TrayManager implements ITrayManager {
       const label = `${nodeDisplayName(
         name,
         this.nodeRegions[server.id],
-        nodeGroupName(server, data.subscriptions, {
-          manual: mt('trayCustomNodes'),
-          mesh: mt('trayMesh'),
-        })
+        nodeGroupName(
+          server,
+          data.subscriptions,
+          {
+            manual: mt('trayCustomNodes'),
+            mesh: mt('trayMesh'),
+          },
+          data.nodeGroups
+        )
       )}${suffix}`;
       return {
         label,
@@ -313,7 +328,9 @@ export class TrayManager implements ITrayManager {
         enabled: false,
       });
     } else {
-      const groups = groupServersBySubscription(data.servers, data.subscriptions);
+      const groups = groupServersBySubscription(data.servers, data.subscriptions, {
+        nodeGroups: data.nodeGroups,
+      });
       if (groups.length <= 1) {
         // 单一来源：平铺
         sortNodes(data.servers).forEach((s) => serverSubmenu.push(buildServerItem(s)));

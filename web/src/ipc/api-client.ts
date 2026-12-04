@@ -25,6 +25,7 @@ import type {
   InvalidNodeInfo,
   ImportParseResult,
   PendingNodeChanges,
+  NodeGroupConfig,
 } from '@shared/types';
 import type {
   UnlockSnapshot,
@@ -735,6 +736,10 @@ export const subscriptionApi = {
     return ipcClient.invoke(IPC_CHANNELS.SUBSCRIPTION_DELETE, { subscriptionId });
   },
 
+  async reorder(orderedIds: string[]): Promise<void> {
+    return ipcClient.invoke(IPC_CHANNELS.SUBSCRIPTION_REORDER, { orderedIds });
+  },
+
   async updateServers(subscriptionId: string): Promise<{
     success: boolean;
     addedServers: number;
@@ -752,6 +757,21 @@ export const subscriptionApi = {
    */
   async preview(url: string): Promise<SubscriptionPreviewResult> {
     return ipcClient.invoke(IPC_CHANNELS.SUBSCRIPTION_PREVIEW, { url });
+  },
+};
+
+/** 自定义节点组 API：仅组织无 subscriptionId 的自建节点；删除组不删节点（回落自建桶）。 */
+export const nodeGroupApi = {
+  async add(name: string): Promise<NodeGroupConfig> {
+    return ipcClient.invoke(IPC_CHANNELS.NODE_GROUP_ADD, { name });
+  },
+
+  async rename(id: string, name: string): Promise<void> {
+    return ipcClient.invoke(IPC_CHANNELS.NODE_GROUP_RENAME, { id, name });
+  },
+
+  async delete(id: string): Promise<void> {
+    return ipcClient.invoke(IPC_CHANNELS.NODE_GROUP_DELETE, { id });
   },
 };
 
@@ -936,6 +956,7 @@ export const api = {
   update: updateApi,
   coreUpdate: coreUpdateApi,
   subscription: subscriptionApi,
+  nodeGroup: nodeGroupApi,
   localImport: localImportApi,
   backup: backupApi,
   diagnostic: diagnosticApi,

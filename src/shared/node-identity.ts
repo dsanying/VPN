@@ -1,5 +1,5 @@
 import { normalizeCountryCode } from './country';
-import type { ServerConfig, SubscriptionConfig } from './types';
+import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from './types';
 import { groupServersBySubscription } from './server-grouping';
 import type { NodeProbeDetails } from './speed-test';
 
@@ -42,9 +42,10 @@ export function nodeDisplayName(name: string, countryCode: unknown, groupName?: 
 export function nodeGroupName(
   node: ServerConfig,
   subscriptions: SubscriptionConfig[] | undefined,
-  labels: { manual: string; mesh: string }
+  labels: { manual: string; mesh: string },
+  nodeGroups?: NodeGroupConfig[]
 ): string {
-  const group = groupServersBySubscription([node], subscriptions)[0];
+  const group = groupServersBySubscription([node], subscriptions, { nodeGroups })[0];
   return group.isManual ? labels.manual : group.isMesh ? labels.mesh : group.name;
 }
 /** Routing labels may contain IDs or names. Ambiguous names must not borrow another node's region. */

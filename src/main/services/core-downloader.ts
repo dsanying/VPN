@@ -1,6 +1,5 @@
 import { fetchPublisherReleases } from './github-release-source';
 import { readPublisherResponse } from './github-release-network';
-import { desktopReleaseCatalogState } from './release-catalog-state';
 /**
  * sing-box 内核更新的「网络获取」职责（从 CoreUpdateService 抽出）：
  * 拉 release 列表 / 挑选平台资产 / 下载（含停滞看门狗 + 完整性校验 + 镜像回退）/ 解压定位可执行文件。
@@ -65,10 +64,8 @@ export class CoreDownloader {
 
   async fetchReleases(): Promise<any[]> {
     const session = await this.updateSession();
-    return fetchPublisherReleases(
-      'SagerNet/sing-box',
-      (url, accept, signal) => readPublisherResponse(url, accept, session, signal),
-      desktopReleaseCatalogState()
+    return fetchPublisherReleases('SagerNet/sing-box', (url, accept, signal) =>
+      readPublisherResponse(url, accept, session, signal)
     );
   }
 

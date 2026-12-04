@@ -23,10 +23,11 @@ export function NodeIdentity({
   const { t } = useTranslation();
   const node = useAppStore(state => indexedServer(state.config?.servers, nodeId));
   const subscriptions = useAppStore(state => state.config?.subscriptions);
+  const nodeGroups = useAppStore(state => state.config?.nodeGroups);
   const { code } = useNodeRegion(nodeId);
   const prefix = groupName ?? (node ? nodeGroupName(node, subscriptions, {
     manual: t('common.vocab.manualNodes'), mesh: t('common.vocab.meshNetworking'),
-  }) : undefined);
+  }, nodeGroups) : undefined);
   const identity = nodeDisplayIdentity(name, code, prefix);
   return (
     <AtomicValue text={identity.text} className={['ds-node-identity', className].filter(Boolean).join(' ')}>

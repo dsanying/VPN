@@ -1,6 +1,6 @@
 import type { ImportParseResult, ImportFormat, ServerConfig } from './types';
 import { ProtocolParser, type IProtocolParser } from './protocol-parser';
-import { decodeBase64Utf8 } from './portable-codec';
+import { decodeBase64Utf8, normalizeSubscriptionInput } from './portable-codec';
 import {
   CLASH_PROBE_RE,
   tryLoadClashDoc,
@@ -27,7 +27,8 @@ export class PortableImportParser {
     private readonly logger: SubscriptionParserLogger = { addLog: () => undefined }
   ) {}
   async parseLocalContent(text: string): Promise<ImportParseResult> {
-    const trimmed = (text || '').trim();
+    // 入口归一化:剥 BOM + CR 折叠(Windows 文件/剪贴板兼容,详见 portable-codec)。
+    const trimmed = normalizeSubscriptionInput(text || '').trim();
     // 体积闸（与网络订阅 MAX_BODY_BYTES 同口径）：防超大文件 / YAML 锚点炸弹经 IPC 进主进程 OOM。
     if (new TextEncoder().encode(trimmed).byteLength > PortableImportParser.MAX_BODY_BYTES) {
       throw new Error('导入内容过大');

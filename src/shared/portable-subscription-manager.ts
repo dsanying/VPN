@@ -4,11 +4,14 @@ import { commitSubscriptionResult, type SubscriptionCommitResult } from './subsc
 import {
   createHostTextRequester,
   isRetryableHostTextError,
+  type HostTextResponse,
   type HostTextTransport,
 } from './host-text-request';
 import { requestSubscription } from './subscription-request';
 import { classifySubscriptionError, type SubscriptionPreviewResult } from './subscription-preview';
 import { parseSubscriptionUserInfo } from './subscription-usage';
+import { buildLastSyncError } from './subscription-sync-error';
+import { enrichUpstreamEmpty, unwrapNestedContainer } from './subscription-upstream-empty';
 
 /** Durable business orchestration. Native hosts supply network facts and post-commit work. */
 export class PortableSubscriptionManager {
@@ -107,14 +110,43 @@ export class PortableSubscriptionManager {
     existing?.abort.abort();
     const abort = new AbortController();
     const task = (async () => {
-      const response = await this.fetch(source.url, abort.signal);
-      const parser = new PortableSubscriptionParser(
-        async (url, signal) => (await this.fetch(url, signal)).body
-      );
-      const parsed = await parser.parseSubscriptionContent(response.body.trim(), id, {
-        allowProviders: true,
-      });
-      if (abort.signal.aborted) throw new DOMException('请求已取消', 'AbortError');
+      let parsed!: Awaited<ReturnType<PortableSubscriptionParser['parseSubscriptionContent']>>;
+      let headers!: HostTextResponse['headers'];
+      let usage: ReturnType<typeof parseSubscriptionUserInfo>;
+      try {
+        const response = await this.fetch(source.url, abort.signal);
+        headers = response.headers;
+        usage = parseSubscriptionUserInfo(headers['subscription-userinfo'] ?? null);
+        const body = response.body.trim();
+        // 信封 data 内含节点配置（机场把 Clash/sing-box 包进 data）→ 解包后继续原解析，不误报；
+        // 空内容（任何形态）由解析器统一抛 EmptySubscriptionContentError，catch 统一归一为语义化错误。
+        const unwrapped = unwrapNestedContainer(body);
+        const parser = new PortableSubscriptionParser(
+          async (url, signal) => (await this.fetch(url, signal)).body
+        );
+        parsed = await parser.parseSubscriptionContent(unwrapped ?? body, id, {
+          allowProviders: true,
+        });
+        if (abort.signal.aborted) throw new DOMException('请求已取消', 'AbortError');
+      } catch (error) {
+        // 失败诊断持久化（仅拉取/解析阶段；节点保留原样，防穿仓）：写盘失败阶段不得再改配置，
+        // 否则破坏「durable write 失败保留原配置」不变量。订阅被并发删除时静默放弃。
+        // 结构化「空内容」→ 用标准用量头归一为语义化错误；本次响应若携带用量头则一并回写
+        //（流量用尽时用户能看到最新余量，而非冻结在旧值）。
+        if (!abort.signal.aborted) {
+          const enriched = enrichUpstreamEmpty(error, usage);
+          await this.config
+            .update((draft) => {
+              const live = draft.subscriptions?.find((group) => group.id === id);
+              if (live && live.url === source.url) {
+                live.lastSyncError = buildLastSyncError(enriched, new Date().toISOString());
+                if (usage) live.userInfo = usage;
+              }
+            })
+            .catch(() => undefined);
+        }
+        throw error;
+      }
       let committed!: ReturnType<typeof commitSubscriptionResult>;
       await this.config.update((draft) => {
         if (abort.signal.aborted) throw new DOMException('请求已取消', 'AbortError');
@@ -123,9 +155,9 @@ export class PortableSubscriptionManager {
           source,
           {
             ...parsed,
-            userInfo: parseSubscriptionUserInfo(response.headers['subscription-userinfo'] ?? null),
-            etag: response.headers.etag,
-            lastModified: response.headers['last-modified'],
+            userInfo: usage,
+            etag: headers.etag,
+            lastModified: headers['last-modified'],
             // This host always fetches fresh content. Provider resources cannot be hidden by a 304.
             hasProviders: parsed.servers.some((server) => server.providerName !== undefined),
           },

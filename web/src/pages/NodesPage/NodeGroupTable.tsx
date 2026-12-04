@@ -5,10 +5,10 @@ import {
   SyncOutlined,
   EyeOutlined,
 } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Form, Input, Modal, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SubscriptionConfig, ServerConfig } from '@shared/types';
+import type { NodeGroupConfig, SubscriptionConfig, ServerConfig } from '@shared/types';
 import type {
   SubscriptionConnectivity,
   SubscriptionLinkProbe,
@@ -21,7 +21,6 @@ import {
   IconButton,
   columnWidth,
   buildTablePagination,
-  HelpTip,
   Popconfirm,
   ResponsiveActions,
   Stack,
@@ -32,32 +31,120 @@ import { SubscriptionQuota } from '@/components/vpn/SubscriptionQuota';
 import { api } from '@/ipc';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import {
-  formatDate,
   formatDateTimeMinute,
-  formatClockMinute,
   formatMonthDayTime,
+  formatClockMinute,
+  formatDate,
   now,
   parseServerTime,
 } from '@/utils/dateTime';
 import { formatNumber } from '@/utils/number';
+import { theme } from 'antd';
+import type { SubscriptionSyncError } from '@shared/subscription-sync-error';
 
-type GroupRow = { id: string; name: string; count: number; subscription?: SubscriptionConfig };
+type GroupRow = {
+  id: string;
+  name: string;
+  count: number;
+  subscription?: SubscriptionConfig;
+  customGroup?: NodeGroupConfig;
+};
+
+/**
+ * 上次同步失败的诊断入口（失败不删节点，节点保留原样）。
+ * 行内只放一行红色摘要 + 「详情」入口；完整诊断（服务商提示、响应体）点击弹窗展示，不撑破表格列宽。
+ */
+function SyncErrorNote({ error, groupName }: { error: SubscriptionSyncError; groupName: string }) {
+  const { t } = useTranslation();
+  const { token } = theme.useToken();
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ minWidth: 0 }} role="status">
+      <Stack direction="row" gap="tight" align="center">
+        <span
+          style={{
+            color: token.colorError,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            minWidth: 0,
+          }}
+        >
+          {t('vpn.syncFailedAt', { time: formatDateTimeMinute(error.at) })}: {error.message}
+        </span>
+        <Button type="link" size="small" style={{ padding: 0, flex: 'none' }} onClick={() => setOpen(true)}>
+          {t('vpn.syncDetails')}
+        </Button>
+      </Stack>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        footer={null}
+        title={t('vpn.syncFailedTitle', { name: groupName })}
+        width={560}
+      >
+        <Stack direction="column" gap="control">
+          <Stack direction="column" gap="tight">
+            <Typography.Text type="secondary">
+              {t('vpn.syncFailedAt', { time: formatDateTimeMinute(error.at) })}
+            </Typography.Text>
+            <Typography.Text style={{ color: token.colorError }}>{error.message}</Typography.Text>
+            <Typography.Text type="secondary">{t('vpn.syncKeptNodes')}</Typography.Text>
+          </Stack>
+          {error.upstreamMessage ? (
+            <div>
+              <Typography.Text type="secondary">{t('vpn.syncUpstreamMessage')}</Typography.Text>
+              <div>{error.upstreamMessage}</div>
+            </div>
+          ) : null}
+          {error.bodyPreview ? (
+            <div>
+              <Typography.Text type="secondary">{t('vpn.syncResponseBody')}</Typography.Text>
+              <pre
+                style={{
+                  margin: '4px 0 0',
+                  padding: 8,
+                  borderRadius: 6,
+                  background: token.colorFillQuaternary,
+                  fontSize: 12,
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  maxHeight: 200,
+                  overflow: 'auto',
+                }}
+              >
+                {error.bodyPreview}
+              </pre>
+            </div>
+          ) : null}
+        </Stack>
+      </Modal>
+    </div>
+  );
+}
+
 export function NodeGroupTable({
   servers,
   subscriptions,
+  nodeGroups,
   updating,
   refresh,
   edit,
   remove,
   viewNodes,
+  reorder,
+  reload,
 }: {
   servers: ServerConfig[];
   subscriptions: SubscriptionConfig[];
+  nodeGroups: NodeGroupConfig[];
   updating: string[];
   refresh: (id: string) => void;
   edit: (subscription: SubscriptionConfig) => void;
   remove: (id: string) => Promise<void>;
   viewNodes: (id: string) => void;
+  reorder: (orderedIds: string[]) => Promise<void>;
+  reload: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [checking, setChecking] = useState<string[]>([]);
@@ -65,13 +152,14 @@ export function NodeGroupTable({
     Record<string, { url: string; value: Partial<SubscriptionConnectivity> }>
   >({});
   const [loadError, setLoadError] = useState<unknown>();
-  const [pendingRoutes, setPendingRoutes] = useState<Record<string, string[]>>({});
+  const [pending, setPending] = useState<string[]>([]);
+  const [renaming, setRenaming] = useState<NodeGroupConfig>();
   const startedRef = useRef<Record<string, number>>({});
-  const pendingRef = useRef<Record<string, string[]>>({});
   const busy = useRef(new Set<string>());
   useEffect(() => {
     let disposed = false;
     let eventSeen = false;
+    // 只展示「当前网络」一条结果：强制直连探针属于后台同步路径选择，不再对用户展示双结果。
     const apply = (records: Record<string, SubscriptionConnectivity>) => {
       if (!disposed) setLoadError(undefined);
       if (!disposed)
@@ -112,15 +200,18 @@ export function NodeGroupTable({
         return;
       eventSeen = true;
       if (event.startedAt !== undefined) startedRef.current[event.subscriptionId] = event.startedAt;
-      pendingRef.current = {
-        ...pendingRef.current,
-        [event.subscriptionId]: event.route
-          ? (pendingRef.current[event.subscriptionId] ?? []).filter(
-              (route) => route !== event.route
-            )
-          : ['direct', 'current'],
-      };
-      setPendingRoutes(pendingRef.current);
+      // 探针进度只驱动「检测中」态：任一路径在途即 pending（后台仍双路径并发，进度原样驱动状态）。
+      setPending((old) => {
+        const active =
+          event.startedAt !== undefined || (event.route && !event.probe) || !event.route;
+        const has = old.includes(event.subscriptionId);
+        if (active && !has) return [...old, event.subscriptionId];
+        if (!active && has && event.probe) {
+          // 单条路径结果到达只代表部分完成；真正完成由 measurements 事件确认，这里不提前摘除。
+          return old;
+        }
+        return old;
+      });
       if (event.route && event.probe)
         setResults((old) => ({
           ...old,
@@ -148,11 +239,12 @@ export function NodeGroupTable({
   const groups = groupServersBySubscription(
     servers.filter((server) => !isSubscriptionNotice(server.name)),
     subscriptions,
-    { includeEmptySubscriptions: true }
+    { includeEmptySubscriptions: true, nodeGroups }
   );
   const subscriptionsById = new Map(
     subscriptions.map((subscription) => [subscription.id, subscription])
   );
+  const customGroupsById = new Map(nodeGroups.map((group) => [group.id, group]));
   const rows: GroupRow[] = groups.map((group) => ({
     id: group.id,
     name: group.isManual
@@ -161,14 +253,17 @@ export function NodeGroupTable({
         ? t('common.vocab.meshNetworking')
         : group.name,
     count: group.servers.length,
-    subscription: group.isManual || group.isMesh ? undefined : subscriptionsById.get(group.id),
+    subscription:
+      group.isManual || group.isMesh || group.isCustomGroup
+        ? undefined
+        : subscriptionsById.get(group.id),
+    customGroup: group.isCustomGroup ? customGroupsById.get(group.id) : undefined,
   }));
   const check = async (subscription: SubscriptionConfig) => {
     if (busy.current.has(subscription.id)) return;
     busy.current.add(subscription.id);
     setChecking((old) => [...old, subscription.id]);
-    pendingRef.current = { ...pendingRef.current, [subscription.id]: ['direct', 'current'] };
-    setPendingRoutes(pendingRef.current);
+    setPending((old) => [...old, subscription.id]);
     try {
       const value = await api.subscription.checkConnectivity(subscription.id);
       setResults((old) => ({ ...old, [subscription.id]: { url: subscription.url, value } }));
@@ -176,26 +271,34 @@ export function NodeGroupTable({
     } catch (error) {
       notifyActionFailed('checkConnectivity', error);
     } finally {
-      pendingRef.current = { ...pendingRef.current, [subscription.id]: [] };
-      setPendingRoutes(pendingRef.current);
+      setPending((old) => old.filter((id) => id !== subscription.id));
       busy.current.delete(subscription.id);
       setChecking((old) => old.filter((id) => id !== subscription.id));
     }
   };
-  const probeText = (probe?: SubscriptionLinkProbe) => {
+  // 删除自定义组：组内节点不删（主进程清除 groupId 回落自建桶），文案在 Popconfirm 已明确。
+  const deleteGroup = async (group: NodeGroupConfig) => {
+    try {
+      await api.nodeGroup.delete(group.id);
+      await reload();
+      notifyActionSuccess('delete');
+    } catch (error) {
+      notifyActionFailed('delete', error);
+    }
+  };
+  // 连通性语义纠偏:链路探测只证明服务器 HTTP 可达——订阅 2 类故障(流量用尽返回 200 空数据)
+  // 会显示「可访问 · HTTP 200」误导用户以为一切正常。叠加同步状态:链路通但最近同步失败 → 警告口径。
+  const probeText = (probe: SubscriptionLinkProbe | undefined, syncFailed: boolean) => {
     if (!probe) return t('vpn.untested');
-    if (probe.status === 'reachable') return t('vpn.linkReachable', { status: probe.httpStatus });
+    if (probe.status === 'reachable')
+      return syncFailed
+        ? t('vpn.linkReachableSyncFailed', { status: probe.httpStatus })
+        : t('vpn.linkReachable', { status: probe.httpStatus });
     if (probe.status === 'http-error') return t('vpn.linkHttpError', { status: probe.httpStatus });
     if (probe.status === 'timeout') return t('errors.connectionTimeout');
     if (probe.status === 'unavailable') return t('common.vocab.directRouteUnavailable');
     return t('vpn.networkFailure');
   };
-  const title = (label: string, hint: string) => (
-    <Stack direction="row" gap="control">
-      <span>{label}</span>
-      <HelpTip title={hint} />
-    </Stack>
-  );
   return (
     <Stack direction="column" gap="block">
       {loadError ? (
@@ -223,9 +326,26 @@ export function NodeGroupTable({
       <TablePanel>
         <Table<GroupRow>
           rowKey="id"
-          orderBy={(row) => row.name}
           dataSource={rows}
           pagination={buildTablePagination()}
+          sortable={{
+            handleLabel: t('vpn.groupReorder'),
+            onMove: async (_record, from, to) => {
+              // 拖动重排分组顺序（自定义组与订阅行可混排）。from/to 是表格全局行索引（含自建/组网行）——
+              // 起点或目标不是可排序行（自建/组网桶固定在前）→ 忽略；否则在可排序 id 子序列内移动，
+              // 以完整混合 id 序列提交（主进程按类型拆分重排 nodeGroups 与 subscriptions 两个数组）。
+              const movable = (row: GroupRow) => row.subscription || row.customGroup;
+              const fromRow = rows[from];
+              const toRow = rows[to];
+              if (!fromRow || !toRow || !movable(fromRow) || !movable(toRow)) return;
+              const ids = rows.filter(movable).map((row) => row.id);
+              const fromIndex = ids.indexOf(fromRow.id);
+              const toIndex = ids.indexOf(toRow.id);
+              if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+              ids.splice(toIndex, 0, ids.splice(fromIndex, 1)[0]);
+              await reorder(ids);
+            },
+          }}
           columns={[
             {
               title: t('common.vocab.name'),
@@ -233,6 +353,9 @@ export function NodeGroupTable({
               render: (_, row) => (
                 <Stack direction="column" gap="control">
                   <AtomicValue text={row.name} />
+                  {row.subscription?.lastSyncError ? (
+                    <SyncErrorNote error={row.subscription.lastSyncError} groupName={row.name} />
+                  ) : null}
                   {row.subscription?.lastUpdated ? (
                     <span>
                       {t('common.actions.update')}:{' '}
@@ -258,7 +381,7 @@ export function NodeGroupTable({
             {
               title: t('vpn.groupQuota'),
               key: 'quota',
-              width: columnWidth.text,
+              width: 220,
               render: (_, row) =>
                 row.subscription ? (
                   <Stack direction="column" gap="control">
@@ -273,35 +396,30 @@ export function NodeGroupTable({
                     {!row.subscription.userInfo ? t('vpn.quotaNotProvided') : null}
                   </Stack>
                 ) : (
-                  t('vpn.notApplicable')
+                  <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>
                 ),
             },
             {
               title: t('common.vocab.connectivity'),
               key: 'connectivity',
-              width: columnWidth.code,
+              width: 180,
               render: (_, row) => {
-                if (!row.subscription) return t('vpn.notApplicable');
+                if (!row.subscription) return <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>;
                 const result = results[row.id];
                 const value = result?.url === row.subscription.url ? result.value : undefined;
+                const current = value?.current;
                 return (
-                  <Stack direction="column" gap="control">
-                    {(['direct', 'current'] as const).map((path) => (
-                      <Stack direction="column" gap="tight" key={path}>
-                        {title(
-                          t(path === 'direct' ? 'vpn.linkDirect' : 'common.vocab.currentNetwork'),
-                          t(path === 'direct' ? 'vpn.linkDirectHint' : 'vpn.linkCurrentHint')
-                        )}
-                        <AtomicValue
-                          text={
-                            pendingRoutes[row.id]?.includes(path)
-                              ? t('vpn.availability.checking')
-                              : probeText(value?.[path])
-                          }
-                        />
-                      </Stack>
-                    ))}
-                    {value?.checkedAt ? <span>{formatDateTimeMinute(value.checkedAt)}</span> : null}
+                  <Stack direction="column" gap="tight">
+                    <AtomicValue
+                      text={
+                        pending.includes(row.id) || checking.includes(row.id)
+                          ? t('vpn.availability.checking')
+                          : probeText(current, !!row.subscription.lastSyncError)
+                      }
+                    />
+                    {value?.checkedAt ? (
+                      <span>{formatDateTimeMinute(value.checkedAt)}</span>
+                    ) : null}
                   </Stack>
                 );
               },
@@ -309,26 +427,29 @@ export function NodeGroupTable({
             {
               title: t('common.vocab.operations'),
               key: 'action',
-              width: columnWidth.actions(1, 4),
+              width: 240,
               render: (_, row) =>
                 row.subscription ? (
                   <ResponsiveActions>
-                    <Button icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
                       {t('common.actions.view')}
                     </Button>
                     <IconButton
+                      size="small"
                       icon={<LinkOutlined aria-hidden />}
                       label={t('vpn.linkCheck')}
                       loading={checking.includes(row.id)}
                       onClick={() => void check(row.subscription!)}
                     />
                     <IconButton
+                      size="small"
                       icon={<SyncOutlined aria-hidden />}
                       label={t('common.actions.sync')}
                       loading={updating.includes(row.id)}
                       onClick={() => refresh(row.id)}
                     />
                     <IconButton
+                      size="small"
                       icon={<EditOutlined aria-hidden />}
                       label={t('common.actions.edit')}
                       onClick={() => edit(row.subscription!)}
@@ -338,23 +459,105 @@ export function NodeGroupTable({
                       description={t('vpn.deleteGroupImpact', { name: row.name, count: row.count })}
                       onConfirm={() => remove(row.id)}
                     >
-                      <IconButton
-                        icon={<DeleteOutlined aria-hidden />}
-                        label={t('common.actions.delete')}
-                        color="danger"
-                        variant="outlined"
-                      />
+                      <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
+                    </Popconfirm>
+                  </ResponsiveActions>
+                ) : row.customGroup ? (
+                  <ResponsiveActions>
+                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+                      {t('common.actions.view')}
+                    </Button>
+                    <IconButton
+                      size="small"
+                      icon={<EditOutlined aria-hidden />}
+                      label={t('common.actions.edit')}
+                      onClick={() => setRenaming(row.customGroup!)}
+                    />
+                    <Popconfirm
+                      title={t('common.confirm.execute')}
+                      description={t('vpn.deleteCustomGroupImpact', {
+                        name: row.name,
+                        count: row.count,
+                      })}
+                      onConfirm={() => void deleteGroup(row.customGroup!)}
+                    >
+                      <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
                     </Popconfirm>
                   </ResponsiveActions>
                 ) : (
-                  <Button icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
-                    {t('common.actions.view')}
-                  </Button>
+                  <ResponsiveActions>
+                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+                      {t('common.actions.view')}
+                    </Button>
+                  </ResponsiveActions>
                 ),
             },
           ]}
         />
       </TablePanel>
+      <NodeGroupNameModal
+        key={renaming?.id ?? 'closed'}
+        open={!!renaming}
+        title={t('vpn.renameNodeGroup')}
+        initialName={renaming?.name ?? ''}
+        onCancel={() => setRenaming(undefined)}
+        onSubmit={async (name) => {
+          if (!renaming) return;
+          try {
+            await api.nodeGroup.rename(renaming.id, name);
+            await reload();
+            notifyActionSuccess('save');
+            setRenaming(undefined);
+          } catch (error) {
+            notifyActionFailed('save', error);
+          }
+        }}
+      />
     </Stack>
+  );
+}
+
+/** 自定义节点组名称弹窗（新建/重命名共用）：单字段就地编辑，重名/空名由主进程拒绝并走通知。 */
+export function NodeGroupNameModal({
+  open,
+  title,
+  initialName,
+  onCancel,
+  onSubmit,
+}: {
+  open: boolean;
+  title: string;
+  initialName?: string;
+  onCancel: () => void;
+  onSubmit: (name: string) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<{ name: string }>();
+  return (
+    <Modal
+      open={open}
+      title={title}
+      okText={t('common.actions.save')}
+      cancelText={t('common.actions.cancel')}
+      onCancel={onCancel}
+      onOk={() => form.submit()}
+      destroyOnHidden
+    >
+      <Form
+        form={form}
+        initialValues={{ name: initialName ?? '' }}
+        onFinish={async (values) => {
+          await onSubmit(values.name.trim());
+        }}
+      >
+        <Form.Item
+          label={t('vpn.nodeGroupName')}
+          name="name"
+          rules={[{ required: true, whitespace: true }]}
+        >
+          <Input allowClear autoFocus />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }

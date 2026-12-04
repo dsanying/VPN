@@ -28,8 +28,8 @@ public class NativeBackendTest {
         }
     }
     private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
-    @Test public void catalogTrustDocumentIsAccessibleWithoutExposingNativeResumeState() {
-        NativeStateStore.publicDocument("release-catalog-trust");
+    @Test public void publicReleaseDocumentsAreAccessibleWithoutExposingNativeResumeState() {
+        NativeStateStore.publicDocument("release-checks");
         NativeStateStore.publicDocument("maintenance-cycle");
         assertThrows(IllegalArgumentException.class, () -> NativeStateStore.publicDocument("native.vpn.resume"));
         assertThrows(IllegalArgumentException.class, () -> NativeStateStore.publicDocument("unknown-document"));

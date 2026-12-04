@@ -12,7 +12,7 @@ final class NativeStateStore extends SQLiteOpenHelper {
     @Override public void onCreate(SQLiteDatabase db) { db.execSQL("CREATE TABLE documents (name TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at INTEGER NOT NULL)"); }
     @Override public void onUpgrade(SQLiteDatabase db, int previous, int next) { throw new IllegalStateException("未知数据库迁移"); }
     static void publicDocument(String name) {
-        if (!java.util.Arrays.asList("config", "node-measurements", "subscription-measurements", "website-measurements", "ip-info", "release-checks", "release-catalog-trust", "maintenance-cycle", "logs").contains(name)) throw new IllegalArgumentException("不允许访问内部状态记录");
+        if (!java.util.Arrays.asList("config", "node-measurements", "subscription-measurements", "website-measurements", "ip-info", "release-checks", "maintenance-cycle", "logs").contains(name)) throw new IllegalArgumentException("不允许访问内部状态记录");
     }
     private void checkName(String name) {
         if (name == null || !name.matches("[a-zA-Z][a-zA-Z0-9._-]{0,63}")) throw new IllegalArgumentException("无效状态名称");

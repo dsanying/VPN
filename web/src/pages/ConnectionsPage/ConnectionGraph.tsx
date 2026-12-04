@@ -102,6 +102,7 @@ export function ConnectionGraph({
   const { t } = useTranslation();
   const servers = useAppStore((s) => s.config?.servers);
   const subscriptions = useAppStore((s) => s.config?.subscriptions);
+  const nodeGroups = useAppStore((s) => s.config?.nodeGroups);
   const details = useAppStore((s) => s.probeDetails);
   const graph = useMemo(() => connectionSankey(flows), [flows]);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -135,7 +136,7 @@ export function ConnectionGraph({
             nodeGroupName(node, subscriptions, {
               manual: t('common.vocab.manualNodes'),
               mesh: t('common.vocab.meshNetworking'),
-            })
+            }, nodeGroups)
           ) +
             (nodeRegionEvidence(details[node.id])?.source === 'gateway'
               ? ` · ${t('vpn.gatewayRegion')}`
@@ -232,7 +233,7 @@ export function ConnectionGraph({
         ];
       }),
     };
-  }, [graph, width, applications, display, colors, servers, subscriptions, details, t]);
+  }, [graph, width, applications, display, colors, servers, subscriptions, nodeGroups, details, t]);
   const moveTip = (text: string) => (event: ReactMouseEvent) => {
     const rect = hostRef.current?.getBoundingClientRect();
     if (rect) setTip({ x: event.clientX - rect.left + 12, y: event.clientY - rect.top + 12, text });

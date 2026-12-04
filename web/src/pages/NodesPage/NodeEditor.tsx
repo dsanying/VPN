@@ -13,6 +13,7 @@ import { useAppStore } from '@/store/app-store';
 import { formatJson, parseJsonText } from '@/utils/json';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import { isServerComplete } from '@shared/server-completeness';
+import { isEndpointProtocol } from '@shared/endpoint-routes';
 import type { ServerConfig } from '@shared/types';
 import { mergeNodeDraft } from './nodeModel';
 export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: () => void }) {
@@ -53,6 +54,8 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
   const network = detected?.network;
   const security = detected?.security;
   const [detecting, setDetecting] = useState(false);
+  // 自定义节点组选择器：仅无 subscriptionId 的自建节点（非 endpoint、非 enterprise——enterprise 保存走独立通道不写 server）。
+  const nodeGroups = useAppStore((state) => state.config?.nodeGroups);
   const [sourceError, setSourceError] = useState(false);
   useEffect(() => {
     if (!sourceChanged || !source.trim()) return;
@@ -97,6 +100,7 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
         await useAppStore.getState().loadConfig(); notifyActionSuccess('save'); return true;
       }
       const draft = mergeNodeDraft(node, values, parseJsonText(raw));
+      if (!draft.groupId) delete draft.groupId;
       if (!isServerComplete(draft)) throw new Error(t('vpn.validationRequired'));
       if (node) await api.server.update(draft); else await api.server.add(draft);
       await useAppStore.getState().loadConfig(); notifyActionSuccess('save'); return true;
@@ -109,6 +113,7 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
     }} /></Form.Item>
     {detecting ? <span role="status">{t('vpn.detectingConfiguration')}</span> : null}
     <Form.Item label={t('common.vocab.protocol')} tooltip={t('vpn.automaticSourceHint')}><span role="status">{protocol === 'enterprise' && detected?.enterpriseSettings ? ENTERPRISE_NAMES[detected.enterpriseSettings.client] : protocol?.toUpperCase() ?? t('vpn.awaitingSource')}</span></Form.Item>
+    {!node?.subscriptionId && protocol && protocol !== 'enterprise' && !isEndpointProtocol(protocol) ? <Form.Item label={t('vpn.nodeGroup')} name="groupId" initialValue={node?.groupId ?? ''}><Select aria-label={t('vpn.nodeGroup')} options={[{ value: '', label: t('common.vocab.manualNodes') }, ...(nodeGroups ?? []).map(group => ({ value: group.id, label: group.name }))]} /></Form.Item> : null}
     {protocol && protocol !== 'tailscale' && protocol !== 'custom' && protocol !== 'enterprise' ? <FormGrid columns={2}><Form.Item label={t('common.vocab.address')} name="address" rules={[{required:true,whitespace:true}]}><Input allowClear /></Form.Item><Form.Item label={t('common.vocab.port')} name="port" rules={[{required:true}]}><InputNumber min={1} max={65535} /></Form.Item></FormGrid> : null}
     {protocol === 'enterprise' ? <>{enterpriseError ? <QueryErrorAlert error={enterpriseError} errorTitle={t('errors.configNotLoaded')} retryLabel={t('common.actions.retry')} onRetry={() => { setEnterpriseError(undefined); setEnterpriseTick(v => v + 1); }} /> : null}{authFields.filter(field => (field.choices?.length ?? 0) > 1).map(field => <Form.Item key={field.name} name={['selections',field.name]} label={field.name === 'authentication' ? t('vpn.enterprise.authenticationMethod') : field.label} tooltip={t('vpn.enterprise.selectionHint')} rules={[{required:true}]} initialValue={field.choices?.length === 1 ? field.choices[0].value : undefined}><Select options={field.choices} /></Form.Item>)}<Form.Item label={t('vpn.enterprise.username')} tooltip={t('vpn.enterprise.usernameHint')} name="username"><Input allowClear autoComplete="username" /></Form.Item><Form.Item label={t('vpn.enterprise.password')} tooltip={t(profile?.hasPassword ? 'vpn.enterprise.savedPasswordHint' : 'vpn.enterprise.passwordHint')} name="password"><Input.Password autoComplete="new-password" /></Form.Item></> : null}
     {['vmess','vless','tuic'].includes(protocol ?? '') ? <Form.Item label={t('vpn.uuid')} name="uuid" rules={[{required:true}]}><Input allowClear /></Form.Item> : null}

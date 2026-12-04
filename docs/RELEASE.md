@@ -71,6 +71,22 @@ npm run dist:linux        # Linux（AppImage + deb，x64）
 
 `package:*` / `dist:*` 已串联对应 fetch 步骤。换内核版本：改 `src/shared/core-manifest.json` 的 `bundledCoreVersion` + `coreArchiveSha256`（压缩包 SHA256，= 官方 release asset digest）后重新 `fetch:core --force`。
 
+## 更新元数据校验
+
+客户端更新检查直连 GitHub Releases API；API 失败时回退官方 Release 页面。可信资产身份与 SHA-256 digest 只接受官方发布元数据，下载完成后按同一 digest 校验安装包；gh-proxy 等镜像只作为字节传输候选，永远不能提供可信摘要。
+
+## Android keystore 备份与恢复
+
+Android 发布 keystore 必须有仓库外的本地备份。CI 使用的 `SHADOW_ANDROID_KEYSTORE_BASE64` secret 只能写入、不能导回原文件；只保存 secret 不等于可恢复备份。keystore、alias 和密码均不得提交进仓库。
+
+- **生成**（仅在首次创建发布密钥时）：
+  ```bash
+  keytool -genkeypair -v -keystore release.jks -alias shadowvpn \
+    -keyalg RSA -keysize 4096 -validity 10000 -storetype JKS
+  ```
+- **备份**：把 `release.jks` 原文件复制到至少两个仓库外的加密备份位置（例如加密磁盘/密码管理器附件），并把 alias、store password、key password 作为独立密钥条目保存。同时用 `base64 < release.jks` 的输出生成/更新 `SHADOW_ANDROID_KEYSTORE_BASE64` secret。
+- **恢复**：从备份取回 `release.jks`，先在本机用 `keytool -list -keystore release.jks` 验证 alias 与密码，再设置仓库外的 `SHADOW_ANDROID_KEYSTORE` 路径及 `SHADOW_ANDROID_KEY_ALIAS`、`SHADOW_ANDROID_STORE_PASSWORD`、`SHADOW_ANDROID_KEY_PASSWORD`；CI 需要时重新从该文件生成 base64 secret。丢失 keystore 后无法签发同一应用身份的升级包，只能更换应用身份重新发布。
+
 ## 打包产物
 
 | 平台 | 产物 | 架构 |

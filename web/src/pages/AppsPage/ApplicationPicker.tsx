@@ -179,6 +179,7 @@ export function ApplicationPicker({ rule, onClose }: { rule?: Rule; onClose: () 
             aria-label={t('vpn.target')}
             servers={nodes}
             subscriptions={config?.subscriptions}
+            nodeGroups={config?.nodeGroups}
           />
         </Form.Item>
       ) : null}

@@ -133,3 +133,99 @@ test('preview exposes HTTP classification without returning the credential-beari
     httpStatus: 403,
   });
 });
+
+test('a failed sync persists sanitized diagnostics and keeps stored nodes untouched', async () => {
+  const { manager, repo, host } = await setup();
+  await repo.update((config) => {
+    config.servers = [
+      {
+        id: 'kept',
+        name: 'kept',
+        protocol: 'vless',
+        address: 'old.example.com',
+        port: 443,
+        subscriptionId: 'group',
+        uuid: '11111111-1111-4111-8111-111111111111',
+        createdAt: 'before',
+        updatedAt: 'before',
+      },
+    ];
+  });
+  jest.mocked(host.requestText).mockResolvedValueOnce({
+    ...response,
+    body: '{"code":0,"message":"OK","data":null} https://user:pass@secret.example.com/sub',
+    headers: { 'subscription-userinfo': 'upload=10; download=20; total=100' },
+  });
+  await expect(manager.sync('group')).rejects.toThrow('解析得到 0 个可用节点');
+  const saved = await repo.read();
+  expect(saved.servers).toHaveLength(1); // 防穿仓：旧节点原样保留
+  expect(saved.servers[0].id).toBe('kept');
+  const recorded = saved.subscriptions![0].lastSyncError;
+  expect(recorded?.message).toContain('解析得到 0 个可用节点');
+  expect(recorded?.bodyPreview).toContain('{"code":0,"message":"OK","data":null}');
+  expect(recorded?.bodyPreview).not.toContain('secret.example.com');
+  expect(recorded?.bodyPreview).not.toContain('user:pass');
+  // 失败也回写最新用量头（用户能看到最新余量，而非冻结在旧值）。
+  expect(saved.subscriptions![0].userInfo).toMatchObject({ upload: 10, download: 20, total: 100 });
+});
+
+test('a later successful sync clears the persisted failure diagnostic', async () => {
+  const { manager, repo, host } = await setup();
+  await repo.update((config) => {
+    config.servers = [
+      {
+        id: 'kept',
+        name: 'kept',
+        protocol: 'vless',
+        address: 'old.example.com',
+        port: 443,
+        subscriptionId: 'group',
+        uuid: '11111111-1111-4111-8111-111111111111',
+        createdAt: 'before',
+        updatedAt: 'before',
+      },
+    ];
+  });
+  jest.mocked(host.requestText).mockResolvedValueOnce({
+    ...response,
+    body: '{"code":0,"message":"OK","data":null}',
+  });
+  // 抛出的仍是结构化错误；语义化原因持久化到 lastSyncError 供 UI 展示。
+  await expect(manager.sync('group')).rejects.toThrow('无法识别订阅格式');
+  expect((await repo.read()).subscriptions![0].lastSyncError).toBeDefined();
+  await manager.sync('group');
+  const saved = await repo.read();
+  expect(saved.subscriptions![0].lastSyncError).toBeUndefined();
+  expect(saved.servers).toHaveLength(1);
+});
+
+test('an empty upstream envelope surfaces the semantic reason and keeps nodes', async () => {
+  const { manager, repo, host } = await setup();
+  await repo.update((config) => {
+    config.servers = [
+      {
+        id: 'kept',
+        name: 'kept',
+        protocol: 'vless',
+        address: 'old.example.com',
+        port: 443,
+        subscriptionId: 'group',
+        uuid: '11111111-1111-4111-8111-111111111111',
+        createdAt: 'before',
+        updatedAt: 'before',
+      },
+    ];
+  });
+  jest.mocked(host.requestText).mockResolvedValueOnce({
+    ...response,
+    body: '{"code":0,"message":"OK","data":null}',
+    headers: { 'subscription-userinfo': 'upload=60; download=60; total=100' },
+  });
+  // 抛出的仍是结构化错误；语义化原因（流量用尽）持久化到 lastSyncError 供 UI 展示。
+  await expect(manager.sync('group')).rejects.toThrow('无法识别订阅格式');
+  const saved = await repo.read();
+  expect(saved.servers).toHaveLength(1); // 节点保留，等待套餐恢复
+  expect(saved.servers[0].id).toBe('kept');
+  expect(saved.subscriptions![0].lastSyncError?.message).toContain('流量已用尽');
+  expect(saved.subscriptions![0].userInfo).toMatchObject({ upload: 60, download: 60, total: 100 });
+});

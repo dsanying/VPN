@@ -3,7 +3,6 @@ import type { GlobalUpdateItem, GlobalUpdateSnapshot } from './global-update';
 import { fetchPublisherReleases, type ReleaseRead } from './publisher-release-source';
 import { compareSemver } from './version';
 import { githubDownloadCandidates } from './gh-proxy';
-import { ReleaseCatalogState } from './release-catalog-state';
 
 export interface PortableReleasePorts {
   store: ConfigDocumentStore;
@@ -28,10 +27,7 @@ export class PortableReleaseChecks {
   private pending?: Promise<ReturnType<PortableReleaseChecks['status']>>;
   private closed = false;
   private readonly cancellation = new AbortController();
-  private readonly catalogState: ReleaseCatalogState;
-  constructor(private readonly ports: PortableReleasePorts) {
-    this.catalogState = new ReleaseCatalogState(ports.store);
-  }
+  constructor(private readonly ports: PortableReleasePorts) {}
   private initialize(): Promise<void> {
     return (this.initialized ??= (async () => {
       const content = await this.ports.store.read(DOCUMENT);
@@ -119,10 +115,8 @@ export class PortableReleaseChecks {
       const current = await this.ports.version();
       const software = async (): Promise<GlobalUpdateItem> => {
         try {
-          const releases = await fetchPublisherReleases(
-            'dsanying/VPN',
-            (url, accept, signal) => this.read(url, accept, signal),
-            this.catalogState
+          const releases = await fetchPublisherReleases('dsanying/VPN', (url, accept, signal) =>
+            this.read(url, accept, signal)
           );
           this.assertOpen();
           const release = releases
@@ -153,8 +147,7 @@ export class PortableReleaseChecks {
         try {
           const releases = await fetchPublisherReleases(
             'SagerNet/sing-box',
-            (url, accept, signal) => this.read(url, accept, signal),
-            this.catalogState
+            (url, accept, signal) => this.read(url, accept, signal)
           );
           this.assertOpen();
           const release = releases

@@ -60,6 +60,11 @@ export const IPC_CHANNELS = {
   EVENT_SUBSCRIPTION_MEASUREMENTS: 'event:subscriptionMeasurements',
   SUBSCRIPTION_CONNECTIVITY: 'subscription:connectivity',
   SUBSCRIPTION_PREVIEW: 'subscription:preview', // 新增订阅前预检：拉取+解析 URL 但不写 config，返回节点数或分类错误
+  SUBSCRIPTION_REORDER: 'subscription:reorder', // 节点组拖动排序：orderedIds 可混合自定义组 id 与订阅 id，按类型拆分分别重排 nodeGroups 与 subscriptions（自建/组网桶固定在前不参与）
+  GROUP_REORDER: 'group:reorder', // SUBSCRIPTION_REORDER 的别名（同一 handler），语义同上
+  NODE_GROUP_ADD: 'nodeGroup:add', // 新建自定义节点组；空名/重复名（trim 后大小写不敏感）拒绝
+  NODE_GROUP_RENAME: 'nodeGroup:rename', // 重命名自定义节点组；同样校验
+  NODE_GROUP_DELETE: 'nodeGroup:delete', // 删除自定义节点组；组内节点不删，groupId 清除回落自建桶
 
   // 路由规则管理
   RULES_GET_ALL: 'rules:getAll',

@@ -138,4 +138,22 @@ describe('shared subscription commit semantics', () => {
     expect(config.subscriptions[0].etag).toBe('old');
     expect(config.subscriptions[0].lastUpdated).toBe('now');
   });
+  it('clears a persisted sync failure on both the 304 and successful commit paths', () => {
+    const withError = () => {
+      const config = fixture();
+      config.subscriptions[0].lastSyncError = {
+        at: 'before',
+        message: '无法识别订阅格式',
+        bodyPreview: '{"code":0}',
+      };
+      return config;
+    };
+    const notModified = withError();
+    commitSubscriptionResult(notModified, source, { notModified: true }, 'now');
+    expect(notModified.subscriptions[0].lastSyncError).toBeUndefined();
+
+    const changed = withError();
+    commitSubscriptionResult(changed, source, { servers: [node('new')] }, 'now');
+    expect(changed.subscriptions[0].lastSyncError).toBeUndefined();
+  });
 });

@@ -19,6 +19,11 @@ import { LogManager } from './LogManager';
 import { safeRedirectFetch } from '../safe-redirect-fetch';
 import { PortableImportParser } from '../../shared/import-parser';
 import { PortableSubscriptionParser } from '../../shared/subscription-content-parser';
+import {
+  enrichUpstreamEmpty,
+  unwrapNestedContainer,
+  type ParseFailureContext,
+} from '../../shared/subscription-upstream-empty';
 import { summarizeNodeProtocols } from '../../shared/subscription-protocol';
 import {
   classifySubscriptionError,
@@ -54,6 +59,8 @@ export class SubscriptionService {
   private proxiedSessionPort: number | null = null;
   // 固定路径端口读取器；由宿主注入，代理不可用不伪装为直连成功。
   private requestPortsProvider: (() => { direct: number; proxy: number } | null) | null = null;
+  // fetchSubscription 内部暂存：本次响应已解析的用量头（解析失败 throw 时由 catch 带给调用方回写）。
+  private pendingUserInfo: SubscriptionConfig['userInfo'] | undefined;
 
   constructor(protocolParser: ProtocolParser, logManager: LogManager) {
     this.protocolParser = protocolParser;
@@ -245,7 +252,10 @@ export class SubscriptionService {
       } catch {
         // The HTTP error remains the request failure, even if cleanup fails.
       }
-      throw new Error(`HTTP Error: ${response.status} ${response.statusText}`);
+      throw Object.assign(new Error(`HTTP Error: ${response.status} ${response.statusText}`), {
+        httpStatus: response.status,
+        contentType: response.headers.get('content-type') ?? undefined,
+      });
     }
 
     // content-length 预检（早拒超大响应）。
@@ -400,16 +410,23 @@ export class SubscriptionService {
       if (userInfo) {
         this.logManager.addLog('info', '订阅流量信息已获取', 'Subscription');
       }
+      // 归一化（算出 used/remaining）后暂存：解析失败时 catch 原样附给调用方回写，UI 才能显示「已用尽」。
+      this.pendingUserInfo = parseSubscriptionUsage(userInfo, [], undefined);
 
       const trimmed = text.trim();
+      // 信封 data 内含节点配置（机场把 Clash/sing-box 包进 data）→ 解包后继续原解析，不误报；
+      // 空内容（任何形态：空信封/登录页/纯文本）由解析器统一抛 EmptySubscriptionContentError，
+      // 宿主 catch 后经 enrichUpstreamEmpty 用标准用量头归一成带原因的语义化错误。
+      const unwrapped = unwrapNestedContainer(trimmed);
+      const parseBody = unwrapped ?? trimmed;
       // §16.3.4：hasProviders=含 Clash proxy-providers → 回写 sub，下次豁免条件 GET（主正文 304 会掩盖 provider 独立变化）。
       // 兼容 YAML（行首 `proxy-providers:`）与 JSON 形态（`"proxy-providers":`，同支持路径 handleClashDoc）两种键形，
       // 避免 JSON 型 provider 订阅漏检 → 误发条件头 → 主正文恒 304 掩盖 provider 变化 → 节点无限期陈旧。宁可误判 true
       //（多一次全量拉取，零回归）不可漏判。
       const hasProviders =
-        /(^|\n)\s*proxy-providers\s*:/.test(trimmed) || /"proxy-providers"\s*:/.test(trimmed);
+        /(^|\n)\s*proxy-providers\s*:/.test(parseBody) || /"proxy-providers"\s*:/.test(parseBody);
       const { servers, partial, failedProviders } = await this.parseSubscriptionContent(
-        trimmed,
+        parseBody,
         subscriptionId,
         {
           allowProviders: true,
@@ -438,6 +455,22 @@ export class SubscriptionService {
         `拉取订阅失败 (${SubscriptionService.redactUrl(url)}): ${error.message}`,
         'Subscription'
       );
+      // 结构化「空内容」（任何响应形态下解析得 0 节点）→ 用标准用量头归一为带原因的语义化错误；
+      // 其余错误（网络/体积等）原样上抛。用量头一并带给调用方（流量用尽/停用时机场仍回 200+用量头，
+      // 丢弃会让 UI 用量冻结在旧值）。不覆盖 error 已有字段。
+      const enriched = enrichUpstreamEmpty(error, this.pendingUserInfo);
+      if (enriched !== error) {
+        const context = enriched as Error & ParseFailureContext;
+        Object.assign(error, {
+          message: context.message,
+          ...(context.bodyPreview ? { bodyPreview: context.bodyPreview } : {}),
+          ...(context.upstreamMessage ? { upstreamMessage: context.upstreamMessage } : {}),
+        });
+      }
+      if (typeof error === 'object' && error !== null && error.userInfo === undefined) {
+        error.userInfo = this.pendingUserInfo;
+      }
+      this.pendingUserInfo = undefined;
       throw error;
     }
   }

@@ -74,3 +74,21 @@ test('byte budget rejects multibyte oversized input and unknown formats cannot b
   );
   await expect(parser.parseLocalContent('unrecognized')).rejects.toThrow('无法识别文件格式');
 });
+
+test('Windows BOM/CRLF inputs parse identically to plain LF (notepad/clipboard compat)', async () => {
+  const parser = new PortableImportParser();
+  // UTF-8 BOM(Windows 记事本默认)——修复前 BOM 使首条链接 startsWith(scheme) 失败被静默跳过。
+  const bom = await parser.parseLocalContent('﻿' + link);
+  expect(bom.nodes).toHaveLength(1);
+  expect(bom.stats.skipped).toBe(0);
+  // CRLF(Windows 剪贴板)与孤 CR(老式 Mac)——行切分必须一致。
+  const crlf = await parser.parseLocalContent(`${link}\r\n${link}`);
+  expect(crlf.nodes).toHaveLength(2);
+  const cr = await parser.parseLocalContent(`${link}\r${link}`);
+  expect(cr.nodes).toHaveLength(2);
+  // BOM + JSON(sing-box)——修复前 JSON.parse 抛错跌入 Base64 分支变乱码。
+  const bomJson = await parser.parseLocalContent(
+    '﻿' + JSON.stringify({ outbounds: [{ type: 'direct' }] })
+  );
+  expect(bomJson.format).not.toBe('unknown');
+});

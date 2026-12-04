@@ -1,6 +1,6 @@
 import type { ServerConfig, LogLevel } from './types';
 import { ProtocolParser, type IProtocolParser } from './protocol-parser';
-import { decodeBase64Utf8 } from './portable-codec';
+import { decodeBase64Utf8, normalizeSubscriptionInput } from './portable-codec';
 import {
   CLASH_PROBE_RE,
   tryLoadClashDoc,
@@ -11,6 +11,8 @@ import {
 import { parseXrayOutbounds } from './xray-import';
 import { parseSingboxOutbounds, type SingboxOutbound } from './singbox-subscription-parser';
 import { serverFingerprint } from './subscription-reconciliation';
+import { attachBodyPreview, attachUpstreamMessage } from './subscription-sync-error';
+import { EmptySubscriptionContentError } from './subscription-upstream-empty';
 
 interface ParserLogger {
   addLog(level: LogLevel, message: string, source: string): unknown;
@@ -42,6 +44,32 @@ export class PortableSubscriptionParser {
       allowProviders: boolean;
       // throwOnEmpty=false：provider 复用路径用（0 节点返回空集而非 throw，让 resolveProxyProviders
       // 按 permanent 0-node 处理；真正的 YAML/JSON 结构错误仍由 tryLoadClashDoc 上抛）。默认 true。
+      throwOnEmpty?: boolean;
+    }
+  ): Promise<{ servers: ServerConfig[]; partial?: boolean; failedProviders?: string[] }> {
+    try {
+      // 入口归一化:剥 BOM + CR 折叠,下游 JSON/Clash/链接分支共享(Windows 兼容)。
+      return await this.parseSubscriptionContentInner(
+        normalizeSubscriptionInput(trimmed),
+        subscriptionId,
+        ctx
+      );
+    } catch (error) {
+      // 失败诊断：把响应体预览（脱敏后）与通用键名提取消息挂到错误上，供宿主持久化到
+      // lastSyncError、UI 免翻日志看原因。只兜底格式/结构类失败（体积超限/网络错误由 fetch 层负责）；
+      // 首个写入者胜出，不覆盖已有预览。供应商文案只进展示层，不参与判定。
+      if (error instanceof Error && error.message !== '订阅内容体积超过上限') {
+        attachBodyPreview(error, trimmed);
+        attachUpstreamMessage(error, trimmed);
+      }
+      throw error;
+    }
+  }
+  private async parseSubscriptionContentInner(
+    trimmed: string,
+    subscriptionId: string,
+    ctx: {
+      allowProviders: boolean;
       throwOnEmpty?: boolean;
     }
   ): Promise<{ servers: ServerConfig[]; partial?: boolean; failedProviders?: string[] }> {
@@ -91,7 +119,8 @@ export class PortableSubscriptionParser {
         const servers = this.parseSingboxOutbounds(obj.outbounds, subscriptionId);
         // 0 节点必须 throw（与 Clash 分支对齐），不返回空集 → 防 reconcile 删光存量 + 清 selectedServerId。
         if (servers.length === 0) {
-          if (throwOnEmpty) throw new Error('sing-box 订阅解析得到 0 个可用节点');
+          if (throwOnEmpty)
+            throw new EmptySubscriptionContentError('sing-box 订阅解析得到 0 个可用节点');
           return { servers: [] };
         }
         this.logManager.addLog(
@@ -176,7 +205,7 @@ export class PortableSubscriptionParser {
       // 防 reconcile 删光存量节点 + 清 selectedServerId（正常订阅不会 0 节点）。
       const hadUrlLines = lines.some((l) => l.includes('://'));
       if (throwOnEmpty) {
-        throw new Error(
+        throw new EmptySubscriptionContentError(
           hadUrlLines
             ? '订阅中的节点 URL 均无法解析（协议不支持或格式错误），解析得到 0 个可用节点'
             : '无法识别订阅格式：既非 sing-box JSON，也未发现可解析的节点 URL（可能 Base64 解码失败或格式不受支持）'
@@ -260,7 +289,7 @@ export class PortableSubscriptionParser {
       // 防穿仓：Clash 分支(内联+provider)合计 0 必须 throw，不静默落 Base64。
       // throwOnEmpty=false（provider 复用路径）时返回空集，交由 resolveProxyProviders 按 permanent 0-node 处理。
       if (ctx.throwOnEmpty !== false) {
-        throw new Error(
+        throw new EmptySubscriptionContentError(
           `Clash 订阅解析得到 0 个可用节点（跳过 ${inline.skipped}、失败 ${inline.failed}）`
         );
       }

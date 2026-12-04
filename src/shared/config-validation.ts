@@ -127,6 +127,38 @@ export function validateUserConfig(
     config.subscriptions = [];
   }
 
+  // 验证 nodeGroups 数组（自定义节点组；旧配置无此字段 = 空数组）。逐条 sanitize：缺 id/name 的坏组剔除而非
+  // throw（同订阅/节点容错标准）；组内节点不丢——失效 groupId 在下方节点清洗时清除、回落自建默认桶。
+  if (config.nodeGroups) {
+    if (!Array.isArray(config.nodeGroups)) {
+      delete config.nodeGroups;
+    } else {
+      let droppedGroups = 0;
+      const seenGroupIds = new Set<string>();
+      config.nodeGroups = config.nodeGroups.filter((group) => {
+        if (
+          !group ||
+          !group.id ||
+          typeof group.id !== 'string' ||
+          !group.name ||
+          typeof group.name !== 'string' ||
+          seenGroupIds.has(group.id)
+        ) {
+          droppedGroups++;
+          return false;
+        }
+        seenGroupIds.add(group.id);
+        return true;
+      });
+      if (droppedGroups > 0) {
+        log(
+          'warn',
+          `[ConfigManager] 丢弃 ${droppedGroups} 条非法自定义节点组（缺/重复 id 或缺 name）`
+        );
+      }
+    }
+  }
+
   // 验证 servers 数组
   if (!Array.isArray(config.servers)) {
     // 非数组是不可逐项 sanitize 的结构错误 → 交 loadConfig catch（已备份不覆盖）。
@@ -224,6 +256,18 @@ export function validateUserConfig(
   }
   if (droppedCidrs > 0) {
     log('warn', `[ConfigManager] 丢弃 ${droppedCidrs} 处非法 CIDR（endpoint allowedIPs/routes）`);
+  }
+
+  // groupId（自定义节点组归属）清洗：带 subscriptionId 的节点不得携带（订阅归属由 reconcile 决定，剥除）；
+  // 指向已删/非法组的 groupId 清除——节点不丢，回落自建默认桶（分组语义见 shared/server-grouping）。
+  {
+    const validGroupIds = new Set((config.nodeGroups ?? []).map((group) => group.id));
+    for (const server of config.servers) {
+      if (server.groupId === undefined) continue;
+      if (server.subscriptionId || !validGroupIds.has(server.groupId)) {
+        delete server.groupId;
+      }
+    }
   }
 
   // Tailscale 单节点硬限兜底归一：同设备所有 TS 账号共用同一段 tailnet 地址，多个会互相顶掉，全局只许一个。

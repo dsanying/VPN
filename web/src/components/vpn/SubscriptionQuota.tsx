@@ -16,7 +16,7 @@ export function SubscriptionQuota({ info }: { info: SubscriptionConfig['userInfo
   const knownRatio = total !== undefined && total > 0 && remaining !== undefined;
   // Divide before multiplying to avoid overflow for large but valid byte counts.
   const percent = knownRatio ? Math.min(100, (remaining / total) * 100) : 0;
-  const exceeded = total !== undefined && used !== undefined && used > total;
+  const exceeded = total !== undefined && used !== undefined && used >= total;
   return (
     <div className="ds-subscription-quota">
       <div className="ds-subscription-quota__values">

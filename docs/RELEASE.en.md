@@ -71,6 +71,22 @@ The core and dashboard are **no longer committed to the repo**; they are fetched
 
 `package:*` / `dist:*` already chain the matching fetch steps. To change the core version: edit `bundledCoreVersion` + `coreArchiveSha256` (the archive's SHA256, which equals the official release asset digest) in `src/shared/core-manifest.json`, then re-run `fetch:core --force`.
 
+## Update metadata verification
+
+Update checks read the GitHub Releases API directly; if the API fails, the client falls back to the official Release page. Trusted asset identity and SHA-256 digests are accepted only from official publisher metadata, and downloaded installers are verified against the same digest. Mirrors such as gh-proxy are byte-transport candidates only and can never supply a trusted digest.
+
+## Android keystore backup and recovery
+
+The Android release keystore must have a local backup outside the repository. The `SHADOW_ANDROID_KEYSTORE_BASE64` secret used by CI is write-only and cannot be exported back to the original file; storing only the secret is not a recoverable backup. Never commit the keystore, alias, or passwords to the repository.
+
+- **Generate** (only when creating the release key for the first time):
+  ```bash
+  keytool -genkeypair -v -keystore release.jks -alias shadowvpn \
+    -keyalg RSA -keysize 4096 -validity 10000 -storetype JKS
+  ```
+- **Back up**: copy the original `release.jks` to at least two encrypted backup locations outside the repository (for example, an encrypted disk or a password-manager attachment), and store the alias, store password, and key password as separate secret entries. Use the output of `base64 < release.jks` to create or update the `SHADOW_ANDROID_KEYSTORE_BASE64` secret.
+- **Restore**: retrieve `release.jks` from the backup, verify the alias and passwords locally with `keytool -list -keystore release.jks`, then set the repository-external `SHADOW_ANDROID_KEYSTORE` path plus `SHADOW_ANDROID_KEY_ALIAS`, `SHADOW_ANDROID_STORE_PASSWORD`, and `SHADOW_ANDROID_KEY_PASSWORD`. If CI needs the secret again, regenerate the base64 value from that file. If the keystore is lost, upgrade packages for the same application identity can no longer be signed; the application identity must change for a new release.
+
 ## Artifacts
 
 | Platform | Artifacts | Arch |

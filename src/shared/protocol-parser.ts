@@ -1278,7 +1278,10 @@ export class ProtocolParser implements IProtocolParser {
   /** SSR's established URL-safe Base64 sharing format; native fields execute in mihomo. */
   private parseSsr(url: string): ServerConfig {
     const decode = (value: string): string => {
-      if (!/^[A-Za-z0-9_+/-]*={0,2}$/.test(value)) throw new Error('Invalid SSR Base64');
+      // 先剥空白再校验:MIME 折行(76 列)或经剪贴板/邮件格式化过的 payload 含内嵌空白,
+      // decodeBase64Utf8 本身容忍,校验不应更严(否则同链接 mac/Windows 表现不一)。
+      if (!/^[A-Za-z0-9_+/-]*={0,2}$/.test(value.replace(/\s+/g, '')))
+        throw new Error('Invalid SSR Base64');
       return decodeBase64Utf8(value);
     };
     const decoded = decode(url.slice(6));

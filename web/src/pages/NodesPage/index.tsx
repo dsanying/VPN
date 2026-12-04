@@ -5,7 +5,7 @@ import { nodeRegionCode } from '@shared/node-identity';
 import { cachedNodeAvailability } from '@/components/vpn/cachedNodeAvailability';
 import { useShallow } from 'zustand/react/shallow';
 import { useMeasurementClock } from '@/components/vpn/useMeasurementClock';
-import { NodeGroupTable } from './NodeGroupTable';
+import { NodeGroupNameModal, NodeGroupTable } from './NodeGroupTable';
 import './NodesPage.css';
 import { isSubscriptionNotice } from '@shared/subscription-notice';
 import {
@@ -34,7 +34,7 @@ import { useAppStore } from '@/store/app-store';
 import { api } from '@/ipc';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import { groupServersBySubscription } from '@shared/server-grouping';
-import type { ServerConfig, SubscriptionConfig } from '@shared/types';
+import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from '@shared/types';
 import { now } from '@/utils/dateTime';
 import { NodeConnectionControls, NodeRoutingControl } from './NodeConnectionControls';
 import { useNodes } from './useNodes';
@@ -45,6 +45,7 @@ import { SubscriptionEditor } from './SubscriptionEditor';
 import { ImportEditor } from './ImportEditor';
 const EMPTY_SERVERS: ServerConfig[] = [];
 const EMPTY_SUBSCRIPTIONS: SubscriptionConfig[] = [];
+const EMPTY_NODE_GROUPS: NodeGroupConfig[] = [];
 export default function NodesPage() {
   const availabilityContext = useAppStore(
     useShallow((s) => ({
@@ -67,6 +68,7 @@ export default function NodesPage() {
     params.get('add') === 'subscription' ? 'subscription' : undefined
   );
   const [node, setNode] = useState<ServerConfig>();
+  const [groupCreating, setGroupCreating] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionConfig>();
   const [group, setGroup] = useState<string[]>(params.get('source') ? [params.get('source')!] : []);
   const [search, setSearch] = useState('');
@@ -77,14 +79,15 @@ export default function NodesPage() {
   const actions = useNodes();
   const servers = config?.servers ?? EMPTY_SERVERS;
   const subscriptions = config?.subscriptions ?? EMPTY_SUBSCRIPTIONS;
+  const nodeGroups = config?.nodeGroups ?? EMPTY_NODE_GROUPS;
   const groups = useMemo(
     () =>
       groupServersBySubscription(
         servers.filter((n) => !isSubscriptionNotice(n.name)),
         subscriptions,
-        { includeEmptySubscriptions: true }
+        { includeEmptySubscriptions: true, nodeGroups }
       ),
-    [servers, subscriptions]
+    [servers, subscriptions, nodeGroups]
   );
   const source = group;
   const sourceNodes = group.length
@@ -211,11 +214,16 @@ export default function NodesPage() {
         icon: <CloudDownloadOutlined aria-hidden />,
       },
       { key: 'node', label: t('common.vocab.addNode'), icon: <PlusOutlined aria-hidden /> },
+      { key: 'group', label: t('vpn.addNodeGroup'), icon: <PlusOutlined aria-hidden /> },
       { key: 'import', label: t('vpn.importNodes'), icon: <UploadOutlined aria-hidden /> },
     ],
     onClick: ({ key }: { key: string }) => {
       setNode(undefined);
       setSubscription(undefined);
+      if (key === 'group') {
+        setGroupCreating(true);
+        return;
+      }
       setEditor(key as 'subscription' | 'node' | 'import');
     },
   };
@@ -238,8 +246,19 @@ export default function NodesPage() {
             <NodeGroupTable
               servers={servers}
               subscriptions={subscriptions}
+              nodeGroups={nodeGroups}
+              reload={actions.reload}
               updating={actions.updating}
               refresh={(id) => void actions.refreshSubscription(id)}
+              reorder={async (ids) => {
+                try {
+                  await api.subscription.reorder(ids);
+                  await actions.reload();
+                  notifyActionSuccess('save');
+                } catch (error) {
+                  notifyActionFailed('save', error);
+                }
+              }}
               edit={(sub) => {
                 setSubscription(sub);
                 setEditor('subscription');
@@ -259,6 +278,21 @@ export default function NodesPage() {
               />
             ) : null}
             {editor === 'import' ? <ImportEditor onClose={close} /> : null}
+            <NodeGroupNameModal
+              open={groupCreating}
+              title={t('vpn.addNodeGroup')}
+              onCancel={() => setGroupCreating(false)}
+              onSubmit={async (name) => {
+                try {
+                  await api.nodeGroup.add(name);
+                  await actions.reload();
+                  notifyActionSuccess('save');
+                  setGroupCreating(false);
+                } catch (error) {
+                  notifyActionFailed('save', error);
+                }
+              }}
+            />
           </PageStack>
         </ConfigBoundary>
       </AppPage>

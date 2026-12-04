@@ -1451,6 +1451,7 @@ async function updateTrayMenuState(isProxyRunning: boolean, hasError?: boolean):
       hasError,
       servers: config.servers,
       subscriptions: config.subscriptions || [],
+      nodeGroups: config.nodeGroups || [],
       selectedServerId: config.selectedServerId,
       proxyMode: config.proxyMode,
       proxyModeType: config.proxyModeType,

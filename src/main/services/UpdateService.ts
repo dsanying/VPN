@@ -1,6 +1,5 @@
 import { fetchPublisherReleases } from './github-release-source';
 import { readPublisherResponse } from './github-release-network';
-import { desktopReleaseCatalogState } from './release-catalog-state';
 import { createHash, randomUUID } from 'crypto';
 import { normalizeAssetDigest } from './singbox-asset';
 /**
@@ -1169,10 +1168,8 @@ export class UpdateService {
 
   private async fetchReleases(): Promise<any[]> {
     const session = await this.updateSession();
-    return fetchPublisherReleases(
-      'dsanying/VPN',
-      (url, accept, signal) => readPublisherResponse(url, accept, session, signal),
-      desktopReleaseCatalogState()
+    return fetchPublisherReleases('dsanying/VPN', (url, accept, signal) =>
+      readPublisherResponse(url, accept, session, signal)
     );
   }
 

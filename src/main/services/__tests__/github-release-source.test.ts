@@ -26,7 +26,7 @@ it('API 403 uses the official stable page and publisher digest', async () => {
   );
   const releases = await fetchPublisherReleases(repo, read);
   expect(releases[0].assets[0].digest).toBe(`sha256:${digest}`);
-  expect(read).toHaveBeenCalledTimes(4);
+  expect(read).toHaveBeenCalledTimes(3);
 });
 it('rejects another publisher, host, malformed digest and duplicate names', () => {
   for (const source of [
@@ -62,7 +62,7 @@ it('valid API release avoids HTML requests', async () => {
     ]),
   }));
   expect((await fetchPublisherReleases(repo, read)).length).toBe(1);
-  expect(read).toHaveBeenCalledTimes(2);
+  expect(read).toHaveBeenCalledTimes(1);
 });
 it('fallback rejects external and prerelease fragments', async () => {
   for (const fragment of [

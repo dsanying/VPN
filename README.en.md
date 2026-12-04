@@ -47,7 +47,7 @@ A cross-platform proxy / VPN client for macOS, Windows, Linux, and Android. sing
 - Automatic multi-core selection: sing-box handles takeover/routing/DNS/stats; Xray handles XHTTP/SplitHTTP; mihomo handles Clash extensions
 - One-click enterprise VPN: gateway detection → form/OAuth sign-in → tunnel → gateway resources projected as local SOCKS outbounds
 - Real latency measurement over the proxy via HTTPS requests, split into TCP/TLS/HTTP phases
-- Auto subscription updates and node failover; app updates verified by SHA-256
+- Auto subscription updates and node failover; app updates read GitHub Releases metadata directly and are verified by SHA-256
 - UI languages: 简体中文 / 繁體中文 / English / Русский / فارسی
 
 ## Download

@@ -3,7 +3,8 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  /* 一行五卡：152px 起步的自适应网格（初版稳定密度）。 */
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   /* 所有行等高：每张卡片高度一致，不随名字/标签行数参差。 */
   grid-auto-rows: 1fr;
   gap: var(--ds-space-8);
@@ -13,6 +14,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--ds-space-8);
   flex: 1;
   width: 100%;
@@ -27,8 +29,6 @@
   cursor: pointer;
   overflow: hidden;
 }
-/* 地区旗帜虚化背景已按用户反馈移除：毛玻璃 backdrop-filter 在整页几十张卡片上 GPU 开销大，
-   且纯色卡片信息更清爽；地区信息仍由名字前的 NodeRegionIcon 承担。 */
 .vpn-node-list__card:hover { background: var(--ds-color-surface-muted); }
 .vpn-node-list__card:focus-visible { outline: 2px solid var(--ds-color-primary); outline-offset: 1px; }
 .vpn-node-list__item[data-selected="true"] .vpn-node-list__card {

@@ -47,7 +47,7 @@
 - 多内核自动选择：sing-box 统一接管/路由/DNS/统计；Xray 处理 XHTTP/SplitHTTP；mihomo 处理 Clash 扩展
 - 企业 VPN 一键接入：网关识别 → 表单/OAuth 登录 → 隧道 → 网关资源投影为本地 SOCKS
 - 真实延迟测速：经代理发起 HTTPS 请求，区分 TCP/TLS/HTTP 阶段
-- 订阅自动更新、节点自动切换；应用更新按 SHA-256 校验
+- 订阅自动更新、节点自动切换；应用更新直连 GitHub Releases 元数据并按 SHA-256 校验
 - 界面语言：简体中文 / 繁體中文 / English / Русский / فارسی
 
 ## 下载

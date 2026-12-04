@@ -23,3 +23,5 @@
 }
 
 .vpn-region-option { display: inline-flex; align-items: center; gap: var(--ds-space-8); white-space: nowrap; }
+/* 组表格「不适用」：次要信息，弱化展示但保持列内垂直居中一致。 */
+.vpn-group-not-applicable { color: var(--ds-color-text-tertiary); }

@@ -16,7 +16,7 @@ public class NativeUpdateChannelsTest {
     @Test public void independentDownloadChannelsReturnIdenticalAuthenticatedAsset() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String official = "https://github.com/SagerNet/sing-box/releases/download/v1.14.3/SFA-version-metadata.json";
-        // Published GitHub asset digest, verified against the signed publisher catalog on 2026-10-11.
+        // GitHub Releases asset digest pinned after publisher verification on 2026-10-11.
         String expected = "52cb65c675987428a82aaf5aa160c81f5a906c662084c4f04e3a2a64deb7ebea";
         String[] channels = { official, "https://ghproxy.net/" + official, "https://gh-proxy.org/" + official };
         NativeHttpClient transport = new NativeHttpClient(context);

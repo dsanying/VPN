@@ -63,7 +63,7 @@ export function RuleEditor({ rule, onClose }: { rule?: Rule; onClose: () => void
       </>}</Form.List>
     </DesktopSection>
     <Form.Item label={t('common.vocab.destination')} name="action"><Select allowClear={false} options={(['proxy', 'direct', 'block'] as const).map(value => ({ value, label: actionLabels(t)[value] }))} /></Form.Item>
-    {action === 'proxy' ? <Form.Item label={t('vpn.target')} name="targetServerId"><ServerSelect aria-label={t('vpn.target')} servers={config?.servers ?? []} subscriptions={config?.subscriptions} /></Form.Item> : null}
+    {action === 'proxy' ? <Form.Item label={t('vpn.target')} name="targetServerId"><ServerSelect aria-label={t('vpn.target')} servers={config?.servers ?? []} subscriptions={config?.subscriptions} nodeGroups={config?.nodeGroups} /></Form.Item> : null}
     <Form.Item label={t('vpn.remarks')} name="remarks"><Input allowClear /></Form.Item>
     <FormGrid columns={2} field="short">
       <Form.Item label={t('common.actions.enable')} name="enabled" valuePropName="checked"><Switch /></Form.Item>

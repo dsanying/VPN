@@ -1,4 +1,3 @@
-import { readReleaseCatalog, CatalogStateError, type CatalogAcceptance } from './release-catalog';
 /** Trusted publisher metadata is independent of download mirrors. */
 export interface ReleaseAsset {
   name: string;
@@ -100,8 +99,7 @@ export function parsePublisherAssets(
 }
 export async function fetchPublisherReleases(
   repository: string,
-  read: ReleaseRead,
-  acceptance?: CatalogAcceptance
+  read: ReleaseRead
 ): Promise<PublisherRelease[]> {
   repositoryGuard(repository);
   // Apply the same deadline even when a host transport ignores AbortSignal.
@@ -122,19 +120,12 @@ export async function fetchPublisherReleases(
         .finally(() => combined.removeEventListener('abort', cancel));
     });
   };
-  return fetchBoundedPublisherReleases(repository, boundedRead, acceptance);
+  return fetchBoundedPublisherReleases(repository, boundedRead);
 }
 async function fetchBoundedPublisherReleases(
   repository: string,
-  read: ReleaseRead,
-  acceptance?: CatalogAcceptance
+  read: ReleaseRead
 ): Promise<PublisherRelease[]> {
-  try {
-    return await readReleaseCatalog(repository, read, acceptance);
-  } catch (error) {
-    if (error instanceof CatalogStateError) throw error;
-    /* Official publisher fallback remains available. */
-  }
   let apiError: unknown;
   try {
     const response = await read(

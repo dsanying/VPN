@@ -1,5 +1,5 @@
 import { groupServersBySubscription } from '../server-grouping';
-import type { ServerConfig, SubscriptionConfig } from '../types';
+import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from '../types';
 
 const srv = (id: string, protocol: string, subscriptionId?: string): ServerConfig =>
   ({ id, name: id, protocol, address: '1.2.3.4', port: 1, subscriptionId }) as ServerConfig;
@@ -71,4 +71,82 @@ test('有订阅归属的组网节点只属于对应订阅，删除最后一个�
       includeEmptySubscriptions: true,
     }).map((g) => g.id)
   ).toEqual(['subA']);
+});
+
+const grp = (id: string, name: string): NodeGroupConfig =>
+  ({ id, name, createdAt: '2026-12-01T00:00:00Z' }) as NodeGroupConfig;
+
+const srvIn = (id: string, protocol: string, groupId?: string): ServerConfig =>
+  ({ id, name: id, protocol, address: '1.2.3.4', port: 1, groupId }) as ServerConfig;
+
+describe('自定义节点组分组语义', () => {
+  it('顺序：自建默认桶 → 各自定义组（nodeGroups 数组顺序）→ 组网 → 各订阅', () => {
+    const groups = groupServersBySubscription(
+      [
+        srv('v', 'vless'),
+        srvIn('g1a', 'vless', 'g1'),
+        srvIn('g2a', 'vless', 'g2'),
+        srv('wg', 'wireguard'),
+        srv('s1', 'vmess', 'subA'),
+      ],
+      [sub('subA', '订阅A')],
+      { nodeGroups: [grp('g1', '组一'), grp('g2', '组二')] }
+    );
+    expect(groups.map((g) => g.id)).toEqual(['manual', 'g1', 'g2', 'mesh', 'subA']);
+    expect(groups.find((g) => g.id === 'g1')!.isCustomGroup).toBe(true);
+    expect(groups.find((g) => g.id === 'g1')!.name).toBe('组一');
+    expect(groups.find((g) => g.id === 'g1')!.servers.map((s) => s.id)).toEqual(['g1a']);
+    expect(groups.find((g) => g.id === 'manual')!.servers.map((s) => s.id)).toEqual(['v']);
+  });
+
+  it('失效 groupId（指向已删组）→ 节点回落自建默认桶，不丢节点', () => {
+    const groups = groupServersBySubscription(
+      [srvIn('x', 'vless', 'gone'), srvIn('y', 'vless', 'g1')],
+      [],
+      { nodeGroups: [grp('g1', '组一')] }
+    );
+    expect(groups.find((g) => g.id === 'manual')!.servers.map((s) => s.id)).toEqual(['x']);
+    expect(groups.find((g) => g.id === 'g1')!.servers.map((s) => s.id)).toEqual(['y']);
+  });
+
+  it('endpoint 协议节点即使带 groupId 也归组网，不参与自定义分组', () => {
+    const groups = groupServersBySubscription([srvIn('wg', 'wireguard', 'g1')], [], {
+      nodeGroups: [grp('g1', '组一')],
+    });
+    expect(groups.map((g) => g.id)).toEqual(['mesh']);
+    expect(groups[0].servers.map((s) => s.id)).toEqual(['wg']);
+  });
+
+  it('空自定义组仅在 includeEmptySubscriptions 时出现；有节点的组恒出现', () => {
+    const nodeGroups = [grp('g1', '组一'), grp('g2', '组二')];
+    expect(
+      groupServersBySubscription([srvIn('y', 'vless', 'g1')], [], { nodeGroups }).map((g) => g.id)
+    ).toEqual(['g1']);
+    expect(
+      groupServersBySubscription([srvIn('y', 'vless', 'g1')], [], {
+        nodeGroups,
+        includeEmptySubscriptions: true,
+      }).map((g) => [g.id, g.servers.length])
+    ).toEqual([
+      ['g1', 1],
+      ['g2', 0],
+    ]);
+  });
+
+  it('孤儿节点（subscriptionId 指向已删订阅）即使带 groupId 也并入自建桶，行为不变', () => {
+    const orphan = { ...srvIn('o', 'vless', 'g1'), subscriptionId: 'gone-sub' } as ServerConfig;
+    const groups = groupServersBySubscription([orphan], [], { nodeGroups: [grp('g1', '组一')] });
+    expect(groups.map((g) => g.id)).toEqual(['manual']);
+    expect(groups[0].servers.map((s) => s.id)).toEqual(['o']);
+  });
+
+  it('订阅节点不参与自定义分组（订阅归属不变）', () => {
+    const inSub = { ...srvIn('s1', 'vless', 'g1'), subscriptionId: 'subA' } as ServerConfig;
+    const groups = groupServersBySubscription([inSub], [sub('subA', '订阅A')], {
+      nodeGroups: [grp('g1', '组一')],
+      includeEmptySubscriptions: true,
+    });
+    expect(groups.find((g) => g.id === 'subA')!.servers.map((s) => s.id)).toEqual(['s1']);
+    expect(groups.find((g) => g.id === 'g1')!.servers).toEqual([]);
+  });
 });

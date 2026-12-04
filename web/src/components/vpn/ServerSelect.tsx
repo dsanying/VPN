@@ -5,11 +5,12 @@ import { NodeIdentity } from './NodeIdentity';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { groupServersBySubscription } from '@shared/server-grouping';
-import type { ServerConfig, SubscriptionConfig } from '@shared/types';
+import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from '@shared/types';
 
 type ServerSelectProps = {
   servers: ServerConfig[];
   subscriptions?: SubscriptionConfig[];
+  nodeGroups?: NodeGroupConfig[];
   value?: string | null;
   onChange?: (id: string | undefined) => void;
   disabled?: boolean;
@@ -17,13 +18,13 @@ type ServerSelectProps = {
 };
 
 /** 展示分组路径，配置仍保存节点 ID；父组不能作为目标节点提交。 */
-export function ServerSelect({ servers, subscriptions, value, onChange, disabled, 'aria-label': label }: ServerSelectProps) {
+export function ServerSelect({ servers, subscriptions, nodeGroups, value, onChange, disabled, 'aria-label': label }: ServerSelectProps) {
   const { t } = useTranslation();
-  const options = useMemo(() => groupServersBySubscription(servers, subscriptions).map(group => ({
-    value: group.isManual ? 'manual' : group.isMesh ? 'mesh' : `subscription:${group.id}`,
+  const options = useMemo(() => groupServersBySubscription(servers, subscriptions, { nodeGroups }).map(group => ({
+    value: group.isManual ? 'manual' : group.isMesh ? 'mesh' : group.isCustomGroup ? `group:${group.id}` : `subscription:${group.id}`,
     label: group.isManual ? t('common.vocab.manualNodes') : group.isMesh ? t('common.vocab.meshNetworking') : group.name,
     children: group.servers.map(server => ({ value: server.id, label: server.name })),
-  })), [servers, subscriptions, t]);
+  })), [servers, subscriptions, nodeGroups, t]);
   const group = options.find(option => option.children.some(server => server.value === value));
   const groupValue = group?.value;
   // rc-cascader uses the selected path's identity to reset its active column and scroll.
