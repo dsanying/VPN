@@ -9,7 +9,7 @@ const requirements = [
   [fs.existsSync(path.join(root, 'android/app/libs/libbox.aar')), 'Android 原生 VPN 内核未集成'],
   [fs.existsSync(path.join(root, 'web/src/mobile/runtime.ts')), 'Android 共享业务桥未接入：不能发布只能调用原生底层 API 的界面壳'],
   [Boolean(process.env.SHADOW_ANDROID_KEYSTORE && fs.existsSync(process.env.SHADOW_ANDROID_KEYSTORE)), '缺少仓库外的正式签名密钥'],
-  [Boolean(process.env.SHADOW_ANDROID_KEY_ALIAS && process.env.SHADOW_ANDROID_STORE_PASSWORD && process.env.SHADOW_ANDROID_KEY_PASSWORD), '缺少正式签名配置'],
+  [Boolean(process.env.SHADOW_ANDROID_KEY_ALIAS && process.env.SHADOW_ANDROID_STORE_PASSWORD), '缺少正式签名配置'],
 ];
 const errors = requirements.filter(([passed]) => !passed).map(([, message]) => message);
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }

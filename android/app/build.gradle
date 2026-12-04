@@ -46,7 +46,8 @@ android {
                 storeFile file(System.getenv('SHADOW_ANDROID_KEYSTORE'))
                 storePassword System.getenv('SHADOW_ANDROID_STORE_PASSWORD')
                 keyAlias System.getenv('SHADOW_ANDROID_KEY_ALIAS')
-                keyPassword System.getenv('SHADOW_ANDROID_KEY_PASSWORD')
+                // PKCS12 物理约束:密钥口令必须等于库口令(不同则被静默忽略、签名失败)——不接受独立 KEY_PASSWORD。
+                keyPassword System.getenv('SHADOW_ANDROID_STORE_PASSWORD')
             }
         }
     }

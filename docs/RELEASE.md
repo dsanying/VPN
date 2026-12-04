@@ -82,11 +82,11 @@ Android 发布 keystore 必须有仓库外的本地备份。CI 使用的 `SHADOW
 - **生成**（仅在首次创建发布密钥时）：
   ```bash
   keytool -genkeypair -v -keystore release.jks -alias shadowvpn \
-    -keyalg RSA -keysize 4096 -validity 10000 -storetype JKS
+    -keyalg RSA -keysize 4096 -validity 10000 -storepass <库口令> -keypass <同一口令>
   ```
-- **备份**：把 `release.jks` 原文件复制到至少两个仓库外的加密备份位置（例如加密磁盘/密码管理器附件），并把 alias、store password、key password 作为独立密钥条目保存。同时用 `base64 < release.jks` 的输出生成/更新 `SHADOW_ANDROID_KEYSTORE_BASE64` secret。
+- **备份**：把 `release.jks` 原文件复制到至少两个仓库外的加密备份位置（例如加密磁盘/密码管理器附件），并把 alias 与库口令作为独立密钥条目保存(PKCS12 密钥口令=库口令,无独立 key password)。同时用 `base64 < release.jks` 的输出生成/更新 `SHADOW_ANDROID_KEYSTORE_BASE64` secret。
 - **实战约束**（2026-12 重建实证）：现代 keytool 默认产出 PKCS12——**密钥口令必须等于库口令**（PKCS12 不支持两者不同，keytool 静默忽略 `-keypass`，CI 按不同口令签名直接失败）；`SHADOW_ANDROID_KEYSTORE_BASE64` 必须是**单行** base64（macOS `base64` 默认 76 列折行，需 `| tr -d '\n'`，CI 正则拒绝换行）。
-- **恢复**：从备份取回 `release.jks`，先在本机用 `keytool -list -keystore release.jks` 验证 alias 与密码，再设置仓库外的 `SHADOW_ANDROID_KEYSTORE` 路径及 `SHADOW_ANDROID_KEY_ALIAS`、`SHADOW_ANDROID_STORE_PASSWORD`、`SHADOW_ANDROID_KEY_PASSWORD`；CI 需要时重新从该文件生成 base64 secret。丢失 keystore 后无法签发同一应用身份的升级包，只能更换应用身份重新发布。
+- **恢复**：从备份取回 `release.jks`，先在本机用 `keytool -list -keystore release.jks` 验证 alias 与密码，再设置仓库外的 `SHADOW_ANDROID_KEYSTORE` 路径及 `SHADOW_ANDROID_KEY_ALIAS`、`SHADOW_ANDROID_STORE_PASSWORD`；CI 需要时重新从该文件生成 base64 secret。丢失 keystore 后无法签发同一应用身份的升级包，只能更换应用身份重新发布。
 
 ## 打包产物
 
