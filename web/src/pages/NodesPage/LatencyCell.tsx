@@ -71,11 +71,20 @@ export function LatencyCell({ node, variant }: { node: ServerConfig; variant?: '
       </Stack>
     );
   }
-  if (badge.kind === 'timeout')
+  if (badge.kind === 'timeout') {
+    // 合并指标后失败文本就是唯一状态:真实失败着错误色,探测不可用(无法确认)降级为警示色。
+    const unavailable = isProbeUnavailable(detail?.proxyReason);
     return (
       <AtomicValue
+        className={
+          variant === 'card'
+            ? unavailable
+              ? 'vpn-node-list__latstatus--warn'
+              : 'vpn-node-list__latstatus--error'
+            : undefined
+        }
         text={t(
-          isProbeUnavailable(detail?.proxyReason)
+          unavailable
             ? 'common.vocab.unconfirmed'
             : detail?.proxyReason && classifySpeedTestFailure(detail.proxyReason) === 'timeout'
               ? 'errors.connectionTimeout'
@@ -83,6 +92,7 @@ export function LatencyCell({ node, variant }: { node: ServerConfig; variant?: '
         )}
       />
     );
+  }
   if (badge.kind === 'not-logged-in')
     return <StatusTag tone="warning">{t('vpn.needsLogin')}</StatusTag>;
   if (badge.kind === 'exit-invalid')

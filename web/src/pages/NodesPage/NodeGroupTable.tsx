@@ -407,14 +407,31 @@ export function NodeGroupTable({
                 if (!row.subscription) return <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>;
                 const result = results[row.id];
                 const value = result?.url === row.subscription.url ? result.value : undefined;
+                // 同步语义是直连先行、代理兜底:任一路径可达即订阅可用。
+                // 双路径合并为一项指标取最优结果,分路径明细挂 tooltip,不再并列两套检测。
+                const rank: Record<string, number> = { reachable: 0, 'http-error': 1, timeout: 2, failed: 3, unavailable: 4 };
+                const direct = value?.direct;
                 const current = value?.current;
+                const merged =
+                  direct && current
+                    ? (rank[direct.status] ?? 5) <= (rank[current.status] ?? 5)
+                      ? direct
+                      : current
+                    : direct ?? current;
+                const detail = value
+                  ? [
+                      `${t('common.vocab.direct')}: ${probeText(direct, false)}`,
+                      `${t('common.vocab.current')}: ${probeText(current, false)}`,
+                    ].join('\n')
+                  : undefined;
                 return (
                   <Stack direction="column" gap="tight">
                     <AtomicValue
+                      title={detail}
                       text={
                         pending.includes(row.id) || checking.includes(row.id)
                           ? t('vpn.availability.checking')
-                          : probeText(current, !!row.subscription.lastSyncError)
+                          : probeText(merged, !!row.subscription.lastSyncError)
                       }
                     />
                     {value?.checkedAt ? (

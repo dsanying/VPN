@@ -45,22 +45,26 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.vpn-node-list__tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); min-width: 0; }
-.vpn-node-list__tags .ant-tag {
+/* 底部行:来源标签靠左,合并状态指标靠右——协议细节不在卡片展示。 */
+.vpn-node-list__footer { display: flex; align-items: center; gap: var(--ds-space-8); min-width: 0; }
+.vpn-node-list__footer .ant-tag {
   margin: 0;
   flex: none;
   font-size: var(--ds-font-size-xs);
   line-height: 16px;
   padding-inline: 4px;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vpn-node-list__source { color: var(--ds-color-text-tertiary); }
-.vpn-node-list__metrics { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-8); min-width: 0; }
-.vpn-node-list__lat { flex: none; display: flex; align-items: center; min-width: 0; }
+.vpn-node-list__lat { flex: none; display: flex; align-items: center; min-width: 0; margin-inline-start: auto; }
+.vpn-node-list__latstatus--error { color: var(--ds-color-error); }
+.vpn-node-list__latstatus--warn { color: var(--ds-color-warning); }
 .vpn-node-list__latnum { font-size: var(--ds-font-size-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .vpn-node-list__latnum--good { color: var(--ds-color-success); }
 .vpn-node-list__latnum--warn { color: var(--ds-color-warning); }
 .vpn-node-list__latnum--bad { color: var(--ds-color-error); }
-.vpn-node-list__metrics .ant-tag { margin: 0; flex: none; }
 .vpn-node-list__ops {
   position: absolute;
   top: 4px;

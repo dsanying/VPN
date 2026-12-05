@@ -46,7 +46,8 @@ for (const fixture of [
     const item = page.locator('.vpn-node-list > li').first();
     // 卡片重构后入口延迟不再是独立槽位：挂在代理延迟单元格的 tooltip 上。
     const latency = item.locator('[data-slot="proxy"]');
-    await expect(latency).toHaveAttribute('title', `入口延迟 ${fixture.entryText}`);
+    // tooltip 首行是入口延迟,第二行是测量时间。
+    await expect(latency).toHaveAttribute('title', new RegExp(`^入口延迟 ${fixture.entryText}`));
     await expect(latency.getByText(fixture.proxyText, { exact: true })).toBeVisible();
     await expect(item.locator('[data-slot]').getByText('—', { exact: true })).toHaveCount(0);
     await mock.expectNoUnexpectedRequests();

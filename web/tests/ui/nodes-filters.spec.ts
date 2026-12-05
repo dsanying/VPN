@@ -9,7 +9,8 @@ async function setup(page:import('@playwright/test').Page, many=false) {
 }
 test('节点协议、地区、实测状态筛选及选择器共用测量结果',async({page})=>{
  const mock=await setup(page);const list=page.getByRole('region',{name:'节点列表'});
- await expect(list.getByText('当前可用',{exact:true})).toBeVisible();await expect(list.getByText('当前不可用',{exact:true})).toBeVisible();
+ // 合并指标:可用节点直接显示延时,失败节点显示原因,不再并列「当前可用/不可用」标签。
+ await expect(list.locator('[data-slot]').getByText('45 ms',{exact:true})).toBeVisible();await expect(list.locator('[data-slot]').getByText('连接失败',{exact:true})).toBeVisible();
  await page.getByRole('combobox',{name:'协议',exact:true}).click();await page.getByText('VMESS',{exact:true}).last().click();await expect(list.getByRole('listitem')).toHaveCount(1);await expect(list.getByText('美国示例',{exact:true})).toBeVisible();
  await page.keyboard.press('Escape');await page.getByRole('combobox',{name:'协议',exact:true}).locator('xpath=ancestor::*[contains(@class,"ant-select")][1]').hover();await page.locator('.client-filter-select').filter({has:page.getByRole('combobox',{name:'协议',exact:true})}).locator('.ant-select-clear').click();await page.getByRole('combobox',{name:'地区',exact:true}).click();await page.getByText('日本',{exact:true}).last().click();await expect(list.getByRole('listitem')).toHaveCount(1);await expect(list.getByText('日本示例',{exact:true})).toBeVisible();
  await page.keyboard.press('Escape');await page.locator('.client-filter-select').filter({has:page.getByRole('combobox',{name:'地区',exact:true})}).hover();await page.locator('.client-filter-select').filter({has:page.getByRole('combobox',{name:'地区',exact:true})}).locator('.ant-select-clear').click();await page.getByRole('combobox',{name:'状态',exact:true}).click();await page.getByText('当前不可用',{exact:true}).last().click();await expect(list.getByRole('listitem')).toHaveCount(1);
@@ -33,11 +34,12 @@ test('节点组管理集中展示元数据、双路径连通性与同步操作',
  await expect(table.getByText('示例订阅一',{exact:true})).toBeVisible();await expect(table.getByText('示例订阅二',{exact:true})).toBeVisible();await expect(table.getByText('剩余: 1.02 KB / 总量: —',{exact:true})).toBeVisible();await expect(table.getByText('余额: 0 CNY',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>(window as any).desktopTest.calls.filter((c:any)=>c.channel==='subscription:connectivity').length)).toBe(0);
  await table.getByRole('button',{name:'检测连通性',exact:true}).first().click();
- await expect(table.getByText('可访问 · HTTP 200',{exact:true})).toBeVisible();
- await expect(table.getByText('HTTP 403 · 链接响应异常',{exact:true})).toBeVisible();
- for (const text of ['可访问 · HTTP 200','HTTP 403 · 链接响应异常']) {
-  const size=await table.getByText(text,{exact:true}).evaluate(el=>({visible:el.clientWidth,content:el.scrollWidth}));expect(size.content).toBeLessThanOrEqual(size.visible+1);
- }
+ // 双路径合并为一项指标:直连 200 可达即订阅可用,最优结果上屏;分路径明细在 tooltip。
+ const merged=table.getByText('可访问 · HTTP 200',{exact:true});
+ await expect(merged).toBeVisible();
+ await expect(merged).toHaveAttribute('title',/直连: 可访问 · HTTP 200/);
+ await expect(merged).toHaveAttribute('title',/当前: HTTP 403 · 链接响应异常/);
+ const size=await merged.evaluate(el=>({visible:el.clientWidth,content:el.scrollWidth}));expect(size.content).toBeLessThanOrEqual(size.visible+1);
  await table.getByRole('button',{name:'同步',exact:true}).first().click();expect(await page.evaluate(()=>(window as any).desktopTest.calls.filter((call:any)=>call.channel==='subscription:updateServers').length)).toBe(1);
  await table.getByRole('row').filter({hasText:'示例订阅二'}).getByRole('button',{name:'查看',exact:true}).click();
  await expect(page.getByRole('region',{name:'节点列表'}).getByRole('listitem')).toHaveCount(1);
@@ -57,7 +59,6 @@ for(const height of [600,440])test(`节点列表独立滚动，${height} 高度�
 test('后台整批检测显示进度，结束后展示可用结论与明确失败信息',async({page})=>{
  await setup(page); const list=page.getByRole('region',{name:'节点列表'});
  await page.evaluate(()=> (window as any).desktopTest.emit('event:speedTestProgress',{tested:0,ok:0,total:2,serverIds:['n1','n2'],active:true}));
- await expect(list.locator('.vpn-node-list__metrics .ant-tag').getByText('检测中',{exact:true})).toHaveCount(2);
  await expect(list.locator('[data-slot]').getByText('检测中',{exact:true})).toHaveCount(2);
  await expect(page.getByRole('status').filter({hasText:'已测 0/2'})).toBeVisible();
  await page.evaluate(()=>{
@@ -67,7 +68,6 @@ test('后台整批检测显示进度，结束后展示可用结论与明确失�
   emit('event:speedTestProgress',{tested:2,ok:1,total:2});
   emit('event:speedTestProgress',{active:false});
  });
- await expect(list.getByText('当前不可用',{exact:true})).toBeVisible();
  await expect(list.locator('[data-slot]').getByText('连接失败',{exact:true})).toHaveCount(1);
  await expect(list.locator('.anticon-question-circle')).toHaveCount(0);
  await page.evaluate(()=> (window as any).desktopTest.emit('event:speedTestDetails',{serverId:'n2',detail:{entry:{status:'unavailable'},proxyReason:'core-not-ready'}}));
