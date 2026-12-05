@@ -25,3 +25,69 @@
 .vpn-region-option { display: inline-flex; align-items: center; gap: var(--ds-space-8); white-space: nowrap; }
 /* 组表格「不适用」：次要信息，弱化展示但保持列内垂直居中一致。 */
 .vpn-group-not-applicable { color: var(--ds-color-text-tertiary); }
+/* 手机档紧凑筛选行:分流/搜索/筛选入口单行自适应换行,不再竖排占满首屏。 */
+.vpn-nodes-mobilebar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ds-space-8);
+  flex-wrap: wrap;
+}
+.vpn-nodes-mobilebar .ant-form-item {
+  margin-bottom: 0;
+}
+.vpn-nodes-mobilebar__search {
+  flex: 1;
+  min-width: 140px;
+}
+/* 手机档分组卡片:替代表格,纵向完整展示名称/配额/连通性/操作,不裁剪不横滚。 */
+.vpn-group-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-16);
+}
+.vpn-group-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-8);
+  padding: var(--ds-space-16);
+  border: 1px solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg, 8px);
+  background: var(--ds-color-surface);
+  min-width: 0;
+}
+.vpn-group-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+  min-width: 0;
+}
+.vpn-group-card__count {
+  flex: none;
+  color: var(--ds-color-text-secondary);
+  white-space: nowrap;
+}
+.vpn-group-card__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-8);
+  min-width: 0;
+}
+.vpn-group-card__label {
+  flex: none;
+  color: var(--ds-color-text-secondary);
+}
+.vpn-group-card__value {
+  flex: 1;
+  min-width: 0;
+}
+.vpn-group-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  flex-wrap: wrap;
+}
+.vpn-group-card__reorder {
+  display: inline-flex;
+  gap: var(--ds-space-4);
+}

@@ -149,7 +149,29 @@ export class PortableImportParser {
             .split(/\r?\n/)
             .map((l) => l.trim())
             .filter(Boolean);
+          const seenSubscriptionUrls = new Set<string>();
           for (const line of lines) {
+            // 裸 http(s) 行(无用户信息的 authority)是订阅地址,不是节点:
+            // 此前被误当 naive/https 分享链接解析成坏节点——粘贴订阅 URL 进导入流得到一个废物节点。
+            // 带用户信息的 https://user:pass@host 仍是 naive 分享链接,语义不变。
+            if (/^https?:\/\//i.test(line)) {
+              try {
+                const parsed = new URL(line);
+                if (!parsed.username && !parsed.password) {
+                  if (!seenSubscriptionUrls.has(parsed.href)) {
+                    seenSubscriptionUrls.add(parsed.href);
+                    subscriptions.push({
+                      name: parsed.hostname.replace(/^www\./, ''),
+                      url: parsed.href,
+                    });
+                  }
+                  continue;
+                }
+              } catch {
+                skipped++;
+                continue;
+              }
+            }
             if (!this.protocolParser.isSupported(line)) {
               skipped++;
               continue;

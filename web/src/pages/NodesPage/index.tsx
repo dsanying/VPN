@@ -10,13 +10,13 @@ import './NodesPage.css';
 import { isSubscriptionNotice } from '@shared/subscription-notice';
 import {
   PlusOutlined,
-  UploadOutlined,
   DownOutlined,
   CloudDownloadOutlined,
   ThunderboltOutlined,
   SettingOutlined,
+  FilterOutlined,
 } from '@ant-design/icons';
-import { Button, Dropdown, Form, Select } from 'antd';
+import { Button, Drawer, Dropdown, Form, Grid, Select } from 'antd';
 import { useMemo, useState } from 'react';
 import { regionDisplayName } from '@/components/vpn/nodeDisplayCache';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -65,7 +65,7 @@ export default function NodesPage() {
   const details = useAppStore((s) => s.probeDetails);
   const [params, setParams] = useSearchParams();
   const [editor, setEditor] = useState<'node' | 'subscription' | 'import' | undefined>(
-    params.get('add') === 'subscription' ? 'subscription' : undefined
+    params.get('add') ? 'import' : undefined
   );
   const [node, setNode] = useState<ServerConfig>();
   const [groupCreating, setGroupCreating] = useState(false);
@@ -76,6 +76,9 @@ export default function NodesPage() {
   const [protocol, setProtocol] = useState<string[]>([]);
   const [region, setRegion] = useState<string[]>([]);
   const [availability, setAvailability] = useState<string[]>([]);
+  // 手机档(<576px)启用紧凑筛选布局;760px 窄桌面仍走完整查询条。
+  const compact = Grid.useBreakpoint().sm === false;
+  const [filterOpen, setFilterOpen] = useState(false);
   const actions = useNodes();
   const servers = config?.servers ?? EMPTY_SERVERS;
   const subscriptions = config?.subscriptions ?? EMPTY_SUBSCRIPTIONS;
@@ -210,14 +213,11 @@ export default function NodesPage() {
   };
   const addMenu = {
     items: [
-      {
-        key: 'subscription',
-        label: t('vpn.addSubscription'),
-        icon: <CloudDownloadOutlined aria-hidden />,
-      },
+      // 统一智能入口:粘贴订阅链接或节点分享链接自动识别,用户无需区分概念。
+      // 订阅与自建节点的数据模型差异(同步组 vs 静态单节点)由解析与来源组自然表达,不在添加入口暴露。
+      { key: 'import', label: t('vpn.addSmart'), icon: <CloudDownloadOutlined aria-hidden /> },
       { key: 'node', label: t('common.vocab.addNode'), icon: <PlusOutlined aria-hidden /> },
       { key: 'group', label: t('vpn.addNodeGroup'), icon: <PlusOutlined aria-hidden /> },
-      { key: 'import', label: t('vpn.importNodes'), icon: <UploadOutlined aria-hidden /> },
     ],
     onClick: ({ key }: { key: string }) => {
       setNode(undefined);
@@ -326,80 +326,146 @@ export default function NodesPage() {
     >
       <ConfigBoundary>
         <PageStack className="vpn-nodes-page__stack" gap="control">
-          <NodeConnectionControls
-            onAddSubscription={() => {
-              setNode(undefined);
-              setSubscription(undefined);
-              setEditor('subscription');
-            }}
-          />
-          <QueryForm mode="local" aria-label={t('common.vocab.search')}>
-            <Form.Item label={t('common.vocab.routing')} data-query-control="operation">
-              <NodeRoutingControl />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.source')} data-filter-field="node.subscriptionId">
-              <FilterSelect
-                kind="enum"
-                aria-label={t('common.vocab.source')}
-                value={source}
-                onChange={setGroup}
-                options={sourceOptions}
-              />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.search')} data-filter-purpose="keyword">
-              <SearchInput
-                aria-label={t('common.vocab.search')}
-                allowClear
-                hint={t('vpn.searchHint')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.protocol')} data-filter-field="node.protocol">
-              <FilterSelect
-                kind="enum"
-                aria-label={t('common.vocab.protocol')}
-                value={protocol}
-                onChange={setProtocol}
-                options={protocolOptions}
-              />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.region')} data-filter-field="node.region">
-              <FilterSelect
-                kind="enum"
-                aria-label={t('common.vocab.region')}
-                popupMatchSelectWidth={false}
-                value={region}
-                onChange={setRegion}
-                options={regionOptions}
-              />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.status')} data-filter-field="node.availability">
-              <FilterSelect
-                kind="enum"
-                aria-label={t('common.vocab.status')}
-                value={availability}
-                onChange={setAvailability}
-                options={(['available', 'failed', 'stale', 'untested', 'unknown'] as const).map(
-                  (value) => ({ value, label: nodeAvailabilityLabel(value, t) })
-                )}
-              />
-            </Form.Item>
-            <Form.Item label={t('common.vocab.sort')} data-query-control="ordering">
-              <Select
-                className="vpn-node-filter"
-                aria-label={t('common.vocab.sort')}
-                allowClear={false}
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: 'original', label: t('vpn.originalOrder') },
-                  { value: 'name', label: t('common.vocab.name') },
-                  { value: 'latency', label: t('vpn.proxyLatency') },
-                ]}
-              />
-            </Form.Item>
-          </QueryForm>
+          <NodeConnectionControls onAdd={() => {
+            setNode(undefined);
+            setSubscription(undefined);
+            setEditor('import');
+          }} />
+          {(() => {
+            const routingItem = (
+              <Form.Item key="routing" label={t('common.vocab.routing')} data-query-control="operation">
+                <NodeRoutingControl />
+              </Form.Item>
+            );
+            const sourceItem = (
+              <Form.Item key="source" label={t('common.vocab.source')} data-filter-field="node.subscriptionId">
+                <FilterSelect
+                  kind="enum"
+                  aria-label={t('common.vocab.source')}
+                  value={source}
+                  onChange={setGroup}
+                  options={sourceOptions}
+                />
+              </Form.Item>
+            );
+            const searchItem = (
+              <Form.Item key="search" label={t('common.vocab.search')} data-filter-purpose="keyword">
+                <SearchInput
+                  aria-label={t('common.vocab.search')}
+                  allowClear
+                  hint={t('vpn.searchHint')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </Form.Item>
+            );
+            const protocolItem = (
+              <Form.Item key="protocol" label={t('common.vocab.protocol')} data-filter-field="node.protocol">
+                <FilterSelect
+                  kind="enum"
+                  aria-label={t('common.vocab.protocol')}
+                  value={protocol}
+                  onChange={setProtocol}
+                  options={protocolOptions}
+                />
+              </Form.Item>
+            );
+            const regionItem = (
+              <Form.Item key="region" label={t('common.vocab.region')} data-filter-field="node.region">
+                <FilterSelect
+                  kind="enum"
+                  aria-label={t('common.vocab.region')}
+                  popupMatchSelectWidth={false}
+                  value={region}
+                  onChange={setRegion}
+                  options={regionOptions}
+                />
+              </Form.Item>
+            );
+            const statusItem = (
+              <Form.Item key="status" label={t('common.vocab.status')} data-filter-field="node.availability">
+                <FilterSelect
+                  kind="enum"
+                  aria-label={t('common.vocab.status')}
+                  value={availability}
+                  onChange={setAvailability}
+                  options={(['available', 'failed', 'stale', 'untested', 'unknown'] as const).map(
+                    (value) => ({ value, label: nodeAvailabilityLabel(value, t) })
+                  )}
+                />
+              </Form.Item>
+            );
+            const sortItem = (
+              <Form.Item key="sort" label={t('common.vocab.sort')} data-query-control="ordering">
+                <Select
+                  className="vpn-node-filter"
+                  aria-label={t('common.vocab.sort')}
+                  allowClear={false}
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    { value: 'original', label: t('vpn.originalOrder') },
+                    { value: 'name', label: t('common.vocab.name') },
+                    { value: 'latency', label: t('vpn.proxyLatency') },
+                  ]}
+                />
+              </Form.Item>
+            );
+            if (!compact)
+              return (
+                <QueryForm mode="local" aria-label={t('common.vocab.search')}>
+                  {routingItem}
+                  {sourceItem}
+                  {searchItem}
+                  {protocolItem}
+                  {regionItem}
+                  {statusItem}
+                  {sortItem}
+                </QueryForm>
+              );
+            // 手机档(<576px):7 个竖排筛选会占满首屏、把节点列表挤出视口且 contained 页面不可滚动。
+            // 分流与搜索是高频操作保持可见;枚举筛选收进筛选抽屉(操作入口,非内容折叠),激活计数挂在按钮上。
+            const activeFilters =
+              source.length + protocol.length + region.length + availability.length;
+            return (
+              <>
+                <div className="vpn-nodes-mobilebar">
+                  {routingItem}
+                  <div className="vpn-nodes-mobilebar__search">
+                    <SearchInput
+                      aria-label={t('common.vocab.search')}
+                      allowClear
+                      hint={t('vpn.searchHint')}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    icon={<FilterOutlined aria-hidden />}
+                    onClick={() => setFilterOpen(true)}
+                  >
+                    {t('common.vocab.filter')}
+                    {activeFilters > 0 ? ` (${activeFilters})` : ''}
+                  </Button>
+                </div>
+                <Drawer
+                  open={filterOpen}
+                  onClose={() => setFilterOpen(false)}
+                  placement="right"
+                  size={300}
+                  title={t('common.vocab.filter')}
+                >
+                  <Form layout="vertical">
+                    {sourceItem}
+                    {protocolItem}
+                    {regionItem}
+                    {statusItem}
+                    {sortItem}
+                  </Form>
+                </Drawer>
+              </>
+            );
+          })()}
 
           <div
             className="vpn-nodes-page__list"

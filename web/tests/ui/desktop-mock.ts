@@ -147,15 +147,39 @@ export async function installDesktopMock(
           if (options.failDelete) throw new Error('Delete rejected');
           config = { ...config, servers: config.servers.filter((n) => n.id !== args.serverId) };
           break;
-        case 'localImport:parse':
+        case 'localImport:parse': {
+          // 与便携解析器同一契约:裸 http(s) 行(无用户信息)是订阅,分享链接是节点。
+          const lines = String(args.text ?? '')
+            .split(/\r?\n/)
+            .map((line: string) => line.trim())
+            .filter(Boolean);
+          const subscriptions: { name: string; url: string }[] = [];
+          let hasShareLink = false;
+          for (const line of lines) {
+            if (/^https?:\/\//i.test(line)) {
+              try {
+                const parsed = new URL(line);
+                if (!parsed.username && !parsed.password) {
+                  subscriptions.push({ name: parsed.hostname.replace(/^www\./, ''), url: parsed.href });
+                  continue;
+                }
+              } catch {
+                /* fall through to share-link handling */
+              }
+            }
+            // 非订阅行(分享链接/JSON/配置文本)按真实解析契约产出节点——
+            // 编辑器粘贴识别依赖此夹具;仅当全部输入都是裸订阅 URL 时才是纯订阅导入。
+            hasShareLink = true;
+          }
           data = {
-            nodes: [{ ...nodes[0], id: 'imported', name: '导入示例' }],
-            subscriptions: [],
-            stats: { imported: 1, unsupported: 0, skipped: 0, failed: 0 },
+            nodes: hasShareLink ? [{ ...nodes[0], id: 'imported', name: '导入示例' }] : [],
+            subscriptions,
+            stats: { imported: hasShareLink ? 1 : 0, unsupported: 0, skipped: 0, failed: 0 },
             warnings: [],
             format: 'uri',
           };
           break;
+        }
         case 'server:addBulk':
           config = { ...config, servers: [...config.servers, ...args.servers] };
           data = { added: args.servers.length };

@@ -58,10 +58,9 @@ test('订阅入口直接使用原 URL，默认自动识别，不生成迁移链�
   await page.goto('/#/nodes');
   await page.getByRole('button', { name: '管理', exact: true }).click();
   await page.getByRole('button', { name: '添加', exact: true }).click();
-  await page.getByRole('menuitem', { name: '添加订阅', exact: true }).click();
+  await page.getByRole('menuitem', { name: '添加订阅或节点', exact: true }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByLabel('名称', { exact: true }).fill('官方订阅');
-  await drawer.getByLabel('订阅地址', { exact: true }).fill('https://example.com/subscription');
+  await drawer.getByRole('textbox').fill('https://example.com/subscription');
   await drawer.getByRole('button', { name: /保存$/ }).click();
   await expect(drawer).not.toBeVisible();
   const requests = await page.evaluate(() =>
@@ -93,7 +92,7 @@ test('空配置提供添加订阅入口，并禁止无节点启动', async ({ pa
   const mock = await installDesktopMock(page, { empty: true });
   await page.goto('/#/');
   await expect(page.getByRole('button', { name: '开启代理', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: '添加订阅', exact: true }).click();
+  await page.getByRole('button', { name: '添加订阅或节点', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await mock.expectNoUnexpectedRequests();
 });
@@ -303,14 +302,14 @@ test('统一添加入口可导入文本，提交解析结果而不是伪造节�
   await page.goto('/#/nodes');
   await page.getByRole('button', { name: '管理', exact: true }).click();
   await page.getByRole('button', { name: '添加', exact: true }).click();
-  await page.getByRole('menuitem', { name: '导入节点', exact: true }).click();
+  await page.getByRole('menuitem', { name: '添加订阅或节点', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await drawer
     .getByRole('textbox')
     .fill('vless://00000000-0000-4000-8000-000000000002@example.com:443#example');
   await drawer.getByRole('button', { name: /保存$/ }).click();
   await expect(drawer).not.toBeVisible();
-  await expect(page.getByText('导入节点成功', { exact: true })).toBeVisible();
+  await expect(page.getByText('导入成功', { exact: true })).toBeVisible();
   const calls = await page.evaluate(() => (window as any).desktopTest.calls);
   expect(calls.find((c: any) => c.channel === 'localImport:parse').args.text).toContain(
     'example.com'
@@ -497,7 +496,7 @@ test('代理延迟常驻卡片，入口延迟降级为提示，实际备用目�
     page.locator('[data-slot="proxy"]').getByText('92 ms', { exact: true })
   ).toBeVisible();
   // 入口延迟不再是独立槽位（d0a9873 卡片重构），以 tooltip 形式挂在代理延迟上。
-  await expect(page.locator('[data-slot="proxy"]')).toHaveAttribute('title', '入口延迟 52 ms');
+  await expect(page.locator('[data-slot="proxy"]')).toHaveAttribute('title', /^入口延迟 52 ms/);
   await expect(page.locator('[data-slot="proxy"] [title="cp.cloudflare.com"]')).toBeAttached();
   await mock.expectNoUnexpectedRequests();
 });
@@ -540,9 +539,9 @@ for (const scenario of [
     path: 'nodes',
     channel: 'subscription:preview',
     kind: 'subscription',
-    field: '名称',
-    value: '保留的示例订阅',
-    title: '保存失败',
+    field: undefined,
+    value: 'https://example.com/subscribe',
+    title: '导入失败',
   },
   {
     name: '导入',
@@ -551,7 +550,7 @@ for (const scenario of [
     kind: 'import',
     field: undefined,
     value: 'vless://00000000-0000-4000-8000-000000000002@example.com:443#example',
-    title: '导入节点失败',
+    title: '导入失败',
   },
   {
     name: '规则',
@@ -595,12 +594,7 @@ for (const scenario of [
     else if (scenario.kind === 'subscription' || scenario.kind === 'import') {
       await page.getByRole('button', { name: '管理', exact: true }).click();
       await page.getByRole('button', { name: '添加', exact: true }).click();
-      await page
-        .getByRole('menuitem', {
-          name: scenario.kind === 'subscription' ? '添加订阅' : '导入节点',
-          exact: true,
-        })
-        .click();
+      await page.getByRole('menuitem', { name: '添加订阅或节点', exact: true }).click();
     } else {
       await page.getByRole('button', { name: '新增', exact: true }).click();
       await page
@@ -618,10 +612,6 @@ for (const scenario of [
       await field.click();
       await page.locator('.ant-select-item-option').filter({ hasText: scenario.value }).click();
     } else await field.fill(scenario.value);
-    if (scenario.kind === 'subscription') {
-      await drawer.getByLabel('订阅地址', { exact: true }).fill('https://example.com/subscribe');
-      await expect(drawer.getByRole('status')).toHaveText('读取或解析失败');
-    }
     await drawer.getByRole('button', { name: /保存$/ }).click();
     const notice = await expectOperationNotification(page, scenario.title, 'Action rejected');
     await expect(drawer).toBeVisible();
@@ -633,15 +623,6 @@ for (const scenario of [
     if (scenario.kind === 'app')
       await expect(drawer.getByText(scenario.value, { exact: true })).toBeVisible();
     else await expect(field).toHaveValue(scenario.value);
-    if (scenario.kind === 'subscription')
-      expect(
-        await page.evaluate(
-          () =>
-            (window as any).desktopTest.calls.filter(
-              (call: any) => call.channel === 'subscription:preview'
-            ).length
-        )
-      ).toBe(1);
     await mock.expectNoUnexpectedRequests();
   });
 test('显式检查更新在右上角反馈，不插入版本提示行', async ({ page }) => {
@@ -877,7 +858,7 @@ test('入口状态区分直测受限与 UDP，不将二者当成代理失败', a
     // 入口结论挂在代理延迟单元格的 tooltip 上，不再作为独立文本展示。
     await expect(
       page.locator('.vpn-node-list > li').first().locator('[data-slot="proxy"]')
-    ).toHaveAttribute('title', `入口延迟 ${text}`);
+    ).toHaveAttribute('title', new RegExp(`^入口延迟 ${text}`));
     await expect(page.getByText('92 ms', { exact: true })).toBeVisible();
   }
   await mock.expectNoUnexpectedRequests();

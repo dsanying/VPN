@@ -4,8 +4,10 @@ import {
   LinkOutlined,
   SyncOutlined,
   EyeOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
 } from '@ant-design/icons';
-import { Button, Form, Input, Modal, Typography } from 'antd';
+import { Button, Form, Grid, Input, Modal, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NodeGroupConfig, SubscriptionConfig, ServerConfig } from '@shared/types';
@@ -147,6 +149,8 @@ export function NodeGroupTable({
   reload: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  // 手机档(<576px)表格列不可读,切换卡片布局。
+  const compact = Grid.useBreakpoint().sm === false;
   const [checking, setChecking] = useState<string[]>([]);
   const [results, setResults] = useState<
     Record<string, { url: string; value: Partial<SubscriptionConnectivity> }>
@@ -299,6 +303,153 @@ export function NodeGroupTable({
     if (probe.status === 'unavailable') return t('common.vocab.directRouteUnavailable');
     return t('vpn.networkFailure');
   };
+  // 行渲染单元提取:桌面表格列与手机卡片共用同一份,避免两套逻辑漂移。
+  const renderNameMeta = (row: GroupRow) => (
+    <Stack direction="column" gap="control">
+      <AtomicValue text={row.name} />
+      {row.subscription?.lastSyncError ? (
+        <SyncErrorNote error={row.subscription.lastSyncError} groupName={row.name} />
+      ) : null}
+      {row.subscription?.lastUpdated ? (
+        <span>
+          {t('common.actions.update')}:{' '}
+          {parseServerTime(row.subscription.lastUpdated).isSame(now(), 'day')
+            ? formatClockMinute(row.subscription.lastUpdated)
+            : formatMonthDayTime(row.subscription.lastUpdated)}
+        </span>
+      ) : null}
+      {row.subscription?.userInfo?.expire ? (
+        <span>
+          {t('vpn.expiry')}: {formatDate(row.subscription.userInfo.expire * 1000)}
+        </span>
+      ) : null}
+    </Stack>
+  );
+  const renderQuota = (row: GroupRow) =>
+    row.subscription ? (
+      <Stack direction="column" gap="control">
+        <SubscriptionQuota info={row.subscription.userInfo} />
+        {row.subscription.userInfo?.balance !== undefined ? (
+          <span>
+            {t('common.vocab.balance')}: {formatNumber(row.subscription.userInfo.balance)}{' '}
+            {row.subscription.userInfo.currency}
+          </span>
+        ) : null}
+        {!row.subscription.userInfo ? t('vpn.quotaNotProvided') : null}
+      </Stack>
+    ) : (
+      <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>
+    );
+  const renderConnectivity = (row: GroupRow) => {
+    if (!row.subscription)
+      return <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>;
+    const result = results[row.id];
+    const value = result?.url === row.subscription.url ? result.value : undefined;
+    // 同步语义是直连先行、代理兜底:任一路径可达即订阅可用。
+    // 双路径合并为一项指标取最优结果,分路径明细挂 tooltip,不再并列两套检测。
+    const rank: Record<string, number> = { reachable: 0, 'http-error': 1, timeout: 2, failed: 3, unavailable: 4 };
+    const direct = value?.direct;
+    const current = value?.current;
+    const merged =
+      direct && current
+        ? (rank[direct.status] ?? 5) <= (rank[current.status] ?? 5)
+          ? direct
+          : current
+        : direct ?? current;
+    const detail = value
+      ? [
+          `${t('common.vocab.direct')}: ${probeText(direct, false)}`,
+          `${t('common.vocab.current')}: ${probeText(current, false)}`,
+        ].join('\n')
+      : undefined;
+    return (
+      <Stack direction="column" gap="tight">
+        <AtomicValue
+          title={detail}
+          text={
+            pending.includes(row.id) || checking.includes(row.id)
+              ? t('vpn.availability.checking')
+              : probeText(merged, !!row.subscription.lastSyncError)
+          }
+        />
+        {value?.checkedAt ? <span>{formatDateTimeMinute(value.checkedAt)}</span> : null}
+      </Stack>
+    );
+  };
+  const renderActions = (row: GroupRow) =>
+    row.subscription ? (
+      <ResponsiveActions>
+        <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+          {t('common.actions.view')}
+        </Button>
+        <IconButton
+          size="small"
+          icon={<LinkOutlined aria-hidden />}
+          label={t('vpn.linkCheck')}
+          loading={checking.includes(row.id)}
+          onClick={() => void check(row.subscription!)}
+        />
+        <IconButton
+          size="small"
+          icon={<SyncOutlined aria-hidden />}
+          label={t('common.actions.sync')}
+          loading={updating.includes(row.id)}
+          onClick={() => refresh(row.id)}
+        />
+        <IconButton
+          size="small"
+          icon={<EditOutlined aria-hidden />}
+          label={t('common.actions.edit')}
+          onClick={() => edit(row.subscription!)}
+        />
+        <Popconfirm
+          title={t('common.confirm.execute')}
+          description={t('vpn.deleteGroupImpact', { name: row.name, count: row.count })}
+          onConfirm={() => remove(row.id)}
+        >
+          <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
+        </Popconfirm>
+      </ResponsiveActions>
+    ) : row.customGroup ? (
+      <ResponsiveActions>
+        <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+          {t('common.actions.view')}
+        </Button>
+        <IconButton
+          size="small"
+          icon={<EditOutlined aria-hidden />}
+          label={t('common.actions.edit')}
+          onClick={() => setRenaming(row.customGroup!)}
+        />
+        <Popconfirm
+          title={t('common.confirm.execute')}
+          description={t('vpn.deleteCustomGroupImpact', {
+            name: row.name,
+            count: row.count,
+          })}
+          onConfirm={() => void deleteGroup(row.customGroup!)}
+        >
+          <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
+        </Popconfirm>
+      </ResponsiveActions>
+    ) : (
+      <ResponsiveActions>
+        <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
+          {t('common.actions.view')}
+        </Button>
+      </ResponsiveActions>
+    );
+  // 手机档上下移动重排:与拖动同一语义,在可排序行(订阅/自定义组)子序列内移动一位。
+  const movableRow = (row: GroupRow) => row.subscription || row.customGroup;
+  const moveRow = async (row: GroupRow, direction: -1 | 1) => {
+    const ids = rows.filter(movableRow).map((item) => item.id);
+    const index = ids.indexOf(row.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    ids.splice(target, 0, ids.splice(index, 1)[0]);
+    await reorder(ids);
+  };
+
   return (
     <Stack direction="column" gap="block">
       {loadError ? (
@@ -323,6 +474,58 @@ export function NodeGroupTable({
           }
         />
       ) : null}
+      {compact ? (
+        // 手机档:860px 表格塞进 ~390px 视口只剩操作列,整体不可读。
+        // 卡片化纵向展示同一批渲染单元;拖动排序替换为上下移动按钮(触摸设备无 HTML5 拖拽)。
+        <div className="vpn-group-cards">
+          {rows.map((row) => {
+            const movable = movableRow(row);
+            const movableIds = rows.filter(movableRow).map((item) => item.id);
+            const position = movable ? movableIds.indexOf(row.id) : -1;
+            return (
+              <div key={row.id} className="vpn-group-card">
+                <div className="vpn-group-card__head">
+                  {renderNameMeta(row)}
+                  <span className="vpn-group-card__count">
+                    {t('common.vocab.nodes')}: {formatNumber(row.count)}
+                  </span>
+                </div>
+                {row.subscription ? (
+                  <div className="vpn-group-card__row">
+                    <span className="vpn-group-card__label">{t('vpn.groupQuota')}</span>
+                    <div className="vpn-group-card__value">{renderQuota(row)}</div>
+                  </div>
+                ) : null}
+                <div className="vpn-group-card__row">
+                  <span className="vpn-group-card__label">{t('common.vocab.connectivity')}</span>
+                  <div className="vpn-group-card__value">{renderConnectivity(row)}</div>
+                </div>
+                <div className="vpn-group-card__actions">
+                  {movable ? (
+                    <span className="vpn-group-card__reorder">
+                      <IconButton
+                        size="small"
+                        icon={<ArrowUpOutlined aria-hidden />}
+                        label={t('common.actions.moveUp')}
+                        disabled={position <= 0}
+                        onClick={() => void moveRow(row, -1)}
+                      />
+                      <IconButton
+                        size="small"
+                        icon={<ArrowDownOutlined aria-hidden />}
+                        label={t('common.actions.moveDown')}
+                        disabled={position < 0 || position >= movableIds.length - 1}
+                        onClick={() => void moveRow(row, 1)}
+                      />
+                    </span>
+                  ) : null}
+                  {renderActions(row)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <TablePanel>
         <Table<GroupRow>
           rowKey="id"
@@ -350,27 +553,7 @@ export function NodeGroupTable({
             {
               title: t('common.vocab.name'),
               key: 'name',
-              render: (_, row) => (
-                <Stack direction="column" gap="control">
-                  <AtomicValue text={row.name} />
-                  {row.subscription?.lastSyncError ? (
-                    <SyncErrorNote error={row.subscription.lastSyncError} groupName={row.name} />
-                  ) : null}
-                  {row.subscription?.lastUpdated ? (
-                    <span>
-                      {t('common.actions.update')}:{' '}
-                      {parseServerTime(row.subscription.lastUpdated).isSame(now(), 'day')
-                        ? formatClockMinute(row.subscription.lastUpdated)
-                        : formatMonthDayTime(row.subscription.lastUpdated)}
-                    </span>
-                  ) : null}
-                  {row.subscription?.userInfo?.expire ? (
-                    <span>
-                      {t('vpn.expiry')}: {formatDate(row.subscription.userInfo.expire * 1000)}
-                    </span>
-                  ) : null}
-                </Stack>
-              ),
+              render: (_, row) => renderNameMeta(row),
             },
             {
               title: t('common.vocab.nodes'),
@@ -382,136 +565,24 @@ export function NodeGroupTable({
               title: t('vpn.groupQuota'),
               key: 'quota',
               width: 220,
-              render: (_, row) =>
-                row.subscription ? (
-                  <Stack direction="column" gap="control">
-                    <SubscriptionQuota info={row.subscription.userInfo} />
-                    {row.subscription.userInfo?.balance !== undefined ? (
-                      <span>
-                        {t('common.vocab.balance')}:{' '}
-                        {formatNumber(row.subscription.userInfo.balance)}{' '}
-                        {row.subscription.userInfo.currency}
-                      </span>
-                    ) : null}
-                    {!row.subscription.userInfo ? t('vpn.quotaNotProvided') : null}
-                  </Stack>
-                ) : (
-                  <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>
-                ),
+              render: (_, row) => renderQuota(row),
             },
             {
               title: t('common.vocab.connectivity'),
               key: 'connectivity',
               width: 180,
-              render: (_, row) => {
-                if (!row.subscription) return <span className="vpn-group-not-applicable">{t('vpn.notApplicable')}</span>;
-                const result = results[row.id];
-                const value = result?.url === row.subscription.url ? result.value : undefined;
-                // 同步语义是直连先行、代理兜底:任一路径可达即订阅可用。
-                // 双路径合并为一项指标取最优结果,分路径明细挂 tooltip,不再并列两套检测。
-                const rank: Record<string, number> = { reachable: 0, 'http-error': 1, timeout: 2, failed: 3, unavailable: 4 };
-                const direct = value?.direct;
-                const current = value?.current;
-                const merged =
-                  direct && current
-                    ? (rank[direct.status] ?? 5) <= (rank[current.status] ?? 5)
-                      ? direct
-                      : current
-                    : direct ?? current;
-                const detail = value
-                  ? [
-                      `${t('common.vocab.direct')}: ${probeText(direct, false)}`,
-                      `${t('common.vocab.current')}: ${probeText(current, false)}`,
-                    ].join('\n')
-                  : undefined;
-                return (
-                  <Stack direction="column" gap="tight">
-                    <AtomicValue
-                      title={detail}
-                      text={
-                        pending.includes(row.id) || checking.includes(row.id)
-                          ? t('vpn.availability.checking')
-                          : probeText(merged, !!row.subscription.lastSyncError)
-                      }
-                    />
-                    {value?.checkedAt ? (
-                      <span>{formatDateTimeMinute(value.checkedAt)}</span>
-                    ) : null}
-                  </Stack>
-                );
-              },
+              render: (_, row) => renderConnectivity(row),
             },
             {
               title: t('common.vocab.operations'),
               key: 'action',
               width: 240,
-              render: (_, row) =>
-                row.subscription ? (
-                  <ResponsiveActions>
-                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
-                      {t('common.actions.view')}
-                    </Button>
-                    <IconButton
-                      size="small"
-                      icon={<LinkOutlined aria-hidden />}
-                      label={t('vpn.linkCheck')}
-                      loading={checking.includes(row.id)}
-                      onClick={() => void check(row.subscription!)}
-                    />
-                    <IconButton
-                      size="small"
-                      icon={<SyncOutlined aria-hidden />}
-                      label={t('common.actions.sync')}
-                      loading={updating.includes(row.id)}
-                      onClick={() => refresh(row.id)}
-                    />
-                    <IconButton
-                      size="small"
-                      icon={<EditOutlined aria-hidden />}
-                      label={t('common.actions.edit')}
-                      onClick={() => edit(row.subscription!)}
-                    />
-                    <Popconfirm
-                      title={t('common.confirm.execute')}
-                      description={t('vpn.deleteGroupImpact', { name: row.name, count: row.count })}
-                      onConfirm={() => remove(row.id)}
-                    >
-                      <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
-                    </Popconfirm>
-                  </ResponsiveActions>
-                ) : row.customGroup ? (
-                  <ResponsiveActions>
-                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
-                      {t('common.actions.view')}
-                    </Button>
-                    <IconButton
-                      size="small"
-                      icon={<EditOutlined aria-hidden />}
-                      label={t('common.actions.edit')}
-                      onClick={() => setRenaming(row.customGroup!)}
-                    />
-                    <Popconfirm
-                      title={t('common.confirm.execute')}
-                      description={t('vpn.deleteCustomGroupImpact', {
-                        name: row.name,
-                        count: row.count,
-                      })}
-                      onConfirm={() => void deleteGroup(row.customGroup!)}
-                    >
-                      <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
-                    </Popconfirm>
-                  </ResponsiveActions>
-                ) : (
-                  <ResponsiveActions>
-                    <Button size="small" icon={<EyeOutlined aria-hidden />} onClick={() => viewNodes(row.id)}>
-                      {t('common.actions.view')}
-                    </Button>
-                  </ResponsiveActions>
-                ),
+              render: (_, row) => renderActions(row),
             },
           ]}
         />
       </TablePanel>
+      )}
       <NodeGroupNameModal
         key={renaming?.id ?? 'closed'}
         open={!!renaming}

@@ -16,14 +16,20 @@ test('节点协议、地区、实测状态筛选及选择器共用测量结果',
  await page.keyboard.press('Escape');await page.locator('.client-filter-select').filter({has:page.getByRole('combobox',{name:'地区',exact:true})}).hover();await page.locator('.client-filter-select').filter({has:page.getByRole('combobox',{name:'地区',exact:true})}).locator('.ant-select-clear').click();await page.getByRole('combobox',{name:'状态',exact:true}).click();await page.getByText('当前不可用',{exact:true}).last().click();await expect(list.getByRole('listitem')).toHaveCount(1);
  await page.keyboard.press('Escape');await page.getByRole('combobox',{name:'节点',exact:true}).click();await page.getByRole('menuitemcheckbox',{name:/^示例订阅一 right$/}).click();await expect(page.getByRole('menuitemcheckbox',{name:/日本示例 当前可用/})).toBeVisible();await mock.expectNoUnexpectedRequests();
 });
-test('窄窗口筛选条件换行，完整控件均可操作',async({page})=>{
+test('窄窗口筛选收进抽屉，完整控件均可操作',async({page})=>{
  await page.setViewportSize({width:320,height:720});await setup(page);
- for(const form of await page.locator('.client-query').all()) {
-  const size=await form.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
-  expect(size.scroll).toBeLessThanOrEqual(size.width+1);
- }
- await expect(page.getByRole('combobox',{name:'状态',exact:true})).toBeVisible();
+ // 手机档紧凑布局:枚举筛选收入抽屉操作入口,页面无横向溢出,节点列表首屏可见。
+ //(旧设计 7 个竖排筛选占满首屏,列表被挤出视口且 contained 页面不可滚动——真实设备实测不可用)
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+ await expect(page.getByRole('combobox',{name:'状态',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'重置',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('listitem').first()).toBeVisible();
+ await page.getByRole('button',{name:'筛选',exact:true}).click();
+ const status=page.getByRole('combobox',{name:'状态',exact:true});
+ await expect(status).toBeVisible();
+ await status.click();await page.getByText('当前不可用',{exact:true}).last().click();
+ await expect(page.getByRole('region',{name:'节点列表'}).getByRole('listitem')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:/筛选 \(1\)/})).toBeVisible();
 });
 test('节点组管理集中展示元数据、双路径连通性与同步操作',async({page})=>{
  const mock=await setup(page);

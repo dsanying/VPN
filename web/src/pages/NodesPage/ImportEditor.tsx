@@ -7,7 +7,7 @@ import { DrawerForm } from '@/components/client';
 import { api } from '@/ipc';
 import { useAppStore } from '@/store/app-store';
 export function ImportEditor({ onClose }: { onClose:()=>void }) {
-  const { t } = useTranslation(); const [form] = Form.useForm(); return <DrawerForm form={form} open title={t('vpn.importNodes')} onOpenChange={open => { if (!open) onClose(); }} onFinish={async ({ text }) => {
+  const { t } = useTranslation(); const [form] = Form.useForm(); return <DrawerForm form={form} open title={t('vpn.addSmart')} onOpenChange={open => { if (!open) onClose(); }} onFinish={async ({ text }) => {
     const added:string[]=[];
     try {
       const result = await api.localImport.parse(text);

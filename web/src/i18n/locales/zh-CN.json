@@ -41,7 +41,9 @@
       "update": "更新",
       "upload": "上传",
       "view": "查看",
-      "query": "查询"
+      "query": "查询",
+      "moveUp": "上移",
+      "moveDown": "下移"
     },
     "brand": "暗影VPN",
     "confirm": {
@@ -155,7 +157,8 @@
       "use": "选用",
       "version": "版本",
       "xhttp": "XHTTP",
-      "customProtocol": "自定义配置"
+      "customProtocol": "自定义配置",
+      "filter": "筛选"
     }
   },
   "components": {
@@ -267,8 +270,8 @@
     "helperNeedsRepair": "需修复",
     "helperBackgroundOffHint": "系统已关闭本应用的「允许在后台」，每次启停都将请求管理员授权",
     "httpupgrade": "HTTPUpgrade",
-    "importHint": "支持分享链接、Clash、V2Ray 和 sing-box 配置。",
-    "importNodes": "导入节点",
+    "importHint": "粘贴订阅链接或节点分享链接自动识别,也支持 Clash、V2Ray 和 sing-box 配置。",
+    "importNodes": "导入",
     "importText": "链接或配置内容",
     "installSoftwareUpdate": "安装软件更新",
     "interrupted": "测速已中断，已测结果保留",
@@ -453,6 +456,7 @@
     "proxySwitchHint": "全局代理开关。开启后按分流方式处理流量；智能分流中的指定节点规则不受默认节点选择影响。",
     "enablingProxy": "正在开启代理",
     "disablingProxy": "正在关闭代理",
-    "siderRestartUpdate": "重启更新"
+    "siderRestartUpdate": "重启更新",
+    "addSmart": "添加订阅或节点"
   }
 }

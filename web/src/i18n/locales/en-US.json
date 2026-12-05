@@ -41,7 +41,9 @@
       "update": "update",
       "upload": "upload",
       "view": "view",
-      "query": "query"
+      "query": "query",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
     },
     "brand": "ShadowVPN",
     "confirm": {
@@ -155,7 +157,8 @@
       "use": "use",
       "version": "version",
       "xhttp": "XHTTP",
-      "customProtocol": "custom configuration"
+      "customProtocol": "custom configuration",
+      "filter": "Filter"
     }
   },
   "components": {
@@ -267,8 +270,8 @@
     "helperNeedsRepair": "Needs repair",
     "helperBackgroundOffHint": "macOS has turned off \"Allow in Background\" for this app; every start/stop will request administrator authorization",
     "httpupgrade": "HTTPUpgrade",
-    "importHint": "supports share links and clash, V2Ray and sing-box configurations.",
-    "importNodes": "import nodes",
+    "importHint": "Paste a subscription URL or node share links for automatic detection; Clash, V2Ray and sing-box configs are also supported.",
+    "importNodes": "import",
     "importText": "links or configuration",
     "installSoftwareUpdate": "Install software update",
     "interrupted": "test interrupted; completed results are retained",
@@ -453,6 +456,7 @@
     "proxySwitchHint": "Global proxy switch. Traffic follows the routing mode; explicit node rules in smart routing are independent of the default node.",
     "enablingProxy": "Enabling proxy",
     "disablingProxy": "Disabling proxy",
-    "siderRestartUpdate": "Restart to update"
+    "siderRestartUpdate": "Restart to update",
+    "addSmart": "Add subscription or nodes"
   }
 }
