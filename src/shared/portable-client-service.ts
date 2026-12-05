@@ -177,9 +177,13 @@ export class PortableClientService {
       case C.SERVER_SPEED_TEST:
         return this.ports.speedTest(input.serverIds as string[] | undefined);
       case C.SUBSCRIPTION_ADD:
-        return operations.addSubscription(args as Omit<SubscriptionConfig, 'id' | 'createdAt'>);
+        // 契约与桌面端一致:客户端发送 { subscription } 包装。直接读 args 会把包装当实体,
+        // source.url 为 undefined,new URL(undefined) 在无头引擎抛 Invalid scheme——Android 订阅全部保存失败。
+        return operations.addSubscription(
+          input.subscription as Omit<SubscriptionConfig, 'id' | 'createdAt'>
+        );
       case C.SUBSCRIPTION_UPDATE:
-        return operations.updateSubscription(args as SubscriptionConfig);
+        return operations.updateSubscription(input.subscription as SubscriptionConfig);
       case C.SUBSCRIPTION_DELETE:
         return operations.deleteSubscription(input.subscriptionId as string);
       case C.SUBSCRIPTION_UPDATE_SERVERS:

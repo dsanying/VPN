@@ -116,3 +116,24 @@ test('concurrent initialization owns one native subscription and close detaches 
   expect(f.callbacks.size).toBe(0);
   expect((await f.service.invoke(C.CONFIG_GET)).success).toBe(false);
 });
+
+test('subscription add/update follow the renderer contract: payload is wrapped in { subscription }', async () => {
+  const f = fixture();
+  await f.service.initialize();
+  // 回归:便携层曾直接把 args 当实体,包装被穿透后 source.url 为 undefined,
+  // new URL(undefined) 在无头引擎抛 Invalid scheme——Android 订阅保存全灭。
+  const added = await f.service.invoke(C.SUBSCRIPTION_ADD, {
+    subscription: { name: 'group', url: 'https://example.com/sub?token=abc', autoUpdate: true },
+  });
+  expect(added).toMatchObject({ success: true });
+  const config = await f.repository.read();
+  const stored = config.subscriptions?.find((item) => item.name === 'group');
+  expect(stored?.url).toBe('https://example.com/sub?token=abc');
+  const updated = await f.service.invoke(C.SUBSCRIPTION_UPDATE, {
+    subscription: { ...stored, name: 'renamed' },
+  });
+  expect(updated).toMatchObject({ success: true });
+  expect(
+    (await f.repository.read()).subscriptions?.find((item) => item.id === stored?.id)?.name
+  ).toBe('renamed');
+});

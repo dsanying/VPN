@@ -496,5 +496,227 @@
     ],
     "zh": "helper 配置目录与当前数据目录不符（启动必被 config-path-denied 拒绝）：本次走 osascript 授权路径；修复提权助手后恢复免授权启停",
     "en": "Helper config directory no longer matches the app data directory (starts are rejected with config-path-denied); using osascript authorization this time. Repair the privileged helper to restore prompt-free start/stop"
+  },
+  {
+    "id": "extra.6ad5cb7cb5fa",
+    "parts": ["Incomplete node configuration"],
+    "zh": "节点配置不完整",
+    "en": "Incomplete node configuration"
+  },
+  {
+    "id": "extra.aa0a65c4fcfd",
+    "parts": ["Node not found"],
+    "zh": "节点不存在或已被删除",
+    "en": "Node not found"
+  },
+  {
+    "id": "extra.db54ead8f0e9",
+    "parts": ["Invalid subscription"],
+    "zh": "订阅配置无效",
+    "en": "Invalid subscription"
+  },
+  {
+    "id": "extra.af68de250e56",
+    "parts": ["Subscription not found"],
+    "zh": "订阅不存在或已被删除",
+    "en": "Subscription not found"
+  },
+  {
+    "id": "extra.9d3e3414f5b4",
+    "parts": ["Invalid routing rule"],
+    "zh": "路由规则无效",
+    "en": "Invalid routing rule"
+  },
+  {
+    "id": "extra.8d9c2b4e2410",
+    "parts": ["Rule not found"],
+    "zh": "规则不存在或已被删除",
+    "en": "Rule not found"
+  },
+  {
+    "id": "extra.5410c2998f7d",
+    "parts": ["Rule order must contain every existing rule exactly once"],
+    "zh": "规则排序必须完整且不重复地包含全部现有规则",
+    "en": "Rule order must contain every existing rule exactly once"
+  },
+  {
+    "id": "extra.94e8646c4d70",
+    "parts": ["Subscription changed during synchronization"],
+    "zh": "同步期间订阅已被修改,本次提交已中止",
+    "en": "Subscription changed during synchronization"
+  },
+  {
+    "id": "extra.2170ff8a4ec0",
+    "parts": ["Subscription contains no usable nodes"],
+    "zh": "订阅不包含可用节点",
+    "en": "Subscription contains no usable nodes"
+  },
+  {
+    "id": "extra.325125d0f2e7",
+    "parts": ["Xray subscription contains no usable nodes"],
+    "zh": "Xray 订阅不包含可用节点",
+    "en": "Xray subscription contains no usable nodes"
+  },
+  {
+    "id": "extra.885d8fe29523",
+    "parts": ["Not Base64 or invalid result"],
+    "zh": "Base64 解码失败或内容无效",
+    "en": "Not Base64 or invalid result"
+  },
+  {
+    "id": "extra.eb13dafa333d",
+    "parts": ["SSR share format cannot represent ", "; export native config instead"],
+    "zh": "SSR 分享格式无法表达 {0},请改用原生配置导出",
+    "en": "SSR share format cannot represent {0}; export native config instead"
+  },
+  {
+    "id": "extra.2c67a65615a9",
+    "parts": ["Client service is closed"],
+    "zh": "客户端服务已关闭",
+    "en": "Client service is closed"
+  },
+  {
+    "id": "extra.1ebb5bcdbde5",
+    "parts": ["Subscription preview failed"],
+    "zh": "订阅预览失败",
+    "en": "Subscription preview failed"
+  },
+  {
+    "id": "extra.0894449bc76e",
+    "parts": ["Subscription refresh failed"],
+    "zh": "订阅刷新失败",
+    "en": "Subscription refresh failed"
+  },
+  {
+    "id": "extra.82e45382e7d6",
+    "parts": ["Invalid URL"],
+    "zh": "地址无效,无法解析",
+    "en": "Invalid URL"
+  },
+  {
+    "id": "extra.dc38bf7b39aa",
+    "parts": ["Invalid scheme"],
+    "zh": "地址协议无效或缺失",
+    "en": "Invalid scheme"
+  },
+  {
+    "id": "extra.bd8439a5e8fb",
+    "parts": ["Config is null or undefined"],
+    "zh": "配置数据为空",
+    "en": "Config is null or undefined"
+  },
+  {
+    "id": "extra.e060ecca80af",
+    "parts": ["subscriptions must be an array"],
+    "zh": "配置数据损坏:订阅列表格式无效",
+    "en": "subscriptions must be an array"
+  },
+  {
+    "id": "extra.b2631d83a2ce",
+    "parts": ["servers must be an array"],
+    "zh": "配置数据损坏:节点列表格式无效",
+    "en": "servers must be an array"
+  },
+  {
+    "id": "extra.8db11398ff9e",
+    "parts": ["proxyMode must be global, smart, or direct"],
+    "zh": "配置数据损坏:代理模式无效",
+    "en": "proxyMode must be global, smart, or direct"
+  },
+  {
+    "id": "extra.e184fa8efbe3",
+    "parts": ["proxyModeType must be systemProxy, tun, or manual"],
+    "zh": "配置数据损坏:代理类型无效",
+    "en": "proxyModeType must be systemProxy, tun, or manual"
+  },
+  {
+    "id": "extra.3702613a5074",
+    "parts": ["tunConfig is required"],
+    "zh": "配置数据损坏:缺少 TUN 配置",
+    "en": "tunConfig is required"
+  },
+  {
+    "id": "extra.6db26978b9c9",
+    "parts": ["tunConfig.stack must be auto, system, gvisor, or mixed"],
+    "zh": "配置数据损坏:TUN 协议栈无效",
+    "en": "tunConfig.stack must be auto, system, gvisor, or mixed"
+  },
+  {
+    "id": "extra.f153fd03905b",
+    "parts": ["tunConfig.autoRoute must be a boolean"],
+    "zh": "配置数据损坏:autoRoute 必须为布尔值",
+    "en": "tunConfig.autoRoute must be a boolean"
+  },
+  {
+    "id": "extra.d0cd968d494e",
+    "parts": ["tunConfig.strictRoute must be a boolean"],
+    "zh": "配置数据损坏:strictRoute 必须为布尔值",
+    "en": "tunConfig.strictRoute must be a boolean"
+  },
+  {
+    "id": "extra.b48e622225b9",
+    "parts": ["autoStart must be a boolean"],
+    "zh": "配置数据损坏:autoStart 必须为布尔值",
+    "en": "autoStart must be a boolean"
+  },
+  {
+    "id": "extra.e4c1889551ea",
+    "parts": ["silentStart must be a boolean"],
+    "zh": "配置数据损坏:silentStart 必须为布尔值",
+    "en": "silentStart must be a boolean"
+  },
+  {
+    "id": "extra.a7f176d8e61b",
+    "parts": ["autoConnect must be a boolean"],
+    "zh": "配置数据损坏:autoConnect 必须为布尔值",
+    "en": "autoConnect must be a boolean"
+  },
+  {
+    "id": "extra.98b7b98b5fb8",
+    "parts": ["minimizeToTray must be a boolean"],
+    "zh": "配置数据损坏:minimizeToTray 必须为布尔值",
+    "en": "minimizeToTray must be a boolean"
+  },
+  {
+    "id": "extra.06bbf758a1b4",
+    "parts": ["autoLightweightMode must be a boolean"],
+    "zh": "配置数据损坏:autoLightweightMode 必须为布尔值",
+    "en": "autoLightweightMode must be a boolean"
+  },
+  {
+    "id": "extra.da2ee5a4850d",
+    "parts": ["rememberWindowSize must be a boolean"],
+    "zh": "配置数据损坏:rememberWindowSize 必须为布尔值",
+    "en": "rememberWindowSize must be a boolean"
+  },
+  {
+    "id": "extra.de449bd5666a",
+    "parts": ["bypassProcesses must be an array"],
+    "zh": "配置数据损坏:bypassProcesses 必须为数组",
+    "en": "bypassProcesses must be an array"
+  },
+  {
+    "id": "extra.eb2401477022",
+    "parts": ["mixedPort must be a number between 1 and 65535"],
+    "zh": "配置数据损坏:混合端口须在 1-65535 之间",
+    "en": "mixedPort must be a number between 1 and 65535"
+  },
+  {
+    "id": "extra.78ce7a05aad0",
+    "parts": ["controlPort must be a number between 1 and 65535"],
+    "zh": "配置数据损坏:控制端口须在 1-65535 之间",
+    "en": "controlPort must be a number between 1 and 65535"
+  },
+  {
+    "id": "extra.857234280f6d",
+    "parts": ["socksPort must be a number between 1 and 65535"],
+    "zh": "配置数据损坏:SOCKS 端口须在 1-65535 之间",
+    "en": "socksPort must be a number between 1 and 65535"
+  },
+  {
+    "id": "extra.662651ebe651",
+    "parts": ["httpPort must be a number between 1 and 65535"],
+    "zh": "配置数据损坏:HTTP 端口须在 1-65535 之间",
+    "en": "httpPort must be a number between 1 and 65535"
   }
 ]
