@@ -22,6 +22,11 @@ it('automatic and manual subscription synchronization share one request; a renam
     saveConfig: jest.fn(async (next) => {
       config = next;
     }),
+    // 处理器已切换到原子写原语(与真实 ConfigManager 一致):mock 同步语义——改即落盘。
+    mutateConfig: jest.fn(async (mutation) => {
+      await mutation(config);
+      return config;
+    }),
   };
   let finish!: (value: { notModified: true }) => void;
   const fetchSubscription = jest.fn(
@@ -57,6 +62,11 @@ it('an in-flight response cannot restore a deleted or edited subscription; unrel
     loadConfig: async () => config,
     saveConfig: jest.fn(async (next) => {
       config = next;
+    }),
+    // 处理器已切换到原子写原语(与真实 ConfigManager 一致):mock 同步语义——改即落盘。
+    mutateConfig: jest.fn(async (mutation) => {
+      await mutation(config);
+      return config;
     }),
   };
   let finish!: (value: { notModified: true }) => void;

@@ -5,6 +5,7 @@ import type { PortableCoreController } from './portable-core-controller';
 import type { PortableSubscriptionManager } from './portable-subscription-manager';
 import type { PortableSubscriptionMeasurements } from './portable-subscription-measurements';
 import { PortableImportParser } from './import-parser';
+import { ProtocolParser } from './protocol-parser';
 import type { SubscriptionPreviewResult } from './subscription-preview';
 import type {
   ApiResponse,
@@ -41,6 +42,7 @@ export class PortableClientService {
   private initialization?: Promise<void>;
   private closed = false;
   private importer = new PortableImportParser();
+  private protocolParser = new ProtocolParser();
   constructor(private readonly ports: PortableClientPorts) {}
 
   initialize(): Promise<void> {
@@ -206,6 +208,18 @@ export class PortableClientService {
         return operations.deleteRule(input.ruleId as string);
       case C.RULES_REORDER:
         return operations.reorderRules(input.orderedIds as string[]);
+      case C.SUBSCRIPTION_REORDER:
+      case C.GROUP_REORDER:
+        return operations.reorderGroups(input.orderedIds);
+      case C.NODE_GROUP_ADD:
+        return operations.addGroup(input.name);
+      case C.NODE_GROUP_RENAME:
+        return operations.renameGroup(input.id, input.name);
+      case C.NODE_GROUP_DELETE:
+        return operations.deleteGroup(input.id);
+      case C.SERVER_GENERATE_URL:
+        return this.protocolParser.generateUrl(input.server as ServerConfig);
+
       case C.PROXY_START:
         await core.start();
         return;

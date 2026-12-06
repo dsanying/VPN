@@ -1,11 +1,16 @@
 import { requestMeasurementRefresh } from '../../services/measurement-refresh';
 import { SubscriptionMeasurementService } from '../../services/SubscriptionMeasurementService';
 import { ipcEventEmitter } from '../ipc-events';
+import { mainEventEmitter, MAIN_EVENTS } from '../main-events';
 import { checkSubscriptionConnectivity } from '../../services/subscription-connectivity';
 import type { SubscriptionConnectivity } from '../../../shared/subscription-connectivity';
-import { IpcMainInvokeEvent, dialog } from 'electron';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import { IpcMainInvokeEvent } from 'electron';
+import {
+  addNodeGroup,
+  renameNodeGroup,
+  deleteNodeGroup,
+  reorderSubscriptionGroups,
+} from '../../../shared/node-group-operations';
 import { IPC_CHANNELS } from '../../../shared/ipc-channels';
 import type {
   SubscriptionConfig,
@@ -21,8 +26,12 @@ import type { LogManager } from '../../services/LogManager';
 import { getNodeMeasurementStore } from '../../services/speed-test-runner';
 import { DEFAULT_SPEED_TEST_URL } from '../../../shared/speed-test';
 import { commitSubscriptionResult } from '../../../shared/subscription-commit';
+import {
+  validateSubscriptionSource,
+  mergeSubscriptionUpdate,
+  removeSubscriptionCascade,
+} from '../../../shared/subscription-operations';
 import { buildLastSyncError } from '../../../shared/subscription-sync-error';
-import { mt } from '../../i18n';
 import { randomUUID } from 'crypto';
 
 /**
@@ -72,20 +81,18 @@ export function registerSubscriptionHandlers(
       _event: IpcMainInvokeEvent,
       args: { subscription: Omit<SubscriptionConfig, 'id' | 'createdAt'> }
     ) => {
-      const config = await configManager.loadConfig();
-      if (!config.subscriptions) {
-        config.subscriptions = [];
-      }
-
+      // 校验/合并语义与便携层共享(@shared/subscription-operations);mutateConfig 原子写,
+      // 杜绝 load→改→save 与并发写方互相整份覆盖的 lost-update。
+      validateSubscriptionSource(args.subscription);
       const now = new Date().toISOString();
       const newSubscription: SubscriptionConfig = {
         ...args.subscription,
         id: randomUUID(),
         createdAt: now,
       };
-
-      config.subscriptions.push(newSubscription);
-      await configManager.saveConfig(config);
+      await configManager.mutateConfig((config) => {
+        (config.subscriptions ??= []).push(newSubscription);
+      });
 
       return newSubscription;
     }
@@ -94,22 +101,15 @@ export function registerSubscriptionHandlers(
   registerIpcHandler<{ subscription: SubscriptionConfig }, void>(
     IPC_CHANNELS.SUBSCRIPTION_UPDATE,
     async (_event: IpcMainInvokeEvent, args: { subscription: SubscriptionConfig }) => {
-      const config = await configManager.loadConfig();
-      if (!config.subscriptions) return;
-
-      const index = config.subscriptions.findIndex((s) => s.id === args.subscription.id);
-      if (index === -1) {
-        throw new Error(`订阅不存在: ${args.subscription.id}`);
-      }
-
-      const previous = config.subscriptions[index];
-      const next = { ...args.subscription };
-      if (previous.url !== next.url) {
-        delete next.etag;
-        delete next.lastModified;
-      }
-      config.subscriptions[index] = next;
-      await configManager.saveConfig(config);
+      let next!: SubscriptionConfig;
+      await configManager.mutateConfig((config) => {
+        const index = (config.subscriptions ?? []).findIndex((s) => s.id === args.subscription.id);
+        if (index === -1) {
+          throw new Error(`订阅不存在: ${args.subscription.id}`);
+        }
+        next = mergeSubscriptionUpdate(config.subscriptions![index], args.subscription);
+        config.subscriptions![index] = next;
+      });
       requestMeasurementRefresh(configManager, { syncGroupIds: [next.id], groupIds: [next.id] });
     }
   );
@@ -117,26 +117,19 @@ export function registerSubscriptionHandlers(
   registerIpcHandler<{ subscriptionId: string }, void>(
     IPC_CHANNELS.SUBSCRIPTION_DELETE,
     async (_event: IpcMainInvokeEvent, args: { subscriptionId: string }) => {
-      const config = await configManager.loadConfig();
-      if (!config.subscriptions) return;
-
-      const index = config.subscriptions.findIndex((s) => s.id === args.subscriptionId);
-      if (index === -1) {
-        throw new Error(`订阅不存在: ${args.subscriptionId}`);
-      }
-
-      config.subscriptions.splice(index, 1);
-
-      config.servers = config.servers.filter((s) => s.subscriptionId !== args.subscriptionId);
-
-      if (config.selectedServerId) {
-        const stillExists = config.servers.some((s) => s.id === config.selectedServerId);
-        if (!stillExists) {
-          config.selectedServerId = null;
-        }
-      }
-
-      await configManager.saveConfig(config);
+      // 级联语义共享:选中节点被删回落 DIRECT 哨兵(绝不写 null——null 下次启动判「未选节点」直接拒绝),
+      // 悬空规则禁用,与便携层同一实现。
+      const config = await configManager.mutateConfig((config) => {
+        if (!config.subscriptions?.some((sub) => sub.id === args.subscriptionId))
+          throw new Error(`订阅不存在: ${args.subscriptionId}`);
+        removeSubscriptionCascade(config, args.subscriptionId);
+      });
+      // F-1 恒双播(对齐服务器删除):级联删了节点/改了选中,重启分类归 switchMode,
+      // 事件不发则徽标随机延迟、运行核停留在已删节点上。
+      ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
+        newValue: { ...config, privacyPassword: undefined },
+      });
+      mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
     }
   );
 
@@ -305,75 +298,14 @@ export function registerSubscriptionHandlers(
     }
   );
 
-  // 本地导入选文件：弹系统原生文件对话框 + 读内容回传。替代渲染端 HTML <input type=file>——避开 Chromium 原生
-  // 控件英文文案（"Choose File / No file chosen"，受 Chromium app locale 控、非 i18next），系统对话框天然跟随
-  // 系统语言、文件名+按钮走 i18next；10 MB 上限与解析门限（local-import-dialog）一致。取消返 canceled，读失败返 error。
-  registerIpcHandler<
-    void,
-    { canceled: boolean; content?: string; fileName?: string; error?: 'too_large' | 'read_failed' }
-  >(IPC_CHANNELS.LOCAL_IMPORT_PICK_FILE, async (_event: IpcMainInvokeEvent) => {
-    const result = await dialog.showOpenDialog({
-      title: mt('localImportPickTitle'),
-      filters: [
-        { name: mt('localImportFilterConfig'), extensions: ['json', 'yaml', 'yml', 'txt', 'conf'] },
-        { name: mt('localImportFilterAll'), extensions: ['*'] },
-      ],
-      properties: ['openFile'],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return { canceled: true };
-    }
-    const filePath = result.filePaths[0];
-    try {
-      const stat = await fs.stat(filePath);
-      if (stat.size > 10 * 1024 * 1024) {
-        return { canceled: false, error: 'too_large' };
-      }
-      // 字节级读取后按 BOM 分派编码:Windows 记事本可存出 UTF-16LE(FF FE)/UTF-16BE(FE FF)
-      // 与 UTF-8 BOM(EF BB BF);直接 utf-8 读 UTF-16 会得到含 NUL 的乱码,解析必然失败。
-      const raw = await fs.readFile(filePath);
-      let content: string;
-      if (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xfe) {
-        content = raw.subarray(2).toString('utf16le');
-      } else if (raw.length >= 2 && raw[0] === 0xfe && raw[1] === 0xff) {
-        // Node 无 utf-16be 编码:交换字节序后按 LE 解码。
-        const swapped = Buffer.allocUnsafe(raw.length - 2);
-        for (let i = 2; i + 1 < raw.length; i += 2) {
-          swapped[i - 2] = raw[i + 1];
-          swapped[i - 1] = raw[i];
-        }
-        content = swapped.toString('utf16le');
-      } else {
-        content = raw.toString('utf-8');
-      }
-      return { canceled: false, content, fileName: path.basename(filePath) };
-    } catch {
-      return { canceled: false, error: 'read_failed' };
-    }
-  });
-
   // 节点组拖动排序：orderedIds 可混合自定义组 id 与订阅 id——按类型拆分，分别重排 nodeGroups 与 subscriptions
   // 两个数组（同一数组内语义不变：未知 id 忽略、缺失的追加尾部、无变化不写盘）。一次 loadConfig→saveConfig，
   // 成功后广播配置变更；数组顺序即分组展示顺序（自建/组网桶固定在前，不参与排序）。
   // GROUP_REORDER 是同一 handler 的别名（channel 名向后兼容）。
   const reorderGroups = async (_event: unknown, args: { orderedIds: string[] }) => {
-    const orderedIds = args?.orderedIds;
-    if (!Array.isArray(orderedIds) || orderedIds.some((id) => typeof id !== 'string')) {
-      throw new Error('Invalid subscription order');
-    }
+    // 排序语义唯一实现归 @shared/node-group-operations(便携层共用,禁止两端各写一份漂移)。
     const config = await configManager.loadConfig();
-    const reorder = <T extends { id: string }>(items: T[] | undefined): T[] | undefined => {
-      if (!items?.length) return items;
-      const byId = new Map(items.map((item) => [item.id, item]));
-      const reordered = orderedIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
-      for (const item of items) if (!orderedIds.includes(item.id)) reordered.push(item);
-      return items.some((item, index) => item !== reordered[index]) ? reordered : items;
-    };
-    const nextSubscriptions = reorder(config.subscriptions);
-    const nextNodeGroups = reorder(config.nodeGroups);
-    if (nextSubscriptions === config.subscriptions && nextNodeGroups === config.nodeGroups) return;
-    config.subscriptions = nextSubscriptions;
-    config.nodeGroups = nextNodeGroups;
+    if (!reorderSubscriptionGroups(config, args?.orderedIds)) return;
     await configManager.saveConfig(config);
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
       newValue: { ...config, privacyPassword: undefined },
@@ -387,27 +319,11 @@ export function registerSubscriptionHandlers(
 
   // 自定义节点组 CRUD：仅组织无 subscriptionId 的自建节点；空名/重复名（trim 后大小写不敏感）拒绝。
   // 删除组不删节点——组内节点 groupId 清除、回落自建默认桶（不丢节点是硬约束）。
-  const validateGroupName = (config: UserConfig, name: unknown, excludeId?: string): string => {
-    if (typeof name !== 'string' || !name.trim()) throw new Error('节点组名称不能为空');
-    const trimmed = name.trim();
-    const duplicate = (config.nodeGroups ?? []).some(
-      (group) => group.id !== excludeId && group.name.trim().toLowerCase() === trimmed.toLowerCase()
-    );
-    if (duplicate) throw new Error(`节点组名称已存在: ${trimmed}`);
-    return trimmed;
-  };
   registerIpcHandler<{ name: string }, NodeGroupConfig>(
     IPC_CHANNELS.NODE_GROUP_ADD,
     async (_event, args) => {
       const config = await configManager.loadConfig();
-      if (!config.nodeGroups) config.nodeGroups = [];
-      const name = validateGroupName(config, args?.name);
-      const group: NodeGroupConfig = {
-        id: `grp-${randomUUID()}`,
-        name,
-        createdAt: new Date().toISOString(),
-      };
-      config.nodeGroups.push(group);
+      const group = addNodeGroup(config, args?.name);
       await configManager.saveConfig(config);
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
         newValue: { ...config, privacyPassword: undefined },
@@ -418,11 +334,8 @@ export function registerSubscriptionHandlers(
   registerIpcHandler<{ id: string; name: string }, void>(
     IPC_CHANNELS.NODE_GROUP_RENAME,
     async (_event, args) => {
-      if (typeof args?.id !== 'string') throw new Error('Invalid node group id');
       const config = await configManager.loadConfig();
-      const group = config.nodeGroups?.find((item) => item.id === args.id);
-      if (!group) throw new Error(`节点组不存在: ${args.id}`);
-      group.name = validateGroupName(config, args?.name, args.id);
+      renameNodeGroup(config, args?.id, args?.name);
       await configManager.saveConfig(config);
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
         newValue: { ...config, privacyPassword: undefined },
@@ -430,14 +343,8 @@ export function registerSubscriptionHandlers(
     }
   );
   registerIpcHandler<{ id: string }, void>(IPC_CHANNELS.NODE_GROUP_DELETE, async (_event, args) => {
-    if (typeof args?.id !== 'string') throw new Error('Invalid node group id');
     const config = await configManager.loadConfig();
-    const index = config.nodeGroups?.findIndex((item) => item.id === args.id) ?? -1;
-    if (index < 0) throw new Error(`节点组不存在: ${args.id}`);
-    config.nodeGroups!.splice(index, 1);
-    for (const server of config.servers) {
-      if (server.groupId === args.id) delete server.groupId;
-    }
+    deleteNodeGroup(config, args?.id);
     await configManager.saveConfig(config);
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
       newValue: { ...config, privacyPassword: undefined },

@@ -1,8 +1,10 @@
 import { IpcMainInvokeEvent } from 'electron';
 import * as fs from 'fs/promises';
-import { randomUUID } from 'crypto';
 import { IPC_CHANNELS } from '../../../shared/ipc-channels';
 import type { ServerConfig } from '../../../shared/types';
+import { normalizeNewServer } from '../../../shared/server-normalize';
+import { disableRulesTargeting } from '../../../shared/subscription-operations';
+import { isServerComplete } from '../../../shared/server-completeness';
 import { registerIpcHandler } from '../ipc-handler';
 import { mainEventEmitter, MAIN_EVENTS } from '../main-events';
 import { ipcEventEmitter } from '../ipc-events';
@@ -57,12 +59,19 @@ export function registerServerHandlers(
     }
   );
 
-  registerIpcHandler<{ server: ServerConfig }, void>(
+  // 契约与客户端/便携层一致:SERVER_ADD 接收未包装实体(历史上此处误读 args.server——客户端从不包装,
+  // 导致桌面手动添加节点自首次提交起 push undefined 全灭;规范化与便携层共用 normalizeNewServer)。
+  registerIpcHandler<Omit<ServerConfig, 'id'>, ServerConfig>(
     IPC_CHANNELS.SERVER_ADD,
-    async (_event: IpcMainInvokeEvent, args: { server: ServerConfig }) => {
-      await configManager.mutateConfig((config) => {
-        config.servers.push(args.server);
+    async (_event: IpcMainInvokeEvent, server: Omit<ServerConfig, 'id'>) => {
+      const node = normalizeNewServer(server);
+      const config = await configManager.mutateConfig((config) => {
+        config.servers.push(node);
       });
+      // F-1 恒双播:未引用新增节点的重启抑制归 switchMode canSkipRestartForAddedUnreferenced。
+      ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, { newValue: config });
+      mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
+      return node;
     }
   );
 
@@ -77,32 +86,42 @@ export function registerServerHandlers(
       await configManager.mutateConfig((config) => {
         const now = new Date().toISOString();
         for (const s of list) {
-          config.servers.push({
-            ...s,
-            id: randomUUID(),
-            subscriptionId: undefined,
-            providerName: undefined,
-            createdAt: s.createdAt ?? now,
-            updatedAt: now,
-          });
+          config.servers.push(normalizeNewServer(s, now));
         }
       });
       return { added: list.length };
     }
   );
 
-  registerIpcHandler<{ server: ServerConfig }, void>(
+  registerIpcHandler<ServerConfig, void>(
     IPC_CHANNELS.SERVER_UPDATE,
-    async (_event: IpcMainInvokeEvent, args: { server: ServerConfig }) => {
-      await configManager.mutateConfig((config) => {
-        const index = config.servers.findIndex((s) => s.id === args.server.id);
+    // 同 SERVER_ADD:客户端发未包装实体,此处历史上误读 args.server 导致编辑节点 TypeError 全灭。
+    // 便携层语义对齐:订阅归属/创建时间以库存为准,不允许客户端经编辑篡改。
+    async (_event: IpcMainInvokeEvent, server: ServerConfig) => {
+      // 完整性入库门控与便携层一致:不完整编辑直接拒绝——否则落盘校验静默过滤,
+      // 用户看到「保存成功」但节点消失,违反「失败保留原节点」硬约束。
+      if (!isServerComplete(server)) throw new Error('Incomplete node configuration');
+      await configManager
+        .mutateConfig((config) => {
+          const index = config.servers.findIndex((s) => s.id === server.id);
 
-        if (index === -1) {
-          throw new Error(`服务器不存在: ${args.server.id}`);
-        }
+          if (index === -1) {
+            throw new Error(`服务器不存在: ${server.id}`);
+          }
 
-        config.servers[index] = args.server;
-      });
+          const previous = config.servers[index];
+          config.servers[index] = {
+            ...server,
+            subscriptionId: previous.subscriptionId,
+            createdAt: previous.createdAt,
+            updatedAt: new Date().toISOString(),
+          };
+        })
+        .then((config) => {
+          // F-1 恒双播:活动节点编辑是否重启归 switchMode 分类,事件本身必须到达。
+          ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, { newValue: config });
+          mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
+        });
     }
   );
 
@@ -141,6 +160,8 @@ export function registerServerHandlers(
           config.selectedServerId =
             fb && config.servers.some((s) => s.id === fb) ? fb : DIRECT_SERVER_ID;
         }
+        // 指向已删节点的规则统一禁用并清目标(与便携层同一实现)——不留启用态悬空规则欺骗用户。
+        disableRulesTargeting(config, new Set([args.serverId]));
       });
       await runServerRemovalSideEffects(removed);
 
@@ -204,7 +225,7 @@ export function registerServerHandlers(
   registerIpcHandler<{ serverId: string }, void>(
     IPC_CHANNELS.SERVER_SWITCH,
     async (_event: IpcMainInvokeEvent, args: { serverId: string }) => {
-      await configManager.mutateConfig((config) => {
+      const config = await configManager.mutateConfig((config) => {
         const server = config.servers.find((s) => s.id === args.serverId);
 
         if (!server) {
@@ -213,6 +234,10 @@ export function registerServerHandlers(
 
         config.selectedServerId = args.serverId;
       });
+      // F-1 恒双播(对齐删除/CONFIG_SAVE):restartOnNodeChange 分类归 switchMode——事件不发,
+      // 「节点变更即刻重启」偏好对切换完全失效、待应用徽标随机延迟(与便携层自动应用行为对齐)。
+      ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, { newValue: config });
+      mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
     }
   );
 

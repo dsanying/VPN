@@ -1,7 +1,20 @@
 import type { ConfigRepository } from './config-repository';
-import type { UserConfig, ServerConfig, SubscriptionConfig, Rule } from './types';
+import type { UserConfig, ServerConfig, SubscriptionConfig, Rule, NodeGroupConfig } from './types';
 import { validateRule } from './rules';
 import { isServerComplete } from './server-completeness';
+import { normalizeNewServer } from './server-normalize';
+import {
+  validateSubscriptionSource,
+  mergeSubscriptionUpdate,
+  removeSubscriptionCascade,
+  disableRulesTargeting,
+} from './subscription-operations';
+import {
+  addNodeGroup,
+  renameNodeGroup,
+  deleteNodeGroup,
+  reorderSubscriptionGroups,
+} from './node-group-operations';
 import { DIRECT_SERVER_ID } from './direct-selection';
 
 export interface PortableConfigEffects {
@@ -53,18 +66,7 @@ export class PortableConfigOperations {
     if (!servers.length) return Promise.resolve([]);
     return this.change((draft) => {
       const now = new Date().toISOString();
-      const added = servers.map((source) => {
-        const node = {
-          ...structuredClone(source),
-          id: crypto.randomUUID(),
-          subscriptionId: undefined,
-          providerName: undefined,
-          createdAt: now,
-          updatedAt: now,
-        };
-        if (!isServerComplete(node)) throw new Error('Incomplete node configuration');
-        return node;
-      });
+      const added = servers.map((source) => normalizeNewServer(source, now));
       draft.servers.push(...added);
       return added;
     });
@@ -97,16 +99,7 @@ export class PortableConfigOperations {
             fallback && draft.servers.some((node) => node.id === fallback)
               ? fallback
               : DIRECT_SERVER_ID;
-        for (const rule of draft.customRules)
-          if (rule.targetServerId && removed.has(rule.targetServerId)) {
-            rule.enabled = false;
-            delete rule.targetServerId;
-          }
-        for (const rule of draft.appRules ?? [])
-          if (rule.targetServerId && removed.has(rule.targetServerId)) {
-            rule.enabled = false;
-            delete rule.targetServerId;
-          }
+        disableRulesTargeting(draft, removed);
         return count;
       },
       async (previous) => {
@@ -126,14 +119,7 @@ export class PortableConfigOperations {
     source: Omit<SubscriptionConfig, 'id' | 'createdAt'>
   ): Promise<SubscriptionConfig> {
     return this.change((draft) => {
-      const url = new URL(source.url);
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password ||
-        !source.name.trim()
-      )
-        throw new Error('Invalid subscription');
+      validateSubscriptionSource(source);
       const sub = {
         ...structuredClone(source),
         id: crypto.randomUUID(),
@@ -147,21 +133,7 @@ export class PortableConfigOperations {
     return this.change((draft) => {
       const index = draft.subscriptions?.findIndex((sub) => sub.id === source.id) ?? -1;
       if (index < 0) throw new Error('Subscription not found');
-      const url = new URL(source.url);
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password ||
-        !source.name.trim()
-      )
-        throw new Error('Invalid subscription');
-      const previous = draft.subscriptions![index];
-      const next = { ...structuredClone(source), createdAt: previous.createdAt };
-      if (next.url !== previous.url) {
-        delete next.etag;
-        delete next.lastModified;
-      }
-      draft.subscriptions![index] = next;
+      draft.subscriptions![index] = mergeSubscriptionUpdate(draft.subscriptions![index], source);
     });
   }
   async deleteSubscription(id: string): Promise<void> {
@@ -173,18 +145,7 @@ export class PortableConfigOperations {
       (draft) => {
         if (!draft.subscriptions?.some((sub) => sub.id === id))
           throw new Error('Subscription not found');
-        const removed = new Set(
-          draft.servers.filter((node) => node.subscriptionId === id).map((node) => node.id)
-        );
-        draft.subscriptions = draft.subscriptions.filter((sub) => sub.id !== id);
-        draft.servers = draft.servers.filter((node) => !removed.has(node.id));
-        if (draft.selectedServerId && removed.has(draft.selectedServerId))
-          draft.selectedServerId = DIRECT_SERVER_ID;
-        for (const rule of [...draft.customRules, ...(draft.appRules ?? [])])
-          if (rule.targetServerId && removed.has(rule.targetServerId)) {
-            rule.enabled = false;
-            delete rule.targetServerId;
-          }
+        removeSubscriptionCascade(draft, id);
       },
       async (previous) => {
         for (const node of previous.servers)
@@ -225,6 +186,26 @@ export class PortableConfigOperations {
       )
         throw new Error('Rule order must contain every existing rule exactly once');
       draft.customRules = ids.map((id) => byId.get(id)!);
+    });
+  }
+
+  addGroup(name: unknown): Promise<NodeGroupConfig> {
+    return this.change((draft) => addNodeGroup(draft, name));
+  }
+  renameGroup(id: unknown, name: unknown): Promise<void> {
+    return this.change((draft) => {
+      renameNodeGroup(draft, id, name);
+    });
+  }
+  deleteGroup(id: unknown): Promise<void> {
+    return this.change((draft) => {
+      deleteNodeGroup(draft, id);
+    });
+  }
+  /** 订阅/自定义组混合排序;无实际变化时 change 的 JSON 比对天然跳过 saved 广播。 */
+  reorderGroups(orderedIds: unknown): Promise<void> {
+    return this.change((draft) => {
+      reorderSubscriptionGroups(draft, orderedIds);
     });
   }
 }

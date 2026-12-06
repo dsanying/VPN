@@ -342,10 +342,16 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
         await new Promise((r) => setTimeout(r, 300));
         status = await this.computeStatus();
       }
-      if (status.ready) this.log('info', 'helper 服务安装并就绪');
-      else this.log('warn', 'helper 服务已安装但未在预期内就绪');
+      if (status.ready) {
+        this.log('info', 'helper 服务安装并就绪');
+        this.lastStableStatus = status;
+        return { success: true, status };
+      }
+      // 未就绪绝不报成功(此前只 warn 仍 success——服务启动失败被包装成安装成功,用户以为零提权可用、
+      // 实际每次 TUN 仍弹 UAC)。安装动作本身已完成,报失败 + 真状态,由用户重试或卸载重装。
+      this.log('error', 'helper 服务已安装但未在预期内就绪');
       this.lastStableStatus = status;
-      return { success: true, status };
+      return { success: false, error: 'helper 服务安装后未进入就绪态(服务可能启动失败)', status };
     } finally {
       this.mutationInFlight = false;
     }
@@ -508,6 +514,8 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       // 失败抛**真实异常**（不用硬编码 1072 文案盖掉真因——非 1072 失败如路径非法/权限也要透出真原因）
       `if (-not $created) { throw "New-Service 失败（重试 10 次；多为 sc delete 标记删除态 1072 竞态，若持续请重启）：$($lastErr.Exception.Message)" }`,
       `& '${system32('sc.exe')}' start ${SERVICE_NAME} | Out-Null`,
+      // PS5.1 原生命令非零退出不进 catch——必须显式检查,否则服务启动失败(如路径乱码/驱动缺失)被误报为安装成功
+      `if ($LASTEXITCODE -ne 0) { throw "sc start ${SERVICE_NAME} 失败(exit $LASTEXITCODE):服务未能进入运行态" }`,
     ].join('\n');
   }
 
@@ -548,7 +556,9 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
         '}',
       ].join('\n');
       try {
-        fs.writeFileSync(scriptPath, script, 'utf8');
+        // BOM 必须存在:PS5.1 对无 BOM 脚本按系统 ANSI 代码页解读,而产品安装路径含「暗影VPN」非 ASCII——
+        // 无 BOM 时脚本内嵌路径在解释前已乱码,Copy-Item/New-Service 指向不存在的路径,默认安装路径下 helper 安装必败。
+        fs.writeFileSync(scriptPath, '\ufeff' + script, 'utf8');
       } catch (e) {
         return resolve({ success: false, error: `写入提权脚本失败: ${String(e)}` });
       }
