@@ -39,12 +39,36 @@ export function LatencyCell({ node, variant }: { node: ServerConfig; variant?: '
     speedTestAttempted: attempted,
     notInPool,
   });
-  if (node.protocol === 'enterprise')
-    return (
-      <AtomicValue
-        text={testing ? t('vpn.availability.checking') : t('vpn.enterprise.latencyUnsupported')}
-      />
-    );
+  // 企业网关不测公网延迟（isSpeedTestable 排除，防自动登录基准测试），但测速会产出独立可用性证据
+  //（入口探测 + 引擎健康检查 → detail.availability）。有证据显示真实状态，仅无任何证据（从未测过/
+  // 引擎不可用）才回落「不适配」文案——此前一律显「不适配」把 available/failed/unknown 全部抹掉，
+  // 用户看到「当前可用」的企业节点下面却挂着「不适配」，自相矛盾。
+  if (node.protocol === 'enterprise') {
+    if (testing) return <AtomicValue text={t('vpn.availability.checking')} />;
+    const evidence = detail?.availability;
+    if (evidence === 'available')
+      return (
+        <AtomicValue
+          className={variant === 'card' ? 'vpn-node-list__latnum--good' : undefined}
+          text={t('vpn.availability.available')}
+        />
+      );
+    if (evidence === 'failed')
+      return (
+        <AtomicValue
+          className={variant === 'card' ? 'vpn-node-list__latstatus--error' : undefined}
+          text={t('vpn.availability.failed')}
+        />
+      );
+    if (evidence === 'unknown')
+      return (
+        <AtomicValue
+          className={variant === 'card' ? 'vpn-node-list__latstatus--warn' : undefined}
+          text={t('common.vocab.unconfirmed')}
+        />
+      );
+    return <AtomicValue text={t('vpn.enterprise.latencyUnsupported')} />;
+  }
   if (testing) return <AtomicValue text={t('vpn.availability.checking')} />;
   if (badge.kind === 'value') {
     const customTarget =
