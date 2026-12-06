@@ -42,7 +42,7 @@
     "clean:native": "node scripts/clean-native-candidates.mjs --remove",
     "validate:dev": "node scripts/validate-development.mjs",
     "validate:full": "node scripts/validate-development.mjs --full",
-    "test:types": "tsc -p tsconfig.test.json",
+    "test:types": "tsc -p tsconfig.test.json && npm run typecheck:renderer",
     "check:frontend": "pnpm --dir web check",
     "typecheck:renderer": "pnpm --dir web typecheck",
     "fetch:compat-cores": "node scripts/fetch-compatibility-cores.mjs",

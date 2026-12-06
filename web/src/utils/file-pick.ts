@@ -31,15 +31,15 @@ function decodeBytes(raw: Uint8Array): string {
 }
 
 export function pickTextFile(accept: string): Promise<PickedTextFile> {
-  const { promise, resolve } = Promise.withResolvers<PickedTextFile>();
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.style.display = 'none';
-  const settle = (result: PickedTextFile) => {
-    input.remove();
-    resolve(result);
-  };
+  return new Promise<PickedTextFile>((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.style.display = 'none';
+    const settle = (result: PickedTextFile) => {
+      input.remove();
+      resolve(result);
+    };
   input.addEventListener('cancel', () => settle({ canceled: true }), { once: true });
   input.addEventListener(
     'change',
@@ -56,6 +56,6 @@ export function pickTextFile(accept: string): Promise<PickedTextFile> {
     },
     { once: true }
   );
-  input.click();
-  return promise;
+    input.click();
+  });
 }
