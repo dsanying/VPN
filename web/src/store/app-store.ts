@@ -13,7 +13,6 @@ import type {
   InvalidNodeInfo,
   PendingNodeChanges,
 } from '@shared/types';
-import type { UpdateInfo } from '@shared/types/update';
 import type { TailscaleStatusPeer } from '@shared/tailscale-status';
 import { api } from '../ipc';
 import i18n from '../i18n';
@@ -35,17 +34,6 @@ import {
 
 // 兼容旧的类型定义
 type ProxyMode = UserConfig['proxyMode'];
-
-/**
- * 可用的内核更新（常驻入口数据源）。放 store 与 availableAppUpdate 对称：
- * CoreManagementCard 随设置子节切换会卸载，本地 state 承载不了「toast 消失后入口仍在」。
- */
-export interface AvailableCoreUpdate {
-  latestVersion: string;
-  downloadUrl: string;
-  /** 是否跨当前 minor 带（如 1.13.x→1.14.x）；true 时 UI 用警告色 + 风险文案。 */
-  crossBand?: boolean;
-}
 
 /**
  * 解锁检测显示态（issue 2）：提到 store 使其跨首页组件卸载存活——切导航离开首页 → UnlockInline 卸载但检测态留存，
@@ -251,12 +239,6 @@ interface AppState {
   // macOS 提权 helper 状态
   helperStatus: HelperStatus | null;
 
-  // F28：可用的 App 更新（持久入口数据源；放 store 因 AboutSettings 随子节切换会卸载，本地 state 承载不了）
-  availableAppUpdate: UpdateInfo | null;
-
-  // 可用的内核更新（常驻入口数据源；与 availableAppUpdate 同理放 store）
-  availableCoreUpdate: AvailableCoreUpdate | null;
-
   // Actions
   setCurrentView: (view: string) => void;
   setServerPageAction: (action: 'add-server' | 'add-sub' | 'ts-settings' | null) => void;
@@ -280,8 +262,6 @@ interface AppState {
   /** 复位为 idle（停代理 / 选中出口无效）。 */
   resetUnlock: () => void;
   setPrivacyMode: (value: boolean) => void;
-  setAvailableAppUpdate: (info: UpdateInfo | null) => void;
-  setAvailableCoreUpdate: (info: AvailableCoreUpdate | null) => void;
 
   // Proxy Control Actions
   startProxy: () => Promise<void>;
@@ -372,8 +352,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isPrivacyMode: value, privacyReady: true });
   },
   helperStatus: null,
-  availableAppUpdate: null,
-  availableCoreUpdate: null,
 
   // UI Actions
   // 离开设置页时把子节重置回 general（保留原 App 行为）；导航到设置页则保留当前/外部指定的子节
@@ -419,8 +397,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         speedTestNotInPool,
       };
     }),
-  setAvailableAppUpdate: (info) => set({ availableAppUpdate: info }),
-  setAvailableCoreUpdate: (info) => set({ availableCoreUpdate: info }),
   setPrivacyMode: async (value) => {
     if (get().isPrivacyMode === value) return;
     set({ isPrivacyMode: value });

@@ -4,7 +4,7 @@ import { registerIpcHandler } from '../ipc-handler';
 import { GlobalUpdateService } from '../../services/GlobalUpdateService';
 import type { UpdateKind } from '../../../shared/global-update';
 import { UpdateService } from '../../services/UpdateService';
-import type { UpdateCheckResult, UpdateInfo } from '../../../shared/types/update';
+import type { UpdateCheckResult } from '../../../shared/types/update';
 
 let updateService: UpdateService | null = null;
 let globalUpdates: GlobalUpdateService | null = null;
@@ -38,60 +38,20 @@ export function registerUpdateHandlers(): void {
     }
   );
 
-  registerIpcHandler<
-    { updateInfo: UpdateInfo },
-    { success: boolean; filePath?: string; error?: string }
-  >(IPC_CHANNELS.UPDATE_DOWNLOAD, async (_event: IpcMainInvokeEvent, args) => {
-    if (!updateService) {
-      return { success: false, error: 'UpdateService not initialized' };
-    }
-    if (!args?.updateInfo) {
-      return { success: false, error: 'Missing updateInfo' };
-    }
-    const filePath = await updateService.downloadUpdate(args.updateInfo);
-    if (filePath) {
-      return { success: true, filePath };
-    }
-    return { success: false, error: '下载失败' };
-  });
-
-  registerIpcHandler<
-    { filePath?: string; kind?: UpdateKind },
-    { success: boolean; error?: string }
-  >(IPC_CHANNELS.UPDATE_INSTALL, async (_event: IpcMainInvokeEvent, args) => {
-    if (!updateService) {
-      return { success: false, error: 'UpdateService not initialized' };
-    }
-    if (args?.kind && globalUpdates) {
-      if (!['software', 'core', 'data', 'subscriptions'].includes(args.kind))
+  // 渲染端唯一写入口：GlobalUpdates 自动 apply + 侧边栏软件更新按钮都走 kind 形态。
+  // 旧 filePath 形态（渲染端手动安装）已随 UI 收敛移除——就绪包的安装由
+  // index.ts 空闲闸门自动装 + installPreparedUpdate 收口，不再暴露任意路径安装面。
+  registerIpcHandler<{ kind?: UpdateKind }, { success: boolean; error?: string }>(
+    IPC_CHANNELS.UPDATE_INSTALL,
+    async (_event: IpcMainInvokeEvent, args) => {
+      if (!globalUpdates) {
+        return { success: false, error: 'GlobalUpdateService not initialized' };
+      }
+      if (!args?.kind || !['software', 'core', 'data', 'subscriptions'].includes(args.kind)) {
         throw new Error('Invalid update kind');
+      }
       await globalUpdates.apply(args.kind);
       return { success: true };
     }
-    if (!args?.filePath) {
-      return { success: false, error: 'Missing filePath' };
-    }
-    const success = await updateService.installUpdate(args.filePath);
-    return { success };
-  });
-
-  registerIpcHandler<{ version: string }, { success: boolean }>(
-    IPC_CHANNELS.UPDATE_SKIP,
-    async (_event: IpcMainInvokeEvent, args) => {
-      if (!updateService) {
-        return { success: false };
-      }
-      if (args?.version) {
-        updateService.skipVersion(args.version);
-      }
-      return { success: true };
-    }
   );
-
-  registerIpcHandler<void, { success: boolean }>(IPC_CHANNELS.UPDATE_OPEN_RELEASES, async () => {
-    if (updateService) {
-      updateService.openReleasesPage();
-    }
-    return { success: true };
-  });
 }

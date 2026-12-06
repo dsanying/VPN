@@ -29,7 +29,6 @@ import type { StagedCoreInfo, CoreAutoUpdateState } from './core-update-state-st
 import { CoreDownloader } from './core-downloader';
 import type { UpdateNetwork } from './UpdateNetwork';
 import coreManifest from '../../shared/core-manifest.json';
-import { IPC_CHANNELS } from '../../shared/ipc-channels';
 import { normalizeAssetDigest } from './singbox-asset';
 import { sha256File } from '../../shared/file-hash';
 import { system32 } from '../utils/win-system32';
@@ -52,9 +51,6 @@ export interface CoreVersionInfo {
   hasBackup: boolean;
   // 内核来源：official=官方 / fork=第三方（禁在线·自动更新）/ unknown=无法确认（仅提示）。
   build: CoreBuildKind;
-  // 内核版本变更「待展示通知」（push 型持久位）：非空 = 有一条由更新动作创建、尚未展示 ack 的变更提示。
-  // banner 读它决定是否弹（取代旧推断式比对）；静默 reseed 不创建 → 不弹。
-  pendingChangeNotice?: { previousVersion: string; currentVersion: string } | null;
 }
 
 // StagedCoreInfo / CoreAutoUpdateState 迁至 core-update-state-store（与 CoreUpdateStateStore 同处）；re-export 保对外兼容。
@@ -106,8 +102,6 @@ export class CoreUpdateService {
   // 到期解除自动重启抑制，避免抑制闩永久挂起。
   private pendingFallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private configProvider: (() => Promise<UserConfig>) | null = null;
-  // 推渲染端的自动更新状态事件发送器（注入，仿 configProvider；不直接 import electron ipc 便于隔离）
-  private eventSender: ((channel: string, payload: unknown) => void) | null = null;
   // 新核心首启成功后需"稳定运行"此时长（无 error）才删旧备份——防 'started'(仅1s存活) 假成功删掉回滚网。
   // 不变量：必须 > ProxyManager 健康检查间隔(10s)，否则 TUN 模式下崩溃在轮询检测到之前就被判稳定、误删备份。
   private static readonly STABILITY_DWELL_MS = 30000;
@@ -148,11 +142,6 @@ export class CoreUpdateService {
   /** 注入配置读取器（用于读取"仅兼容版本带内更新"开关）。 */
   setConfigProvider(provider: () => Promise<UserConfig>): void {
     this.configProvider = provider;
-  }
-
-  /** 注入渲染端事件发送器（推内核自动更新状态：staged 待生效 / 跨带提示）。 */
-  setEventSender(fn: (channel: string, payload: unknown) => void): void {
-    this.eventSender = fn;
   }
 
   async checkUpdate(): Promise<CoreUpdateCheckResult> {
@@ -688,24 +677,6 @@ export class CoreUpdateService {
     return path.join(app.getPath('userData'), 'core-staged');
   }
 
-  private emitAutoStatus(extra?: { crossBandLatest?: string | null }): void {
-    if (!this.eventSender) return;
-    try {
-      const st = this.loadAutoState();
-      const payload: CoreAutoStatus = {
-        lastCheckAt: st.lastCheckAt ?? null,
-        staged: st.staged ? { version: st.staged.version, stagedAt: st.staged.stagedAt } : null,
-        crossBandLatest:
-          extra && 'crossBandLatest' in extra
-            ? (extra.crossBandLatest ?? null)
-            : (st.crossBandNotifiedVersion ?? null),
-      };
-      this.eventSender(IPC_CHANNELS.EVENT_CORE_AUTO_UPDATE_STATUS, payload);
-    } catch {
-      /* ignore */
-    }
-  }
-
   /** UI 拉取的内核自动更新状态快照。 */
   async getAutoStatus(): Promise<CoreAutoStatus> {
     const st = this.loadAutoState();
@@ -789,7 +760,6 @@ export class CoreUpdateService {
             `当前内核 ${current} 已追上跨带提示版本 ${notified}，清除跨带提示`,
             'CoreUpdateService'
           );
-          this.emitAutoStatus({ crossBandLatest: null });
         }
       }
 
@@ -806,7 +776,6 @@ export class CoreUpdateService {
             `检测到跨版本带新版 ${latest}（当前 ${current}），不自动更新，已提示用户手动处理`,
             'CoreUpdateService'
           );
-          this.emitAutoStatus({ crossBandLatest: latest });
         }
         return;
       }
@@ -850,7 +819,6 @@ export class CoreUpdateService {
         }
         // 暂存（从解压目录复制到 core-staged，因临时目录随后清理）。sha256 随 staged 持久化，落位时 helper 复验。
         this.stageCore(path.dirname(extracted.corePath), preflight.version ?? latest, sha256);
-        this.emitAutoStatus();
         // 下载后立即尝试落位（代理未运行→直接换；运行中→保持 staged，延到安全窗口）
         await this.tryApplyStaged('post-download', true);
       } finally {
@@ -897,7 +865,6 @@ export class CoreUpdateService {
           'CoreUpdateService'
         );
         this.clearStaged();
-        this.emitAutoStatus();
         return 'discarded';
       }
 
@@ -913,7 +880,6 @@ export class CoreUpdateService {
           'CoreUpdateService'
         );
         this.clearStaged();
-        this.emitAutoStatus();
         return 'discarded';
       }
 
@@ -924,7 +890,6 @@ export class CoreUpdateService {
           `代理运行中，内核 ${staged.version} 暂不落位，待停止后生效（${trigger}）`,
           'CoreUpdateService'
         );
-        this.emitAutoStatus();
         return 'deferred';
       }
 
@@ -955,7 +920,6 @@ export class CoreUpdateService {
           'CoreUpdateService'
         );
         this.clearStaged();
-        this.emitAutoStatus();
         return 'discarded';
       }
       if (!fs.existsSync(corePath)) {
@@ -965,7 +929,6 @@ export class CoreUpdateService {
           'CoreUpdateService'
         );
         this.clearStaged();
-        this.emitAutoStatus();
         return 'discarded';
       }
       const preflight = await this.preflightValidate(corePath);
@@ -977,7 +940,6 @@ export class CoreUpdateService {
           'CoreUpdateService'
         );
         this.clearStaged();
-        this.emitAutoStatus();
         return 'discarded';
       }
       // M2：跟踪本次是否已备份；installCoreFromDir 中途失败（复制半截/磁盘满）时回滚半替换核心，
@@ -1005,21 +967,10 @@ export class CoreUpdateService {
         `内核已自动更新落位至 ${staged.version}（${trigger}）`,
         'CoreUpdateService'
       );
-      // 复用 banner 作成功提示 + 回滚入口。push 型持久通知：先记 pendingChangeNotice（供 banner mount 兜 listener
-      // 注册竞态、且展示前重启也不丢），再发即时事件。banner 展示即 ack 清除 → 弹一次非每启（根治旧推断式比对每启误报）。
-      this.saveAutoState({
-        pendingChangeNotice: { previousVersion: current, currentVersion: staged.version },
-      });
-      this.eventSender?.(IPC_CHANNELS.EVENT_CORE_VERSION_CHANGED, {
-        previousVersion: current,
-        currentVersion: staged.version,
-        hasBackup: this.hasBackup(),
-      });
-      this.emitAutoStatus();
+      // 渲染端更新反馈统一经 GlobalUpdateService 快照（UPDATE_CHECK statusOnly）；内核落位成功无独立 banner。
       return 'applied';
     } catch (e) {
       this.logManager.addLog('error', `staged 落位失败: ${e}`, 'CoreUpdateService');
-      this.emitAutoStatus();
       return 'failed';
     } finally {
       if (!lockHeld) this.isUpdating = false;
@@ -1192,42 +1143,12 @@ export class CoreUpdateService {
   }
 
   /**
-   * 获取当前核心版本信息（用于 UI 展示）
-   */
-  async getVersionInfo(): Promise<CoreVersionInfo> {
-    const currentVersion = await this.getCurrentVersion();
-    const hasBackup = this.hasBackup();
-    const backupVersion = hasBackup ? await this.getBackupVersion() : null;
-    // getCurrentVersion(force) 已刷新版本行 → getCoreBuild 跟随当前实跑内核。
-    const build = await this.getCoreBuild();
-    // push 型：banner 读 pendingChangeNotice 决定是否弹（取代旧「持久历史 vs 运行时实际」推断比对；lastKnownVersion 死字段已删）。
-    const pendingChangeNotice = this.loadAutoState().pendingChangeNotice ?? null;
-    return {
-      currentVersion,
-      backupVersion,
-      hasBackup,
-      build,
-      pendingChangeNotice,
-    };
-  }
-
-  /** banner 展示版本变更通知后 ack 清除 pendingChangeNotice（show→ack：弹一次非每启）。无通知则 no-op。 */
-  ackPendingChangeNotice(): void {
-    if (this.loadAutoState().pendingChangeNotice) {
-      this.saveAutoState({ pendingChangeNotice: undefined });
-    }
-  }
-
-  /**
    * 用户触发的回滚：将 .bak 恢复为当前核心，并重新签名
    */
   async rollbackCore(): Promise<void> {
     if (!this.hasBackup()) {
       throw new Error('没有可用的备份版本');
     }
-    // 回滚（手动 / autoRollbackIfPendingUpdate 自动）使旧「版本已变更」通知作废：清 pendingChangeNotice 防陈旧误弹
-    // （核已回退，通知的 A→B 不再成立；回滚本身即反馈，无需再弹。自动回滚不经 banner show→ack 之补口）。
-    this.ackPendingChangeNotice();
 
     if (this.proxyManager) {
       const status = this.proxyManager.getStatus();

@@ -54,8 +54,7 @@ export function scheduleStartupTasks(deps: StartupTaskDeps): void {
       }
 
       // 启动期「内核版本变更」横幅已移除：基线对齐缺收口 → 每次启动重复弹扰民（基线 core-version.json 与实际核不一致
-      // 时反复触发）。更新当下已有一次性反馈（applyStagedNow 的 EVENT_CORE_VERSION_CHANGED），回滚入口常驻内核管理设置，
-      // 故启动期不再主动弹。
+      // 时反复触发）。更新反馈统一经 GlobalUpdateService 快照，故启动期不再主动弹。
 
       // 更新重启状态恢复：autoConnect 关着的用户，升级前代理在跑 → 重启后也恢复连接（一次性，消费标记）。
       // 标记由 UpdateService 在安装退出前（停代理之前）写入；新鲜窗口 15 分钟，错过窗口按常规逻辑。

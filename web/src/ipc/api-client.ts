@@ -8,7 +8,6 @@ import type { SubscriptionConnectivity } from '@shared/subscription-connectivity
 import type { NodeProbeDetails } from '@shared/speed-test';
 import { ipcClient } from './ipc-client';
 import { IPC_CHANNELS } from '@shared/ipc-channels';
-import type { CoreBuildKind } from '@shared/core-build';
 import type {
   UserConfig,
   ServerConfig,
@@ -573,135 +572,8 @@ export const updateApi = {
     return ipcClient.invoke(IPC_CHANNELS.UPDATE_CHECK, { includePrerelease });
   },
 
-  async download(
-    updateInfo: UpdateInfo
-  ): Promise<{ success: boolean; filePath?: string; error?: string }> {
-    return ipcClient.invoke(IPC_CHANNELS.UPDATE_DOWNLOAD, { updateInfo });
-  },
-
-  async install(filePath: string): Promise<{ success: boolean; error?: string }> {
-    return ipcClient.invoke(IPC_CHANNELS.UPDATE_INSTALL, { filePath });
-  },
-
-  async skip(version: string): Promise<{ success: boolean }> {
-    return ipcClient.invoke(IPC_CHANNELS.UPDATE_SKIP, { version });
-  },
-
-  async openReleases(): Promise<{ success: boolean }> {
-    return ipcClient.invoke(IPC_CHANNELS.UPDATE_OPEN_RELEASES);
-  },
-
   onProgress(listener: (progress: UpdateProgress) => void): () => void {
     return ipcClient.on(IPC_CHANNELS.EVENT_UPDATE_PROGRESS, listener);
-  },
-};
-
-export const coreUpdateApi = {
-  async check(): Promise<{
-    hasUpdate: boolean;
-    currentVersion: string;
-    latestVersion?: string;
-    downloadUrl?: string;
-    releaseNotes?: string;
-    /** latestVersion 是否跨当前 minor 带（如 1.13.x→1.14.x）；true 时 UI 标注跨大版本风险。 */
-    crossBand?: boolean;
-    error?: string;
-  }> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_UPDATE_CHECK);
-  },
-
-  async update(downloadUrl: string): Promise<boolean> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_UPDATE_RUN, downloadUrl);
-  },
-
-  async getVersionInfo(): Promise<{
-    currentVersion: string;
-    backupVersion: string | null;
-    hasBackup: boolean;
-    /** 内核来源：official=官方 / fork=第三方（禁在线·自动更新）/ unknown=无法确认（仅提示）。 */
-    build: 'official' | 'fork' | 'unknown';
-    /** push 型版本变更待展示通知（非空=有一条待弹）；banner 读它决定是否弹（取代旧推断式比对）。 */
-    pendingChangeNotice?: { previousVersion: string; currentVersion: string } | null;
-  }> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_GET_VERSION_INFO);
-  },
-
-  /** banner 展示版本变更通知后 ack 清除持久 pendingChangeNotice（show→ack：弹一次非每启）。 */
-  async ackVersionChange(): Promise<void> {
-    await ipcClient.invoke(IPC_CHANNELS.CORE_UPDATE_ACK_VERSION_CHANGE);
-  },
-
-  async rollback(): Promise<boolean> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_ROLLBACK);
-  },
-
-  onVersionChanged(
-    listener: (data: {
-      previousVersion: string;
-      currentVersion: string;
-      hasBackup: boolean;
-    }) => void
-  ): () => void {
-    return ipcClient.on(IPC_CHANNELS.EVENT_CORE_VERSION_CHANGED, listener);
-  },
-
-  /**
-   * 手动替换核心。
-   * - 无参：弹文件选择器 + 预检 + 同版本/基线检测。返回 needConfirm 的两种情形，均由 UI 弹确认框：
-   *   · 同版本：`{ ok:false, needConfirm:true, sameVersion, filePath }`；
-   *   · 基线预判（官方核旧于随包基线，B-2）：`{ ok:false, needConfirm:true, baselineOverride:true, uploadVersion, bundledVersion, filePath }`。
-   *   否则直接换核返回 `{ ok:true, build }`（build 供 UI 对 fork/unknown 追加来源提示，B-3）。
-   * - 传 `{ filePath, force:true }`：跳过同版本/基线确认，直接换该文件。
-   * 用户取消文件选择器时主进程返回 `{ ok:false }`（无 needConfirm），UI 静默不提示。
-   */
-  async replaceManual(opts?: { filePath?: string; force?: boolean }): Promise<
-    | { ok: true; build?: CoreBuildKind }
-    | {
-        ok: false;
-        needConfirm?: boolean;
-        sameVersion?: string;
-        baselineOverride?: boolean;
-        uploadVersion?: string;
-        bundledVersion?: string;
-        filePath?: string;
-        error?: string;
-      }
-  > {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_REPLACE_MANUAL, opts);
-  },
-
-  /**
-   * B6：重置内核到出厂版本（恢复为随 App 出厂的内核）。
-   */
-  async resetFactory(): Promise<{ ok: boolean; error?: string }> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_RESET_FACTORY);
-  },
-
-  async getAutoStatus(): Promise<{
-    lastCheckAt: number | null;
-    staged: { version: string; stagedAt: string } | null;
-    crossBandLatest: string | null;
-  }> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_UPDATE_GET_AUTO_STATUS);
-  },
-
-  /**
-   * 用户点「立即应用」：停代理→换核→重启（唯一允许主动断流）。
-   * 返回落位结果枚举（applied→成功 / failed→失败 / discarded→已作废 / deferred→仍待生效 / noop→无暂存），
-   * 供 UI 分情况反馈（与主进程 StagedApplyResult 同形，inline 避免跨进程类型 import）。
-   */
-  async applyStaged(): Promise<'applied' | 'discarded' | 'deferred' | 'failed' | 'noop'> {
-    return ipcClient.invoke(IPC_CHANNELS.CORE_UPDATE_APPLY_STAGED);
-  },
-
-  onAutoStatusChanged(
-    listener: (data: {
-      lastCheckAt: number | null;
-      staged: { version: string; stagedAt: string } | null;
-      crossBandLatest: string | null;
-    }) => void
-  ): () => void {
-    return ipcClient.on(IPC_CHANNELS.EVENT_CORE_AUTO_UPDATE_STATUS, listener);
   },
 };
 
@@ -942,7 +814,6 @@ export const api = {
   ipInfo: ipInfoApi,
   version: versionApi,
   update: updateApi,
-  coreUpdate: coreUpdateApi,
   subscription: subscriptionApi,
   nodeGroup: nodeGroupApi,
   localImport: localImportApi,

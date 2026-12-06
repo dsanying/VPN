@@ -200,7 +200,6 @@ describe('T2：CoreUpdateService 4 写核路径 setCoreSwapInProgress try/finall
     const svc = new CoreUpdateService(makeLogManager());
     svc.setProxyManager(proxy);
     svc.setConfigProvider(() => Promise.resolve({} as any));
-    svc.setEventSender(() => {});
     // rollbackCore 在 win32 分支经 privilegeService.copyFileElevated 写核（生产由 index.ts 无条件注入）；
     // 非 win32 分支直接 fs.copyFileSync。注入等价 stub（复刻 service 首步 copyFileSync），使 copySpy 计数
     // 与 'disk full' 抛错传播在 windows/linux/mac runner 上一致。
@@ -275,7 +274,6 @@ describe('T2：CoreUpdateService 4 写核路径 setCoreSwapInProgress try/finall
     });
     jest.spyOn(svc as any, 'getStagedDir').mockReturnValue(stagedDir);
     jest.spyOn(svc as any, 'clearStaged').mockImplementation(() => {});
-    jest.spyOn(svc as any, 'emitAutoStatus').mockImplementation(() => {});
     jest.spyOn(svc as any, 'getCurrentVersion').mockResolvedValue('1.13.13');
     jest.spyOn(svc as any, 'isKnownBad').mockReturnValue(false);
     jest
@@ -303,7 +301,6 @@ describe('T2：CoreUpdateService 4 写核路径 setCoreSwapInProgress try/finall
     });
     jest.spyOn(svc as any, 'getStagedDir').mockReturnValue(stagedDir);
     jest.spyOn(svc as any, 'clearStaged').mockImplementation(() => {});
-    jest.spyOn(svc as any, 'emitAutoStatus').mockImplementation(() => {});
     jest.spyOn(svc as any, 'getCurrentVersion').mockResolvedValue('1.13.13');
     jest.spyOn(svc as any, 'isKnownBad').mockReturnValue(false);
     jest
@@ -443,7 +440,6 @@ describe('T3：replaceManualCore skipBackup 分支（reset 到出厂）', () => 
     const svc = new CoreUpdateService(makeLogManager());
     svc.setProxyManager(proxy);
     svc.setConfigProvider(() => Promise.resolve({} as any));
-    svc.setEventSender(() => {});
     return svc;
   }
 
@@ -611,7 +607,6 @@ describe('T4：replaceManualCore B-2 基线预判 + B-3 来源识别', () => {
     const svc = new CoreUpdateService(makeLogManager());
     svc.setProxyManager(proxy);
     svc.setConfigProvider(() => Promise.resolve({} as any));
-    svc.setEventSender(() => {});
     return svc;
   }
 

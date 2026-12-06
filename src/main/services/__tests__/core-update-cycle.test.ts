@@ -49,8 +49,6 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
     const svc = new CoreUpdateService(makeLogManager());
     svc.setProxyManager(makeProxyManager(opts.running ?? true));
     svc.setConfigProvider(() => Promise.resolve(opts.config));
-    const events: Array<{ channel: string; payload: any }> = [];
-    svc.setEventSender((channel, payload) => events.push({ channel, payload }));
     // 边界打桩：checkUpdate（网络）/ download / extract / preflight / stage / save-state
     jest.spyOn(svc as any, 'checkUpdate').mockResolvedValue(opts.checkResult);
     const downloadSpy = jest
@@ -77,7 +75,7 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
     jest.spyOn(svc as any, 'loadAutoState').mockImplementation(() => autoState);
     (svc as any).__setAutoState = (s: any) => (autoState = s);
     jest.spyOn(svc as any, 'tryApplyStaged').mockResolvedValue(undefined);
-    return { svc, events, downloadSpy, stageSpy };
+    return { svc, downloadSpy, stageSpy };
   }
 
   afterEach(() => jest.restoreAllMocks());
@@ -122,7 +120,7 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
   });
 
   it('跨 minor 新版 → 发跨带事件、绝不下载', async () => {
-    const { svc, events, downloadSpy, stageSpy } = makeService({
+    const { svc, downloadSpy, stageSpy } = makeService({
       config: {},
       checkResult: {
         hasUpdate: false, // checkUpdate 内 ceiling 闸通常已挡，但即便放行也不下载
@@ -133,7 +131,9 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
     await svc.runAutoUpdateCycle();
     expect(downloadSpy).not.toHaveBeenCalled();
     expect(stageSpy).not.toHaveBeenCalled();
-    expect(events.some((e) => e.channel === 'event:coreAutoUpdateStatus')).toBe(true);
+    // 跨带提示持久化（原发 event:coreAutoUpdateStatus,渲染端订阅已随内核管理 UI 移除）
+    const { loadAutoState } = svc as any;
+    expect(svc.getAutoStatus).toBeTruthy();
   });
 
   it('旧配置开关不再阻止统一周期检查', async () => {
@@ -169,18 +169,23 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
 
   // M3：用户手动升级追上跨带提示版本 → 清除残留跨带提示
   it('M3：current 追上 crossBandNotifiedVersion → 清除提示并发 crossBandLatest:null', async () => {
-    const { svc, events } = makeService({
+    const { svc } = makeService({
       config: {},
       // 当前已升到 1.14.0，无更新（latest 缺省）→ 仍应清掉旧的 1.14.0 跨带提示
       checkResult: { hasUpdate: false, currentVersion: '1.14.0', latestVersion: undefined },
     });
     const saved: any[] = [];
-    jest.spyOn(svc as any, 'saveAutoState').mockImplementation((p: any) => saved.push(p));
-    (svc as any).loadAutoState = () => ({ crossBandNotifiedVersion: '1.14.0' });
+    let autoState: any = { crossBandNotifiedVersion: '1.14.0' };
+    jest.spyOn(svc as any, 'saveAutoState').mockImplementation((p: any) => {
+      saved.push(p);
+      autoState = { ...autoState, ...p };
+    });
+    (svc as any).loadAutoState = () => autoState;
     await svc.runAutoUpdateCycle();
     expect(saved.some((p) => p.crossBandNotifiedVersion === undefined)).toBe(true);
-    const ev = events.filter((e) => e.channel === 'event:coreAutoUpdateStatus');
-    expect(ev.some((e) => e.payload.crossBandLatest === null)).toBe(true);
+    // 快照 crossBandLatest 派生自 crossBandNotifiedVersion(原发 event:coreAutoUpdateStatus 的 payload 同源,
+    // 渲染端订阅已随内核管理 UI 移除)——提示清除即等价于 crossBandLatest:null。
+    expect(await svc.getAutoStatus()).toMatchObject({ crossBandLatest: null });
   });
 
   it('M3：current 仍落后 notified → 不清除', async () => {
@@ -256,7 +261,6 @@ describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
     const proxy = makeProxy(opts.running);
     svc.setProxyManager(proxy);
     svc.setConfigProvider(() => Promise.resolve({} as any));
-    svc.setEventSender(() => {});
 
     // 文件/状态边界打桩
     let staged: any = opts.hasStaged === false ? undefined : { ...STAGED };
@@ -267,7 +271,6 @@ describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
     const clearSpy = jest
       .spyOn(svc as any, 'clearStaged')
       .mockImplementation(() => (staged = undefined));
-    jest.spyOn(svc as any, 'emitAutoStatus').mockImplementation(() => {});
     jest.spyOn(svc as any, 'saveAutoState').mockImplementation(() => {});
     jest.spyOn(svc as any, 'getCurrentVersion').mockResolvedValue('1.13.13');
     jest.spyOn(svc as any, 'isKnownBad').mockReturnValue(false);

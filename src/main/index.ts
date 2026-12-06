@@ -69,8 +69,6 @@ import {
   registerSubscriptionHandlers,
   setUpdateService,
   setTrayStateCallback,
-  registerCoreUpdateHandlers,
-  setCoreUpdateService,
   registerBackupHandlers,
   registerDiagnosticHandlers,
   registerHelperHandlers,
@@ -1688,10 +1686,6 @@ if (gotTheLock) {
     // 扫描抢盘 I/O；延后避开冷启动高峰。fire-and-forget 不阻塞启动；延时内进「关于」则 IPC 走 on-demand
     // getCoreVersion（同成本，非回归）；启动代理时(:716 force) 亦会刷新。
     setTimeout(() => void proxyManager?.getCoreVersion().catch(() => {}), 5000);
-    // 内核自动更新状态/成功提示经事件推渲染端（staged 待生效 / 跨带提示 / 落位成功复用 banner）
-    coreUpdateService.setEventSender((channel, payload) =>
-      ipcEventEmitter.sendToAll(channel, payload)
-    );
 
     // 提权 helper：装一次后 TUN 模式启停 sing-box 免提权；未装则回退平台提权路径（macOS osascript / Windows UAC / Linux setcap）。
     // 平台实现：Windows=WindowsServiceHelper、Linux=LinuxServiceHelper、macOS=macHelper（供 ProxyManager 路由 / 引导门控 / IPC）。
@@ -2414,9 +2408,6 @@ if (gotTheLock) {
     registerVersionHandlers(coreUpdateService, effectiveAppVersion);
 
     registerRulesHandlers(configManager);
-
-    setCoreUpdateService(coreUpdateService, logManager);
-    registerCoreUpdateHandlers();
 
     registerAutoStartHandlers();
 
