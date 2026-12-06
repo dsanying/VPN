@@ -20,6 +20,7 @@ jest.mock('../../main/services/WarpDeregisterQueue', () => ({
 import { registerIpcHandler } from '../../main/ipc/ipc-handler';
 import { registerServerHandlers } from '../../main/ipc/handlers/server-handlers';
 import { registerSubscriptionHandlers } from '../../main/ipc/handlers/subscription-handlers';
+import { registerRulesHandlers } from '../../main/ipc/handlers/rules-handlers';
 import { PortableClientService, type PortableClientPorts } from '../portable-client-service';
 import { PortableCoreController } from '../portable-core-controller';
 import { PortableConfigOperations } from '../portable-config-operations';
@@ -173,6 +174,7 @@ async function fixturePair(initial: UserConfig): Promise<Pair> {
     { fetchSubscription: async () => ({ notModified: true }) } as never,
     manager as never
   );
+  registerRulesHandlers(manager as never);
   const calls = jest.mocked(registerIpcHandler).mock.calls;
   const desktop = async (channel: string, args: unknown) => {
     const matches = calls.filter(([name]) => name === channel);
@@ -369,6 +371,37 @@ describe('IPC 契约双端一致性(客户端真实载荷形状)', () => {
       expect(config.selectedServerId).not.toBeNull();
     }
     await expectParity(pair);
+  });
+
+  test('RULES 增改删+重排:双端语义等价', async () => {
+    const pair = await fixturePair(baseConfig());
+    const rule = {
+      type: 'domainSuffix',
+      values: ['example.com'],
+      action: 'proxy',
+      enabled: true,
+    } as unknown as import('@shared/types').Rule;
+    const { portable: addedPortable, desktop: addedDesktop } = await invokeBoth(
+      pair,
+      C.RULES_ADD,
+      rule
+    );
+    expect((addedPortable as { id?: string }).id).toBeTruthy();
+    expect((addedDesktop as { id?: string }).id).toBeTruthy();
+    // 重排校验:非严格排列双端同拒(invokeBoth 在双端同败时抛 both failed)
+    await expect(
+      invokeBoth(pair, C.RULES_REORDER, { orderedIds: ['nonexistent'] })
+    ).rejects.toThrow('both failed');
+    const a = await pair.portableConfig();
+    const b = pair.desktopConfig();
+    expect(a.customRules).toHaveLength(1);
+    expect(b.customRules).toHaveLength(1);
+    expect(a.customRules?.[0]?.action).toBe(b.customRules?.[0]?.action);
+    // 删除:双端各自清空(两端 id 独立生成,按各自库存 id 删除)
+    await pair.desktop(C.RULES_DELETE, { ruleId: b.customRules![0]!.id });
+    await pair.portable.invoke(C.RULES_DELETE, { ruleId: a.customRules![0]!.id });
+    expect((await pair.portableConfig()).customRules).toHaveLength(0);
+    expect(pair.desktopConfig().customRules).toHaveLength(0);
   });
 
   test('SERVER_DELETE 包装载荷:双端删除并回落选中', async () => {

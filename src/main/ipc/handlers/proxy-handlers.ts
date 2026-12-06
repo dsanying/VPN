@@ -70,7 +70,10 @@ export function registerProxyHandlers(
       // 启动 sing-box 进程。helper 引导统一收敛到 ProxyManager.start() 的 native gate（无窗口依赖、单点）。
       // 系统代理拆双轨：enable/clear 已收口于 ProxyManager.start()（按新模式 reconcile），此处不再重复设置，
       // 避免双写者污染 originalSettings（曾致 disable 把死端口代理设回 → 断网）。
-      await proxyManager.start(prepareAutomaticTakeover(config));
+      // 跨端语义统一：与便携层一致以盘上权威配置为准（渲染端载荷仅作契约存在证明，可能陈旧——
+      // 后台订阅更新/多窗口写入未必已被渲染端消费；渲染端启动前已 saveConfig 时读盘结果相同）。
+      const authoritative = prepareAutomaticTakeover(await configManager.loadConfig());
+      await proxyManager.start(authoritative);
 
       if (trayStateCallback) {
         trayStateCallback(true);
