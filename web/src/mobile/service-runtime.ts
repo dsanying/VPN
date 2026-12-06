@@ -122,6 +122,13 @@ export async function createMobileServiceRuntime(
       ])
       .then((entries) => service?.emit(C.EVENT_LOG_RECEIVED_BATCH, entries))
       .catch(() => undefined);
+    // 后台应用配置失败必须用户可见:设置保存时已弹「保存成功」,若 apply 静默失败,
+    // 运行中的核心仍用旧配置——用户被双重误导。复用 proxyError 通道(渲染端已 toast)。
+    if (operation === 'apply') {
+      service?.emit(C.EVENT_PROXY_ERROR, {
+        message: '新配置应用失败:运行中的连接仍使用旧配置,请重连',
+      });
+    }
   };
   const links = new PortableSubscriptionMeasurements(
     config,
@@ -413,7 +420,11 @@ export async function createMobileServiceRuntime(
           const results = await Promise.allSettled([
             updates.check(),
             (async () => {
-              refresh.request({ all: true });
+              // autoUpdate===false 的订阅跳过自动同步(用户显式关闭;schema 语义此前为死配置)。
+              const autoSyncIds = (await config.read())
+                .subscriptions?.filter((sub) => sub.autoUpdate !== false)
+                .map((sub) => sub.id) ?? [];
+              if (autoSyncIds.length) refresh.request({ groupIds: autoSyncIds, syncGroupIds: autoSyncIds, subscriptionIds: autoSyncIds });
               await refresh.idle();
               if (closed) return;
               await Promise.all([ips.refresh(), websites.run()]);

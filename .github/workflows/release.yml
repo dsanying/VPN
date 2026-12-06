@@ -163,6 +163,9 @@ jobs:
             trap 'rm -rf "$TEMP_DIR"' EXIT
             cp -R "$APP_PATH" "$TEMP_DIR/"
             ln -s /Applications "$TEMP_DIR/Applications"
+            # 无 Developer ID 签名 → 首启必现「已损坏」;解锁说明必须就在 DMG 根目录用户可见处,
+            # 否则普通用户首装在首启前中断(此前说明只在仓库 build/ 内,随包不可达)。
+            cp build/macos-dmg-open-guide.txt "$TEMP_DIR/首次打开必读-已损坏是正常现象.txt"
             # 此构建无 Developer ID/公证；发布说明必须如实注明，不能引导关闭系统保护。
             node scripts/create-dmg.mjs -volname "暗影VPN ${VERSION} (${ARCH})" \
               -srcfolder "$TEMP_DIR" \

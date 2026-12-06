@@ -457,6 +457,12 @@
     "enablingProxy": "Enabling proxy",
     "disablingProxy": "Disabling proxy",
     "siderRestartUpdate": "Restart to update",
-    "addSmart": "Add subscription or nodes"
+    "addSmart": "Add subscription or nodes",
+    "numberSettingInvalid": "Invalid input: expected an integer between {min} and {max}; reverted",
+    "dnsInvalid": "Invalid DNS: use an IP (e.g. 223.5.5.5), DoH (https://dns.google/dns-query), tls:// etc.; empty = default",
+    "autoUpdateSubscription": "Auto update",
+    "autoUpdateSubscriptionHint": "Sync this subscription during background maintenance; when off, sync manually only",
+    "enterpriseUnsupported": "Enterprise VPN nodes are not supported on this platform",
+    "tailscaleInteractiveUnsupported": "Interactive login is not supported on this platform; use an auth key"
   }
 }

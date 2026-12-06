@@ -28,6 +28,11 @@ export interface SystemProxyStatus {
   httpProxy?: string;
   httpsProxy?: string;
   socksProxy?: string;
+  /**
+   * 绕过列表的平台原生序列化形式(Windows=ProxyOverride 原串;macOS=逗号拼接;Linux=JSON 数组)。
+   * 快照永不跨平台迁移,保留原生形式即可原样写回。缺省 = 快照来自旧版/读取失败,恢复时不触碰 bypass。
+   */
+  bypass?: string;
 }
 
 export interface ISystemProxyManager {
@@ -190,10 +195,8 @@ export class WindowsSystemProxy extends SystemProxyBase {
   ): Promise<void> {
     this.log('info', '正在设置 Windows 系统代理');
 
-    // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复。
-    this.writeMarker(`${address}:${httpPort}`);
-
-    // 保存原始设置（防自指：已指向我们自己的代理 → 视为无原始，杜绝 disable restore 死端口致断网）
+    // 先捕获原始设置(含 ProxyOverride),再把快照随 marker 落盘——顺序不可颠倒:
+    // 崩溃/注销走 disableProxySync 时只有 marker 可读,无快照则原代理服务器与 bypass 均不可恢复。
     try {
       this.originalSettings = SystemProxyBase.stripSelf(
         await this.getProxyStatus(),
@@ -205,6 +208,9 @@ export class WindowsSystemProxy extends SystemProxyBase {
       this.log('warn', `无法获取原始代理设置: ${error}`);
       // 继续执行，即使无法获取原始设置
     }
+
+    // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复。
+    this.writeMarker(`${address}:${httpPort}`, this.originalSettings);
 
     try {
       // 使用重试机制设置代理
@@ -347,9 +353,43 @@ export class WindowsSystemProxy extends SystemProxyBase {
     }
 
     try {
-      execSync(`"${this.regExe}" add "${this.regPath}" /v ProxyEnable /t REG_DWORD /d 0 /f`, {
-        stdio: 'ignore',
-      });
+      // 关机/注销路径:实例 originalSettings 为 null,从 marker 读快照(对齐 Linux 既有行为)。
+      // 有原代理 → 恢复服务器+enable+bypass;无 → 仅关 enable(原行为)。
+      const marker = SystemProxyBase.readMarker();
+      const original = marker?.originalSettings;
+      if (original?.enabled && (original.httpProxy || original.httpsProxy || original.socksProxy)) {
+        const parts: string[] = [];
+        if (original.httpProxy) parts.push(`http=${original.httpProxy}`);
+        if (original.httpsProxy) parts.push(`https=${original.httpsProxy}`);
+        if (original.socksProxy) parts.push(`socks=${original.socksProxy}`);
+        execSync(
+          `"${this.regExe}" add "${this.regPath}" /v ProxyServer /t REG_SZ /d "${parts.join(';')}" /f`,
+          { stdio: 'ignore' }
+        );
+        execSync(`"${this.regExe}" add "${this.regPath}" /v ProxyEnable /t REG_DWORD /d 1 /f`, {
+          stdio: 'ignore',
+        });
+      } else {
+        execSync(`"${this.regExe}" add "${this.regPath}" /v ProxyEnable /t REG_DWORD /d 0 /f`, {
+          stdio: 'ignore',
+        });
+      }
+      if (original?.bypass !== undefined) {
+        try {
+          if (original.bypass) {
+            execSync(
+              `"${this.regExe}" add "${this.regPath}" /v ProxyOverride /t REG_SZ /d "${original.bypass.replace(/"/g, '')}" /f`,
+              { stdio: 'ignore' }
+            );
+          } else {
+            execSync(`"${this.regExe}" delete "${this.regPath}" /v ProxyOverride /f`, {
+              stdio: 'ignore',
+            });
+          }
+        } catch {
+          /* bypass 还原失败不阻断 */
+        }
+      }
       // 禁用成功 → 删除持久化 marker（clearMarker 内部为同步 fs API 且不抛）
       this.clearMarker();
       execSync(`"${this.ipconfigExe}" /flushdns`, { stdio: 'ignore' });
@@ -360,13 +400,26 @@ export class WindowsSystemProxy extends SystemProxyBase {
 
   async getProxyStatus(): Promise<SystemProxyStatus> {
     try {
+      // ProxyOverride 捕获须在 enabled 判断前:代理关闭但用户留有 bypass 配置时,
+      // enable 覆写后同样需要还原(否则用户配置永久丢失)。
+      let bypass: string | undefined;
+      try {
+        const overrideResult = await execAsync(
+          `"${this.regExe}" query "${this.regPath}" /v ProxyOverride`
+        );
+        const overrideMatch = overrideResult.stdout.match(/ProxyOverride\s+REG_SZ\s+(.+)/);
+        if (overrideMatch) bypass = overrideMatch[1].trim();
+      } catch {
+        /* ProxyOverride 不存在或读取失败 → 快照不含 bypass,恢复时不触碰 */
+      }
+
       const enableResult = await execAsync(
         `"${this.regExe}" query "${this.regPath}" /v ProxyEnable`
       );
       const enabled = enableResult.stdout.includes('0x1');
 
       if (!enabled) {
-        return { enabled: false };
+        return bypass !== undefined ? { enabled: false, bypass } : { enabled: false };
       }
 
       const serverResult = await execAsync(
@@ -379,7 +432,10 @@ export class WindowsSystemProxy extends SystemProxyBase {
       }
 
       const proxyServer = proxyServerMatch[1].trim();
-      const status: SystemProxyStatus = { enabled: true };
+      const status: SystemProxyStatus = {
+        enabled: true,
+        ...(bypass !== undefined ? { bypass } : {}),
+      };
 
       // 格式: http=127.0.0.1:8080;https=127.0.0.1:8080;socks=127.0.0.1:1080
       const parts = proxyServer.split(';');
@@ -419,6 +475,24 @@ export class WindowsSystemProxy extends SystemProxyBase {
       await execAsync(
         `"${this.netshExe}" advfirewall firewall delete rule name="暗影VPN_Block_QUIC"`
       ).catch(() => {});
+    }
+
+    // bypass 还原(仅快照含原始值时):enable 覆写 ProxyOverride 后不留还原则用户例外清单永久丢失。
+    // 快照缺 bypass(旧版/读取失败)→ 不触碰,避免误清。失败不阻断主恢复路径。
+    if (settings.bypass !== undefined) {
+      try {
+        if (settings.bypass) {
+          await execAsync(
+            `"${this.regExe}" add "${this.regPath}" /v ProxyOverride /t REG_SZ /d "${settings.bypass.replace(/"/g, '')}" /f`
+          );
+        } else {
+          await execAsync(`"${this.regExe}" delete "${this.regPath}" /v ProxyOverride /f`).catch(
+            () => {}
+          );
+        }
+      } catch {
+        /* bypass 还原失败不阻断代理主恢复 */
+      }
     }
 
     await this.notifyProxyChange();
@@ -465,9 +539,8 @@ export class MacOSSystemProxy extends SystemProxyBase {
   ): Promise<void> {
     this.log('info', '正在设置 macOS 系统代理');
 
-    // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复（disable 成功/失败回滚才会删）。
-    this.writeMarker(`${address}:${httpPort}`);
-
+    // 先捕获原始设置(含 bypass)再写 marker——顺序不可颠倒:崩溃/关机走 disableProxySync 时
+    // 只有 marker 可读,无快照则原代理与 bypass 均不可恢复(对齐 Linux 既有行为)。
     // 保存原始设置（防自指：已指向我们自己的代理 → 视为无原始，杜绝 disable restore 死端口致断网）。
     // 按"首个服务"读取，与 disable 时 restoreProxySettings 回写**全部**服务的单快照口径对称——勿用 iterate-all 的
     // getProxyStatus(那是给残留检测/清理用，会返回非首服务的代理)，否则多网卡上把以太网代理存为原始 → restore 误铺到
@@ -482,6 +555,9 @@ export class MacOSSystemProxy extends SystemProxyBase {
       this.log('warn', `无法获取原始代理设置: ${error}`);
       // 继续执行，即使无法获取原始设置
     }
+
+    // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复（disable 成功/失败回滚才会删）。
+    this.writeMarker(`${address}:${httpPort}`, this.originalSettings);
 
     try {
       await retry(
@@ -593,21 +669,53 @@ export class MacOSSystemProxy extends SystemProxyBase {
   }
 
   disableProxySync(): void {
-    const { execSync } = require('child_process');
+    const { execSync, execFileSync } = require('child_process');
     try {
       const activeInterfaces = execSync('networksetup -listallnetworkservices')
         .toString()
         .split('\n')
         .filter((s: string) => s && !s.includes('*') && !s.includes('Bluetooth'));
 
+      // 关机/强杀路径:实例 originalSettings 为 null,从 marker 读快照(对齐 Linux)。
+      // 有原代理 → 恢复服务器+state+bypass;无 → 全关(原行为)。单快照 blanket 口径与 async restore 一致。
+      const original = SystemProxyBase.readMarker()?.originalSettings;
+      const restore =
+        original?.enabled && (original.httpProxy || original.httpsProxy || original.socksProxy);
       let allOff = true;
       for (const service of activeInterfaces) {
         try {
-          execSync(`networksetup -setwebproxystate "${service}" off`, { stdio: 'ignore' });
-          execSync(`networksetup -setsecurewebproxystate "${service}" off`, { stdio: 'ignore' });
-          execSync(`networksetup -setsocksfirewallproxystate "${service}" off`, {
-            stdio: 'ignore',
-          });
+          if (restore && original) {
+            for (const [flag, stateFlag, value] of [
+              ['-setwebproxy', '-setwebproxystate', original.httpProxy],
+              ['-setsecurewebproxy', '-setsecurewebproxystate', original.httpsProxy],
+              ['-setsocksfirewallproxy', '-setsocksfirewallproxystate', original.socksProxy],
+            ] as const) {
+              if (value) {
+                const [server, port] = value.split(':');
+                execFileSync('networksetup', [flag, service, server, port], { stdio: 'ignore' });
+                execFileSync('networksetup', [stateFlag, service, 'on'], { stdio: 'ignore' });
+              } else {
+                execSync(`networksetup ${stateFlag} "${service}" off`, { stdio: 'ignore' });
+              }
+            }
+            if (original.bypass !== undefined) {
+              try {
+                const items = original.bypass.split('\n').filter(Boolean);
+                // argv 参数化(与 async 路径同口径):bypass 源于用户配置/备份导入,shell 拼接有注入残面。
+                execFileSync('networksetup', ['-setproxybypassdomains', service, ...items], {
+                  stdio: 'ignore',
+                });
+              } catch {
+                /* bypass 还原失败不阻断 */
+              }
+            }
+          } else {
+            execSync(`networksetup -setwebproxystate "${service}" off`, { stdio: 'ignore' });
+            execSync(`networksetup -setsecurewebproxystate "${service}" off`, { stdio: 'ignore' });
+            execSync(`networksetup -setsocksfirewallproxystate "${service}" off`, {
+              stdio: 'ignore',
+            });
+          }
         } catch {
           allOff = false;
         }
@@ -647,6 +755,22 @@ export class MacOSSystemProxy extends SystemProxyBase {
     status.httpsProxy = await read('-getsecurewebproxy');
     status.socksProxy = await read('-getsocksfirewallproxy');
     status.enabled = !!(status.httpProxy || status.httpsProxy || status.socksProxy);
+    // bypass 捕获:newline 拼接存快照(项为域名/CIDR/通配,不可能含换行)。读取失败不含 bypass → 恢复不触碰。
+    try {
+      const { stdout } = await execAsync(`networksetup -getproxybypassdomains "${service}"`);
+      if (!/there aren't any/i.test(stdout)) {
+        status.bypass = stdout
+          .trim()
+          .split('\n')
+          .map((v) => v.trim())
+          .filter(Boolean)
+          .join('\n');
+      } else {
+        status.bypass = ''; // 用户显式空清单也是须还原的状态
+      }
+    } catch {
+      /* 读取失败 → 快照不含 bypass */
+    }
     return status;
   }
 
@@ -707,6 +831,20 @@ export class MacOSSystemProxy extends SystemProxyBase {
         await execFileAsync('networksetup', ['-setwebproxystate', service, 'off']);
         await execFileAsync('networksetup', ['-setsecurewebproxystate', service, 'off']);
         await execFileAsync('networksetup', ['-setsocksfirewallproxystate', service, 'off']);
+      }
+
+      // bypass 还原(仅快照含原始值时):enable 覆写绕过列表后不留还原则用户例外清单永久丢失。
+      // argv 参数化(与 enable 同口径,杜绝注入);空串 = 用户原本空清单 → 置空还原。失败不阻断主恢复。
+      if (settings.bypass !== undefined) {
+        try {
+          await execFileAsync('networksetup', [
+            '-setproxybypassdomains',
+            service,
+            ...settings.bypass.split('\n').filter(Boolean),
+          ]);
+        } catch {
+          /* bypass 还原失败不阻断代理主恢复 */
+        }
       }
     }
   }
@@ -836,6 +974,9 @@ export class LinuxSystemProxy extends SystemProxyBase {
    */
   private async restoreOriginalProxyAsync(): Promise<boolean> {
     const plan = LinuxSystemProxy.restorePlan(this.originalSettings);
+    // bypass 还原独立于代理还原:「无代理但有绕过清单」的用户同样需要拿回 ignore-hosts,
+    // 须在 enabled 早退前执行(否则该边缘配置永远丢失)。
+    await this.restoreBypassAsync(this.originalSettings?.bypass);
     if (!this.originalSettings?.enabled || plan.every((p) => !p.hp)) return false;
     this.log('info', '正在恢复原始代理设置');
     // capture-three + 对称撤销：set 用户原本设了的 schema、clear 原本未设的（见 restorePlan）。
@@ -859,10 +1000,40 @@ export class LinuxSystemProxy extends SystemProxyBase {
     return true;
   }
 
+  /** ignore-hosts 还原(仅快照含原始值时):enable 覆写后不留还原则用户例外清单永久丢失。
+   * 快照缺 bypass(旧版/读取失败)→ 不触碰。失败不阻断主恢复路径。 */
+  private async restoreBypassAsync(bypass: string | undefined): Promise<void> {
+    if (bypass === undefined) return;
+    try {
+      const items = JSON.parse(bypass) as string[];
+      if (!Array.isArray(items)) return;
+      const gvariant = `[${items.map((h) => `'${h.replace(/'/g, "''")}'`).join(', ')}]`;
+      await execFileAsync('gsettings', ['set', 'org.gnome.system.proxy', 'ignore-hosts', gvariant]);
+    } catch {
+      /* bypass 还原失败不阻断代理主恢复 */
+    }
+  }
+
   async getProxyStatus(): Promise<SystemProxyStatus> {
     try {
+      // ignore-hosts 捕获须在 mode 判断前:代理关闭(mode none)但用户留有绕过清单时,
+      // enable 覆写后同样需要还原(JSON 数组字符串存快照)。读取失败不含 bypass → 恢复不触碰。
+      let bypass: string | undefined;
+      try {
+        const hostsResult = await execAsync('gsettings get org.gnome.system.proxy ignore-hosts');
+        const raw = hostsResult.stdout.trim();
+        // 仅 GVariant 数组形状("['a', 'b']")才采信——空输出/异常文本按读取失败处理(不含 bypass)。
+        if (raw.startsWith('[')) {
+          const items = [...raw.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
+          bypass = JSON.stringify(items);
+        }
+      } catch {
+        /* 读取失败 → 快照不含 bypass */
+      }
+
       const modeResult = await execAsync('gsettings get org.gnome.system.proxy mode');
-      if (!modeResult.stdout.includes("'manual'")) return { enabled: false };
+      if (!modeResult.stdout.includes("'manual'"))
+        return bypass !== undefined ? { enabled: false, bypass } : { enabled: false };
 
       // capture-three：分别采集 http/https/socks 三 schema 的 host:port（GNOME manual 三者独立存储）。
       // 只回写用户原本设了的（host 非空），避免恢复时把 http 扇出到未设的 https/socks 制造假 socks。
@@ -882,9 +1053,16 @@ export class LinuxSystemProxy extends SystemProxyBase {
       const httpsProxy = await collect('https');
       const socksProxy = await collect('socks');
       // 三者全空 = 无实际代理（用户清了 host），不误报 enabled（否则 advisory 弹 ":port"）。
-      if (!httpProxy && !httpsProxy && !socksProxy) return { enabled: false };
+      if (!httpProxy && !httpsProxy && !socksProxy)
+        return bypass !== undefined ? { enabled: false, bypass } : { enabled: false };
 
-      return { enabled: true, httpProxy, httpsProxy, socksProxy };
+      return {
+        enabled: true,
+        httpProxy,
+        httpsProxy,
+        socksProxy,
+        ...(bypass !== undefined ? { bypass } : {}),
+      };
     } catch {
       return { enabled: false };
     }
@@ -929,6 +1107,18 @@ export class LinuxSystemProxy extends SystemProxyBase {
     } else {
       // 无原始代理 → 置 none
       gset(['set', 'org.gnome.system.proxy', 'mode', 'none']);
+    }
+    // bypass 还原(仅快照含原始值时):独立于代理恢复——无代理用户也可能有 ignore-hosts 配置。
+    if (snap?.bypass !== undefined) {
+      try {
+        const items = JSON.parse(snap.bypass) as string[];
+        if (Array.isArray(items)) {
+          const gvariant = `[${items.map((h) => `'${h.replace(/'/g, "''")}'`).join(', ')}]`;
+          gset(['set', 'org.gnome.system.proxy', 'ignore-hosts', gvariant]);
+        }
+      } catch {
+        /* bypass 还原失败不阻断 */
+      }
     }
     this.originalSettings = null; // 与 restoreOriginalProxyAsync 对称置 null
     // 仅当 gsettings 真生效才删 marker（与 async disableProxy 的「失败保 marker 供下次重试」对齐）。

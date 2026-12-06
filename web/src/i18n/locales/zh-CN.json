@@ -457,6 +457,12 @@
     "enablingProxy": "正在开启代理",
     "disablingProxy": "正在关闭代理",
     "siderRestartUpdate": "重启更新",
-    "addSmart": "添加订阅或节点"
+    "addSmart": "添加订阅或节点",
+    "numberSettingInvalid": "输入无效:需为 {min} 到 {max} 的整数,已还原",
+    "dnsInvalid": "DNS 格式无效:支持 IP(如 223.5.5.5)、DoH(https://dns.google/dns-query)、tls:// 等,留空用默认",
+    "autoUpdateSubscription": "自动更新",
+    "autoUpdateSubscriptionHint": "后台维护时自动同步该订阅;关闭后仅手动同步",
+    "enterpriseUnsupported": "当前平台暂不支持企业 VPN 节点",
+    "tailscaleInteractiveUnsupported": "当前平台暂不支持交互登录,请使用 authKey"
   }
 }

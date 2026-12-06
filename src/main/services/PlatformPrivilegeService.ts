@@ -963,12 +963,20 @@ rm -f "$STOPFLAG"
       /* 忽略 */
     }
 
-    // 复检 caps。getcap 不可用（null）时无法验证 → 信任脚本退出码（set -e + 末行 echo 保证 setcap
-    // 成功才退 0）。仅当「getcap 明确说无 caps」或「getcap 不可用且脚本失败」才判失败（P2-1）。
-    const post = await probeCaps();
-    if (post === false || (post === null && !result.success)) {
+    // 脚本失败(授权取消/pkexec 不可用/写入错误)必须判失败——即使核心此前已有 caps:
+    // 同一脚本还负责 DNS polkit 规则安装,失败时规则必然未写入,假成功会让 TUN DNS 接管静默缺失。
+    if (!result.success) {
       throw new Error(
         `TUN 模式需要管理员权限：${result.error || '授权被取消或系统缺少 polkit 认证代理'}。` +
+          `可手动执行: sudo setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw=+ep' "${corePath}"`
+      );
+    }
+    // 复检 caps。getcap 不可用（null）时无法验证 → 信任脚本退出码（set -e + 末行 echo 保证 setcap
+    // 成功才退 0）。仅当「getcap 明确说无 caps」才判失败（P2-1）。
+    const post = await probeCaps();
+    if (post === false) {
+      throw new Error(
+        `TUN 模式需要管理员权限：setcap 未生效。` +
           `可手动执行: sudo setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw=+ep' "${corePath}"`
       );
     }

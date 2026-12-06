@@ -7,9 +7,17 @@ import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import { TextSetting } from '@/components/vpn/TextSetting';
 import { NumberSetting } from '@/components/vpn/NumberSetting';
 import type { UserConfig } from '@shared/types';
+import { parseDnsServerSpec } from '@shared/dns';
 export function NetworkOptions() {
   const { t } = useTranslation();
   const config = useAppStore((s) => s.config);
+  // 空 = 回退默认(合法);非空必须过共享 parseDnsServerSpec——与桌面/Android 核心构建同一真值,
+  // 杜绝「UI 存成功但核心静默回退默认」或 Android 编译失败的双端分裂后果。
+  const dnsValidator = () => (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    return parseDnsServerSpec(trimmed) ? null : t('vpn.dnsInvalid');
+  };
   const change = (patch: Partial<UserConfig>) =>
     void patchConfig((current) => ({ ...current, ...patch }))
       .then(() => notifyActionSuccess('save'))
@@ -37,6 +45,7 @@ export function NetworkOptions() {
           label={<FieldLabel label={t('vpn.domesticDns')} help={t('vpn.domesticDnsHint')} />}
         >
           <TextSetting
+            validate={dnsValidator()}
             label={t('vpn.domesticDns')}
             value={config?.dnsConfig?.domesticDns}
             onCommit={(value) =>
@@ -55,6 +64,7 @@ export function NetworkOptions() {
           label={<FieldLabel label={t('vpn.foreignDns')} help={t('vpn.foreignDnsHint')} />}
         >
           <TextSetting
+            validate={dnsValidator()}
             label={t('vpn.foreignDns')}
             value={config?.dnsConfig?.foreignDns}
             onCommit={(value) =>

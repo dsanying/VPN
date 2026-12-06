@@ -119,6 +119,22 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
     });
   }
 
+  /** sc qc：读服务 ImagePath（BINARY_PATH_NAME）。服务不存在/查询失败 → null（调用方按未知处理，不误判漂移）。 */
+  private queryServiceBinaryPath(): Promise<string | null> {
+    return new Promise((resolve) => {
+      execFile(
+        system32('sc.exe'),
+        ['qc', SERVICE_NAME],
+        { timeout: 4000, windowsHide: true },
+        (err, stdout) => {
+          if (err) return resolve(null);
+          const m = (stdout || '').match(/BINARY_PATH_NAME\s*:\s*(.+)/i);
+          resolve(m ? m[1].trim() : null);
+        }
+      );
+    });
+  }
+
   /** 快速判定能否零提权驱动（ProxyManager 启动路由用）。 */
   async isReady(): Promise<boolean> {
     if (!this.supported || !this.token()) return false;
@@ -157,6 +173,19 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
         /* 未就绪 */
       }
     }
+    let installedSingboxPath: string | null = null;
+    let pathMismatch = false;
+    if (installed) {
+      const imagePath = await this.queryServiceBinaryPath();
+      const m =
+        imagePath?.match(/--singbox\s+"([^"]+)"/i) ?? imagePath?.match(/--singbox\s+(\S+)/i);
+      if (m) {
+        installedSingboxPath = m[1];
+        // 规范化比对（Windows 路径大小写/分隔符不敏感）；查询失败则保持 false 不误判。
+        const norm = (v: string) => v.replace(/\//g, '\\').toLowerCase();
+        pathMismatch = norm(installedSingboxPath) !== norm(resourceManager.getSingBoxPath());
+      }
+    }
     return {
       supported: true,
       installed,
@@ -168,13 +197,13 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       needsRepair: installed && !ready,
       // 以下为 macOS 专属字段，Windows 恒默认值（消费方契约：先判 backgroundDisabled 再判 needsRepair）。
       backgroundDisabled: false,
-      // 已知限制（待真机/后续）：Windows 核更新（Portable 模式写 userData/core_update）后，服务 binPath
-      // 仍指向安装时锁定的 sing-box，此处不检测漂移（恒 false）→ 不触发修复 gate。后续可比对服务 ImagePath 的 --singbox
-      // 段 vs 当前 getSingBoxPath() 实现之；当前 Windows 核更新走 app 侧、非 helper，影响有限。
-      pathMismatch: false,
+      // 核更新写入 userData/core_update 后，服务 binPath 仍指向安装时锁定的 sing-box——比对 ImagePath 的
+      // --singbox 段与当前生效路径，漂移则 pathMismatch=true 触发修复 gate（重装服务烧入新路径），
+      // 否则用户看到「核更新成功」但 TUN 实际仍跑旧核。
+      pathMismatch,
       confdirMismatch: false,
       helperBinaryMismatch: false,
-      installedSingboxPath: null,
+      installedSingboxPath,
     };
   }
 

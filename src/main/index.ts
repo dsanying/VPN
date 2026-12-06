@@ -2123,6 +2123,8 @@ if (gotTheLock) {
             const config = await configManager.loadConfig();
             let failed = 0;
             for (const sub of config.subscriptions ?? []) {
+              // autoUpdate===false 的订阅跳过自动同步(用户显式关闭;schema 语义此前为死配置)。
+              if (sub.autoUpdate === false) continue;
               const result = await synchronize(sub.id, { prepareOnly: true });
               if (!result.success) {
                 failed++;

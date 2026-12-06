@@ -134,15 +134,28 @@ export function buildAndroidCoreConfig(config: UserConfig, host: AndroidCoreHost
         applications.length > 0 && applications.every((app) => app.coverage === 'package')
           ? applications
           : [];
-      const packageNames = new Set(packageApps.map((app) => app.packageName));
-      const packageName = packageNames.size === 1 ? packageApps[0]!.packageName : undefined;
-      const packageValues = packageName
+      // 多应用同属多包名同样可映射:sing-box package_name 本就是数组。此前仅单包名可编译,
+      // 多包名回落「桌面 matcher」抛错——UI 多选两个应用保存的规则必致 VPN 无法启动。
+      const packageNameList = [
+        ...new Set(
+          packageApps
+            .map((app) => app.packageName)
+            .filter(
+              (name): name is string =>
+                !!name && /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(name)
+            )
+        ),
+      ];
+      const packageValues = packageNameList.length
         ? new Set(packageApps.flatMap(applicationRuleValues))
         : new Set<string>();
+      // 任一应用包名缺失/非法 → 整体否决原生映射(否则该应用的流量静默不受规则约束)。
+      const allPackagesValid =
+        packageApps.length > 0 &&
+        packageNameList.length === new Set(packageApps.map((app) => app.packageName)).size;
       const nativePackageRule =
-        !!packageName &&
+        allPackagesValid &&
         conditions.some((condition) => condition.type === 'processPathRegex') &&
-        /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(packageName) &&
         conditions
           .filter((condition) => condition.type === 'processPathRegex')
           .every(
@@ -185,7 +198,7 @@ export function buildAndroidCoreConfig(config: UserConfig, host: AndroidCoreHost
           throw new Error('Desktop application matcher is unavailable on Android');
         return {
           ...rest,
-          ...(paths ? { package_name: [packageName] } : {}),
+          ...(paths ? { package_name: packageNameList } : {}),
           ...(Array.isArray(nested)
             ? { rules: nested.map((child) => androidMatcher(child as Record<string, unknown>)) }
             : {}),

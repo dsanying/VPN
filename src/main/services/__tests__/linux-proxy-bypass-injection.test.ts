@@ -65,9 +65,13 @@ describe('攻击面 H1：Linux ignore-hosts 用 execFile 参数数组（防命�
     expect(ignoreList).toContain('`id`');
     expect(ignoreList).toContain('a;rm -rf ~');
 
-    // 验证未用 exec（shell）下发 ignore-hosts
+    // 验证未用 exec（shell）下发 ignore-hosts **写入**（set 才含用户输入;
+    // get 是固定字符串零插值的只读捕获,与文件内全部 GET 口径一致,无注入面）
     const execIgnore = execMock.mock.calls.some(
-      (c: unknown[]) => typeof c[0] === 'string' && /ignore-hosts/.test(c[0] as string)
+      (c: unknown[]) =>
+        typeof c[0] === 'string' &&
+        /ignore-hosts/.test(c[0] as string) &&
+        /\bset\b/.test(c[0] as string)
     );
     expect(execIgnore).toBe(false);
   });

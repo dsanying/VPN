@@ -278,9 +278,14 @@ export class LinuxServiceHelper implements IPrivilegedHelper {
       await new Promise((r) => setTimeout(r, 300));
       status = await this.getStatus();
     }
-    if (status.ready) this.log('info', 'helper 安装并就绪');
-    else this.log('warn', 'helper 已安装但未在预期内就绪');
-    return { success: true, status };
+    if (status.ready) {
+      this.log('info', 'helper 安装并就绪');
+      return { success: true, status };
+    }
+    // 未就绪绝不报成功(与 mac/Windows 对齐:此前只 warn 仍 success——systemd 启动失败/socket 未建
+    // 被包装成安装成功,用户以为零提权 TUN 可用、实际每次仍弹 pkexec)。安装动作已完成,报失败+真状态。
+    this.log('error', 'helper 已安装但未在预期内就绪');
+    return { success: false, error: 'helper 安装后未进入就绪态(systemd 服务可能启动失败)', status };
   }
 
   /** 卸载 helper：pkexec 以 root 停服务 + 删 unit / 二进制 / 授权文件 / 运行目录（弹一次密码框）。 */

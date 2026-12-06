@@ -1,5 +1,5 @@
 import {notifyActionFailed} from '@/utils/feedback';
-import { Form, Input } from 'antd';
+import { Form, Input, Switch } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/ipc';
 import type { SubscriptionPreviewResult } from '@shared/subscription-preview';
@@ -35,6 +35,7 @@ export function SubscriptionEditor({ subscription, onClose, save }: { subscripti
   }}>
     <Form.Item name="name" label={t('common.vocab.name')} rules={[{required:true, whitespace:true}]}><Input allowClear /></Form.Item>
     <Form.Item name="url" label={t('common.vocab.subscriptionUrl')} tooltip={t('vpn.urlHint')} rules={[{required:true},{type:'url'}]}><Input allowClear /></Form.Item>
+    <Form.Item name="autoUpdate" label={t('vpn.autoUpdateSubscription')} tooltip={t('vpn.autoUpdateSubscriptionHint')} valuePropName="checked"><Switch /></Form.Item>
     <Form.Item label={t('vpn.detectedResult')}><span role="status">{!validUrl ? t('vpn.awaitingSource') : detection.key !== requestKey || detection.loading ? t('vpn.detectingConfiguration') : detection.result?.ok ? detection.result.protocols?.map(item => `${item.protocol.toUpperCase()} × ${item.count}`).join(' · ') : detection.result ? t('vpn.detectionFailed') : t('vpn.awaitingSource')}</span></Form.Item>
 
 
