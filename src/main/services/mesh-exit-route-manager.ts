@@ -246,23 +246,30 @@ export class MeshExitRouteManager {
       // 独立表 + oif 规则：绑该接口的 dialer 出站走 LINUX_EXIT_TABLE，不碰 main 表 → 不抢占 sing-box 主 TUN/子网路由。
       const T = '7732';
       const P = '7732';
+      // 幂等错误（已存在/不存在）忽略；权限不足、ip 命令缺失等真错误记 warn——
+      // 此前全量静默吞掉，Linux 组网「路由装了但子网不通」时 app.log 零线索（macOS helper 路径有 warn）。
+      const warn = (cmd: string) => (e: unknown) => {
+        const text = String((e as { message?: unknown })?.message ?? e);
+        if (/File exists|No such file|Cannot find device|No such process/i.test(text)) return;
+        this.log('warn', `Linux 组网出口路由失败（${cmd}）: ${text}`);
+      };
       if (op === 'add') {
         await execFileAsync('ip', ['rule', 'add', 'oif', iface, 'table', T, 'priority', P]).catch(
-          () => {
-            /* 规则已存在则忽略（幂等） */
-          }
+          warn('ip rule add')
         );
         for (const c of cidrs) {
           await execFileAsync('ip', ['route', 'replace', c, 'dev', iface, 'table', T]).catch(
-            () => {}
+            warn(`ip route replace ${c}`)
           );
         }
       } else {
         for (const c of cidrs) {
-          await execFileAsync('ip', ['route', 'del', c, 'dev', iface, 'table', T]).catch(() => {});
+          await execFileAsync('ip', ['route', 'del', c, 'dev', iface, 'table', T]).catch(
+            warn(`ip route del ${c}`)
+          );
         }
         await execFileAsync('ip', ['rule', 'del', 'oif', iface, 'table', T, 'priority', P]).catch(
-          () => {}
+          warn('ip rule del')
         );
       }
       return;

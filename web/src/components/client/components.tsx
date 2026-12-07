@@ -484,6 +484,8 @@ export function Table<T extends object>({
   sortable?: {
     handleLabel: string;
     onMove: (record: T, from: number, to: number) => Promise<void> | void;
+    /** 不可排序行（如固定置前的系统默认桶）：拖拽柄禁用——诚实显示不可拖，替代拖了静默无效的伪操作。 */
+    canMove?: (record: T) => boolean;
   };
 }) {
   const moving = useRef(false);
@@ -552,9 +554,11 @@ export function Table<T extends object>({
           width: 40,
           render: (_: unknown, record: T) => {
             const index = rows.indexOf(record);
+            const movable = sortable.canMove ? sortable.canMove(record) : true;
             return (
               <Button
                 type="text"
+                disabled={!movable}
                 icon={<HolderOutlined aria-hidden />}
                 aria-label={sortable.handleLabel}
                 style={{ touchAction: 'none' }}

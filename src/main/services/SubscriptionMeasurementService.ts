@@ -96,7 +96,15 @@ export class SubscriptionMeasurementService {
     await Promise.all(
       Array.from({ length: Math.min(2, queue.length) }, async () => {
         for (let sub = queue.shift(); sub; sub = queue.shift())
-          await this.check(sub.id).catch(() => {});
+          await this.check(sub.id).catch(() => {
+            // 失败经 progress 上报「failed」——此前整段吞掉,渲染端连通性永远停「未检测/陈旧」且零线索。
+            // 订阅被并发删除属正常竞态,上报一条 failed 亦无碍(记录随订阅删除自然消失)。
+            this.progress?.({
+              subscriptionId: sub.id,
+              url: sub.url,
+              probe: { status: 'failed' },
+            });
+          });
       })
     );
   }

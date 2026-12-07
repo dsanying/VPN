@@ -26,7 +26,11 @@ export const useSpeedTestStore = create<SpeedState>((set, get) => ({
         : { entryPending: s.entryPending.filter((value) => value !== id) }
     ),
   run: async (nodes, all = false) => {
-    if (get().testing.length) return;
+    if (get().testing.length) {
+      // 测速进行中再点测速:此前静默吞掉=伪操作(无 loading 无 toast),改为明确提示。
+      notifyWarning(i18n.t('vpn.speedTestInProgress'));
+      return;
+    }
     const app = useAppStore.getState();
     if (all) useAppStore.setState({ speedTestAttempted: true });
     const ids = nodes

@@ -33,6 +33,11 @@ type FetchResult =
   { ok: true; buf: Buffer } | { ok: false; errorCode: string; statusCode?: number };
 type DataFile = { tag: string; sourceUrl: string; dest: string };
 
+/** geoip rule-set 下载地址单源（ensureCountryRuleSet 与启动清单扫描共用，杜绝字面量漂移）。 */
+function geoipRuleSetUrl(code: string): string {
+  return `https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-${code}.srs`;
+}
+
 export class RoutingDataService {
   private running = false;
   private failures = new Set<string>();
@@ -123,7 +128,7 @@ export class RoutingDataService {
     if (!code) return false;
     return this.ensureFile({
       tag: `geoip-${code}`,
-      sourceUrl: `https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-${code}.srs`,
+      sourceUrl: geoipRuleSetUrl(code),
       dest: path.join(getRuleSetRuntimeDir(), `geoip-${code}.srs`),
     });
   }
@@ -175,7 +180,7 @@ export class RoutingDataService {
           if (code)
             files.set(tag, {
               tag,
-              sourceUrl: `https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-${code}.srs`,
+              sourceUrl: geoipRuleSetUrl(code),
               dest: path.join(runtimeDir, `geoip-${code}.srs`),
             });
         }

@@ -33,6 +33,7 @@ import { useAppStore } from '@/store/app-store';
 import { api } from '@/ipc';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import { groupServersBySubscription } from '@shared/server-grouping';
+import { isEndpointProtocol, meshNodeCarriesFullTunnel } from '@shared/endpoint-routes';
 import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from '@shared/types';
 import { now } from '@/utils/dateTime';
 import { NodeConnectionControls, NodeRoutingControl } from './NodeConnectionControls';
@@ -182,6 +183,12 @@ export default function NodesPage() {
     setParams(params, { replace: true });
   };
   const select = async (n: ServerConfig) => {
+    // 不承载全隧道的组网节点不可选为出口（内网段流量经 force-route 自动进入，无需选择）——
+    // 首页下拉本就不列出它，此处拦截保持三处选择面同一口径，防「选中后上网变直连」陷阱态。
+    if (isEndpointProtocol(n.protocol) && !meshNodeCarriesFullTunnel(n)) {
+      notifyActionFailed('use', new Error(t('vpn.meshNotExitNode')));
+      return;
+    }
     try {
       await api.server.switch(n.id);
       await actions.reload();

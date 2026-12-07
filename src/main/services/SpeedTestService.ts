@@ -36,6 +36,7 @@ import {
   type SpeedTestOutcome,
   type SpeedTestSkipped,
   type SpeedTestRunResult,
+  FALLBACK_SPEED_TEST_URL,
 } from '../../shared/speed-test';
 
 /** 一次测速运行的可变上下文（各路径就地填充 outcome/skipped，doTestAllServers 收口读取 §16.2）：
@@ -1093,6 +1094,8 @@ export class SpeedTestService {
     const describe = (t: SpeedTestTarget) =>
       `${t.https ? 'https' : 'http'}://${t.hostHeader}${t.path}`;
     // 每个检测目标拥有独立超时；主目标超时不能耗尽备用目标的预算。
+    // 兜底仅对默认目标生效（有意）：自定义 testUrl 的语义是「测到该服务的延迟」，
+    // 兜底打到 cloudflare 会测出与它无关的延迟、彻底违背用户意图；自定义目标失败=如实失败。
     this.measuredTargets.delete(proxyPort);
     const first = await this.measureViaTunnel(proxyPort, timeout, target);
     this.measuredTargets.set(proxyPort, { target: describe(target), reason: first.reason });
@@ -1108,16 +1111,16 @@ export class SpeedTestService {
     const fallback = await this.measureViaTunnel(
       proxyPort,
       timeout,
-      resolveSpeedTestTarget('https://cp.cloudflare.com/generate_204')
+      resolveSpeedTestTarget(FALLBACK_SPEED_TEST_URL)
     );
     this.measuredTargets.set(proxyPort, {
-      target: 'https://cp.cloudflare.com/generate_204',
+      target: FALLBACK_SPEED_TEST_URL,
       reason: fallback.reason,
     });
     if (fallback.latency !== null) return fallback;
     const reason = `${first.reason ?? 'failed'}; fallback:${fallback.reason ?? 'failed'}`;
     this.measuredTargets.set(proxyPort, {
-      target: 'https://cp.cloudflare.com/generate_204',
+      target: FALLBACK_SPEED_TEST_URL,
       reason,
     });
     return { latency: null, reason };
@@ -1199,10 +1202,7 @@ export class SpeedTestService {
    * 故可合法写入节点延迟。返回 null = 隧道不可用/超时/非 2xx/对端过早关闭 → 调用方放弃写入（绝不写 -1）。
    */
   async checkProxyHealth(proxyPort: number): Promise<boolean> {
-    for (const url of [
-      'https://www.gstatic.com/generate_204',
-      'https://cp.cloudflare.com/generate_204',
-    ]) {
+    for (const url of ['https://www.gstatic.com/generate_204', FALLBACK_SPEED_TEST_URL]) {
       const result = await this.measureViaTunnel(proxyPort, 5000, resolveSpeedTestTarget(url), 204);
       if (result.latency !== null) return true;
     }

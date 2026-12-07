@@ -55,6 +55,7 @@ function NodeCard({
   const nodeGroups = useAppStore(state => state.config?.nodeGroups);
   const entry = useAppStore(state => state.probeDetails[node.id]?.entry);
   const testedAt = useAppStore(state => state.latencyTestedAt[node.id]);
+  const proxyLatency = useAppStore(state => state.latencyMap[node.id]);
   // 来源组名降级为小标签；与共享 NodeIdentity 同源计算，不改变路由身份。
   const group = suppressGroup || !nodeConfig
     ? undefined
@@ -85,6 +86,9 @@ function NodeCard({
             className="vpn-node-list__lat"
             data-slot="proxy"
             title={[
+              proxyLatency != null && proxyLatency >= 0
+                ? `${t('vpn.proxyLatency')} ${proxyLatency}ms`
+                : undefined,
               entry ? `${t('vpn.entryLatency')} ${entryLatencySummary(entry, t)}` : undefined,
               testedAt ? formatDateTime(testedAt) : undefined,
             ].filter(Boolean).join('\n') || undefined}

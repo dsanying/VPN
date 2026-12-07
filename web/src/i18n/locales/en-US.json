@@ -239,7 +239,7 @@
     "dark": "dark",
     "deleteGroupImpact": "delete “{name}” and its {count} nodes. rules referencing these nodes will also be affected.",
     "deleteCustomGroupImpact": "deleting “{name}” moves its {count} nodes back to manually added; the nodes are not deleted.",
-    "deleteImpact": "this cannot be undone. An active nodes will switch to another exit.",
+    "deleteImpact": "this cannot be undone. Active nodes will switch to another exit.",
     "detectedResult": "detected configuration",
     "detectingConfiguration": "detecting",
     "detectionFailed": "unable to read or parse configuration",
@@ -463,6 +463,13 @@
     "autoUpdateSubscription": "Auto update",
     "autoUpdateSubscriptionHint": "Sync this subscription during background maintenance; when off, sync manually only",
     "enterpriseUnsupported": "Enterprise VPN nodes are not supported on this platform",
-    "tailscaleInteractiveUnsupported": "Interactive login is not supported on this platform; use an auth key"
+    "tailscaleInteractiveUnsupported": "Interactive login is not supported on this platform; use an auth key",
+    "meshNotExitNode": "This mesh node only carries its own subnets and cannot be the default exit; subnet traffic enters it automatically.",
+    "tailscaleSlotSkipped": "{count} Tailscale nodes were skipped: only one Tailscale node can exist per device (they share the same network and conflict).",
+    "enterpriseActionUnavailable": "Not available for enterprise VPN nodes: no share-link format exists, and cloning would produce a node without sign-in credentials.",
+    "meshGroupFixed": "Mesh nodes (WireGuard/Tailscale) always belong to the mesh group and cannot use custom groups.",
+    "partiallyReachable": "Partially reachable",
+    "speedTestInProgress": "A speed test is already running",
+    "subscriptionNodeEditWarning": "This node is maintained by subscription sync: edits here are overwritten on the next sync. Use \"Save as manual copy\" for lasting changes."
   }
 }

@@ -607,7 +607,6 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   private versionProbeChain: Promise<unknown> = Promise.resolve();
   private logManager: ILogManager | null = null;
   // 隐私模式 provider（index 注入 getPrivacyMode）：隐私开 → sing-box 日志级别抬到 ≥warn，不记访问域名/SNI。
-  private privacyProvider: () => boolean = () => false;
   // sing-box 1.14 管理 API：统一管理面客户端（Tailscale 状态订阅 + clash 等价方法）+ 其 api service 端口（clash 端口 +1，独立共存）。
   private tailscaleApiClient: SingBoxApiClient | null = null;
   private tailscaleApiPort = 0;
@@ -1545,7 +1544,14 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       const memberTag = idToTag.get(targetServerId);
       if (!memberTag) return; // 目标被 gate 剔除/不存在 → 跳过（selector default 仍有效，不 FATAL）
       // gRPC SelectOutbound throws on error；best-effort fire-and-forget（失败由 cache/default 兜底，不阻塞）。
-      void this.tailscaleApiClient?.selectOutbound(entry.selectorTag, memberTag).catch(() => {});
+      void this.tailscaleApiClient?.selectOutbound(entry.selectorTag, memberTag).catch((e) => {
+        // selector 写入失败(核未就绪/管理 API 拒绝)流量会继续走旧出口——留痕,不再静默。
+        this.logManager?.addLog(
+          'warn',
+          `Tailscale selector 切换失败（${memberTag}）: ${e instanceof Error ? e.message : e}`,
+          'ProxyManager'
+        );
+      });
     };
 
     for (const rule of cur.customRules || []) {
@@ -3678,7 +3684,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     this.pendingRuleSelectors = outboundsResult.pendingRuleSelectors;
 
     const singboxConfig: SingBoxConfig = {
-      log: buildLogConfig(config, this.privacyProvider()),
+      log: buildLogConfig(config),
       dns: buildDnsConfig(
         cfg,
         'proxy-selector',
@@ -3821,11 +3827,6 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     );
 
     return singboxConfig;
-  }
-
-  /** 隐私模式 provider 注入（index：getPrivacyMode）：隐私开时 sing-box 日志级别经 effectiveLogLevel 抬到 ≥warn。 */
-  setPrivacyProvider(fn: () => boolean): void {
-    this.privacyProvider = fn;
   }
 
   private getLogFilePath(): string {

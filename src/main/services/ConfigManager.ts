@@ -15,7 +15,6 @@ import { validateUserConfig } from '../../shared/config-validation';
 import type { LogManager } from './LogManager';
 import { getConfigPath } from '../utils/paths';
 import { writeFileAtomic } from '../utils/atomic-write';
-import { readPrivacyHash, writePrivacyHash, hashPasswordSync } from '../utils/privacy-lock';
 import { customRulesNeedMigration } from '../../shared/rules';
 import { mergeApplicationRuleGroups } from '../../shared/unified-rules';
 import { migrateBypassRules } from '../../shared/bypass-rule-migration';
@@ -172,20 +171,13 @@ export class ConfigManager implements IConfigManager {
         );
       }
 
-      // F29：旧明文 privacyPassword 一次性迁移到独立哈希文件（幂等、绝不抛）。
-      // 先清内存明文——即便后续哈希落盘 fs 失败，明文也不会再经 CONFIG_GET_VALUE / configChanged 外泄；
-      // 失败时磁盘明文留存，下次加载重试迁移（此期间无哈希=fail-open，与迁移失败语义一致）。
-      if (typeof config.privacyPassword === 'string' && config.privacyPassword !== '') {
-        const legacyPlain = config.privacyPassword;
-        config.privacyPassword = '';
-        try {
-          if (!readPrivacyHash()) writePrivacyHash(hashPasswordSync(legacyPlain));
-          await this.doSaveConfig(config).catch((e) =>
-            this.log('warn', `隐私密码迁移后落盘失败（不阻断）: ${e}`)
-          );
-        } catch (e) {
-          this.log('warn', `隐私密码迁移失败（明文已从内存清除，下次加载重试）: ${e}`);
-        }
+      // 隐私锁功能已整体移除：旧配置里残留的 privacyPassword（含历史明文）一次性剥除，
+      // 迁移哈希机制随之废弃——字段不回写、不再经 CONFIG_GET 下发。
+      if ((config as unknown as Record<string, unknown>).privacyPassword !== undefined) {
+        delete (config as unknown as Record<string, unknown>).privacyPassword;
+        await this.doSaveConfig(config).catch((e) =>
+          this.log('warn', `privacyPassword 剥除后落盘失败（不阻断）: ${e}`)
+        );
       }
 
       // DNS upstream migration and platform TUN defaults are independent of managed FakeIP.

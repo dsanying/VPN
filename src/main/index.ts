@@ -124,7 +124,6 @@ import { shouldDisableHardwareAcceleration } from './services/graphics-compat';
 import { IPC_CHANNELS, type StatsTopic } from '../shared/ipc-channels';
 import { ProxyErrorCode } from '../shared/types/runtime';
 import { LOGIN_ITEMS_SETTINGS_URL } from '../shared/constants';
-import { effectiveLogLevel } from '../shared/log-level';
 import { resolveAutoLanguage, resolveEffectiveLanguage } from '../shared/language';
 
 // ── 启动计时探针（真机量化用，纯日志、零行为改动）─────────────────────────────
@@ -237,14 +236,6 @@ let isDragging = false;
  */
 function isUiBroadcastActive(): boolean {
   return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !isDragging;
-}
-
-/** Compatibility for legacy configuration IPC; the application no longer provides a privacy lock. */
-export function getPrivacyMode(): boolean {
-  return false;
-}
-export function setPrivacyMode(value: boolean): void {
-  void value;
 }
 
 // 自动空闲模式：用 powerMonitor 真实系统输入空闲判定（替代窗口 blur/hide 边沿武装；
@@ -1614,8 +1605,7 @@ if (gotTheLock) {
       startupMark('configLoaded');
       // 日志采集阈值由统一运行策略管理，并应用隐私保护规则。
       // （设置页改 logLevel 走 CONFIG_SAVE，从不经 IPC 调 setLogLevel；原 LOGS_SET_LEVEL IPC 链路已作为死代码移除）→ 设 FATAL 仍刷屏非 FATAL。
-      // 经 effectiveLogLevel：隐私模式开时抬到 ≥warn，app.log 与 sing-box 一同收敛连接明细。
-      logManager.setLogLevel(effectiveLogLevel(RUNTIME_POLICY.logLevel, getPrivacyMode()));
+      logManager.setLogLevel(RUNTIME_POLICY.logLevel);
       logManager.addLog('info', 'Configuration loaded successfully', 'Main');
 
       if (config.servers.length === 0 && config.selectedServerId === null) {
@@ -1650,8 +1640,6 @@ if (gotTheLock) {
 
     // 初始化 ProxyManager（懒创建静默启动窗口时 mainWindow 为 null → undefined，首次建窗经 setMainWindow 刷新）
     proxyManager = new ProxyManager(logManager, mainWindow || undefined);
-    // 隐私联动：隐私模式开 → sing-box 日志级别抬到 ≥warn（源头不记访问域名/SNI 到 singbox.log）
-    proxyManager.setPrivacyProvider(getPrivacyMode);
     coreUpdateService.setProxyManager(proxyManager);
     coreUpdateService.setConfigProvider(() => configManager.loadConfig());
     // #60：App 自更新下载兜底镜像也用用户配置的 ghProxyPrefix（与内核/资源下载同一加速前缀，口径对齐）。
@@ -2430,7 +2418,6 @@ if (gotTheLock) {
         logManager,
         proxyManager,
         systemProxyManager,
-        getPrivacyMode,
         // 渲染进程堆内省（issue #242 §6.2）：main→renderer executeJavaScript 取一次；DiagnosticService 内 2s 超时
         // 兜底，renderer 卡死（正是 #242 场景）不挂住导出。窗口不存在/销毁 → 返回 null（映射为 unavailable）。
         async () => {
@@ -2641,7 +2628,6 @@ if (gotTheLock) {
       getProxyManager: () => proxyManager,
       getAutoSwitchService: () => autoSwitchService,
       updateTrayMenuState,
-      getPrivacyMode,
       // 语言解析需系统偏好（auto→系统），故在 index.ts 内注入；config-change-handler 本身不依赖 electron。
       // 读 configManager 缓存而非事件 payload：saveConfig 先更新 currentConfig 再 emit CONFIG_CHANGED（见
       // config-handlers），故缓存恒是最新值；且不受 payload 形状影响（未来某发射点漏带 language、或恢复缺该键的

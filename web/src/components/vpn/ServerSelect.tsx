@@ -14,11 +14,12 @@ type ServerSelectProps = {
   value?: string | null;
   onChange?: (id: string | undefined) => void;
   disabled?: boolean;
+  placeholder?: string;
   'aria-label'?: string;
 };
 
 /** 展示分组路径，配置仍保存节点 ID；父组不能作为目标节点提交。 */
-export function ServerSelect({ servers, subscriptions, nodeGroups, value, onChange, disabled, 'aria-label': label }: ServerSelectProps) {
+export function ServerSelect({ servers, subscriptions, nodeGroups, value, onChange, disabled, placeholder, 'aria-label': label }: ServerSelectProps) {
   const { t } = useTranslation();
   const options = useMemo(() => groupServersBySubscription(servers, subscriptions, { nodeGroups }).map(group => ({
     value: group.isManual ? 'manual' : group.isMesh ? 'mesh' : group.isCustomGroup ? `group:${group.id}` : `subscription:${group.id}`,
@@ -33,6 +34,7 @@ export function ServerSelect({ servers, subscriptions, nodeGroups, value, onChan
   return <Cascader
     aria-label={label}
     disabled={disabled}
+    placeholder={placeholder}
     allowClear
     options={options}
     value={selectedPath}

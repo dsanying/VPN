@@ -9,9 +9,9 @@ import { registerIpcHandler } from '../ipc-handler';
 import { mainEventEmitter, MAIN_EVENTS } from '../main-events';
 import { ipcEventEmitter } from '../ipc-events';
 import { DIRECT_SERVER_ID } from '../../../shared/direct-selection';
+import { tailscaleSlotTaken } from '../../../shared/endpoint-routes';
 import { ProtocolParser } from '../../services/ProtocolParser';
 import { ConfigManager } from '../../services/ConfigManager';
-import { WarpService, type WarpWireGuardDraft } from '../../services/WarpService';
 import { getWarpDeregisterQueue } from '../../services/WarpDeregisterQueue';
 import { tailscaleStateDir } from '../../services/tailscale-state';
 import type { LogManager } from '../../services/LogManager';
@@ -66,6 +66,15 @@ export function registerServerHandlers(
     async (_event: IpcMainInvokeEvent, server: Omit<ServerConfig, 'id'>) => {
       const node = normalizeNewServer(server);
       const config = await configManager.mutateConfig((config) => {
+        // Tailscale 单节点硬限（同设备 tailnet 互顶）：占用时再添加明确报错——
+        // 此前仅 validateConfig 静默丢弃多余节点，用户看到「保存成功」但节点消失。
+        if (
+          node.protocol?.toLowerCase() === 'tailscale' &&
+          tailscaleSlotTaken(config.servers, node.id)
+        )
+          throw new Error(
+            'Tailscale 节点已存在：同一设备所有 Tailscale 账号共用同一段网络，全局只能保留一个。请先删除现有 Tailscale 节点。'
+          );
         config.servers.push(node);
       });
       // F-1 恒双播:未引用新增节点的重启抑制归 switchMode canSkipRestartForAddedUnreferenced。
@@ -78,18 +87,32 @@ export function registerServerHandlers(
   // 批量添加自建节点（本地导入）：mutateConfig 临界区内 push 全部、一次落盘（避免 N 次原子写 + N 次广播）。
   // 每条强制重新生成 id（杜绝与存量/批内 id 撞）+ 剥离 subscriptionId/providerName（恒为自建，可编辑可删除）。
   // 入参节点已在 parseLocalContent 经 isServerComplete 过滤，validateConfig 不会因协议/字段 throw。
-  registerIpcHandler<{ servers: ServerConfig[] }, { added: number }>(
+  registerIpcHandler<{ servers: ServerConfig[] }, { added: number; skippedTailscale?: number }>(
     IPC_CHANNELS.SERVER_ADD_BULK,
     async (_event: IpcMainInvokeEvent, args: { servers: ServerConfig[] }) => {
       const list = Array.isArray(args.servers) ? args.servers : [];
       if (list.length === 0) return { added: 0 };
+      let skippedTailscale = 0;
       await configManager.mutateConfig((config) => {
         const now = new Date().toISOString();
         for (const s of list) {
-          config.servers.push(normalizeNewServer(s, now));
+          const node = normalizeNewServer(s, now);
+          // Tailscale 单节点硬限：批量导入超槽位的 TS 节点跳过并计数——导入结果向用户披露，
+          // 不再经 validateConfig 静默丢弃（此前用户看到数量对不上无任何解释）。
+          if (
+            node.protocol?.toLowerCase() === 'tailscale' &&
+            tailscaleSlotTaken(config.servers, node.id)
+          ) {
+            skippedTailscale++;
+            continue;
+          }
+          config.servers.push(node);
         }
       });
-      return { added: list.length };
+      return {
+        added: list.length - skippedTailscale,
+        ...(skippedTailscale ? { skippedTailscale } : {}),
+      };
     }
   );
 
@@ -238,42 +261,6 @@ export function registerServerHandlers(
       // 「节点变更即刻重启」偏好对切换完全失效、待应用徽标随机延迟(与便携层自动应用行为对齐)。
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, { newValue: config });
       mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
-    }
-  );
-
-  // Cloudflare WARP：注册匿名设备 → 返回 WireGuard 草稿（渲染端填表、用户确认后按普通 WG 节点保存）。
-  // 不落盘、不存 token；网络/TLS 细节见 WarpService。
-  registerIpcHandler<{ licenseKey?: string }, WarpWireGuardDraft>(
-    IPC_CHANNELS.WARP_REGISTER,
-    async (_event: IpcMainInvokeEvent, args: { licenseKey?: string }) => {
-      const draft = await new WarpService(logManager).register({ licenseKey: args?.licenseKey });
-      // 成功注册后机会式 drain 待注销队列（fire-and-forget，不阻塞返回；网络已通的好时机）。
-      warpDeregisterQueue.drainInBackground();
-      return draft;
-    }
-  );
-
-  // 对已注册 WARP 节点原地应用 WARP+ license（升级免重建）。token 一律服务端按 serverId 取，不经渲染端回传；
-  // 无 warpDevice 凭据的旧节点返 no-credentials（渲染端置灰 + 提示重建）。
-  registerIpcHandler<
-    { serverId: string; license: string },
-    { ok: boolean; warpPlus?: boolean; error?: string }
-  >(
-    IPC_CHANNELS.WARP_APPLY_LICENSE,
-    async (_event: IpcMainInvokeEvent, args: { serverId: string; license: string }) => {
-      const config = await configManager.loadConfig();
-      const dev = config.servers.find((s) => s.id === args.serverId)?.wireguardSettings?.warpDevice;
-      if (!dev?.deviceId || !dev?.token) return { ok: false, error: 'no-credentials' };
-      try {
-        const { warpPlus } = await new WarpService(logManager).applyLicense(
-          dev.deviceId,
-          dev.token,
-          args.license
-        );
-        return { ok: true, warpPlus };
-      } catch (e: any) {
-        return { ok: false, error: e?.message ?? String(e) };
-      }
     }
   );
 }

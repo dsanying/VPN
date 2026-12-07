@@ -1,10 +1,9 @@
 /**
- * Cloudflare WARP 设备注册协议（纯逻辑，无网络）——供主进程 WarpService 调用、单测覆盖。
- * WARP 即 WireGuard：匿名注册一个设备 → 拿到一份 WG 配置（对端公钥/端点/分配 IP/client_id），
- * 暗影VPN 直接作为普通 WireGuard endpoint 节点使用（已支持 reserved）。网络发送/TLS 指纹在 WarpService。
+ * Cloudflare WARP 协议常量与设备注销纯逻辑（无网络）——供主进程 WarpService / WarpDeregisterQueue 调用、单测覆盖。
+ * WARP 即 WireGuard：节点可手按普通 WireGuard 添加（注册/升 license 链路因渲染端从未接线已随死 IPC 面拆除）。
  *
  * 版本串说明：Cloudflare 按客户端发版滚动 API 版本，path 段(version)与 CF-Client-Version 必须配对，
- * 旧串会被服务端拒（如 wgcf 钉死的 v0a1922 自 2025-08 起注册返 500）。故做成常量、可被 WarpService 覆盖重试。
+ * 旧串会被服务端拒。故做成常量、可被 WarpService 覆盖重试。
  */
 
 /** 注册端点与请求头默认值（可被 WarpService 调用方覆盖以应对版本漂移）。 */
@@ -13,13 +12,7 @@ export const WARP_API_VERSION = 'v0a2158';
 export const WARP_CLIENT_VERSION = 'a-7.21-0721';
 export const WARP_USER_AGENT = 'okhttp/3.12.1';
 
-/** WARP 标准 WG 参数。endpoint 一般由注册响应给出（engage.cloudflareclient.com:2408），下列为兜底默认。 */
-export const WARP_DEFAULT_ENDPOINT_HOST = 'engage.cloudflareclient.com';
-export const WARP_DEFAULT_ENDPOINT_PORT = 2408;
-export const WARP_MTU = 1280;
-export const WARP_ALLOWED_IPS = ['0.0.0.0/0', '::/0'];
-
-/** WARP 端点域名锚点：注册响应给出的 endpoint 均属此域（engage / 162.159.x 走 *.cloudflareclient.com）。 */
+/** WARP 端点域名锚点：WARP 节点的 endpoint 均属此域（engage / 162.159.x 走 *.cloudflareclient.com）。 */
 export const WARP_ENDPOINT_DOMAIN = 'cloudflareclient.com';
 
 /**
@@ -36,139 +29,6 @@ export function isWarpServer(server: {
   if (server.protocol?.toLowerCase() !== 'wireguard') return false;
   if (server.wireguardSettings?.warpDevice) return true;
   return (server.address || '').toLowerCase().includes(WARP_ENDPOINT_DOMAIN);
-}
-
-/** 组网接入区里已注册的 WARP 节点（单例：至多一个）。纯函数，供接入区从「接入」切「已接入·管理」+ 单测。 */
-export function findWarpNode<T extends Parameters<typeof isWarpServer>[0]>(
-  servers: T[]
-): T | undefined {
-  return servers.find((s) => isWarpServer(s));
-}
-
-/**
- * WARP 单例守卫：已存在 WARP 节点则「槽位」被占——接入区不再提供「再加一个」（行为变更，用户签核）。
- * editingId 排除自身——编辑现有 WARP 节点不算「再加一个」，必须放行（对照 tailscaleSlotTaken）。
- * 纯函数：UI 接入区分流 + saveServer/cloneServer 硬闸门（防手输/导入/克隆旁路造第二个）共用，可离线单测。
- */
-export function warpSlotTaken(
-  servers: (Parameters<typeof isWarpServer>[0] & { id?: string })[],
-  editingId?: string
-): boolean {
-  return servers.some((s) => isWarpServer(s) && s.id !== editingId);
-}
-
-/** 注册请求体（POST /reg）。tos = RFC3339Nano UTC 时间戳（ToS 接受时间）；install_id/fcm_token 传空可注册。 */
-export function buildRegisterBody(
-  publicKeyB64: string,
-  tosTimestamp: string
-): Record<string, string> {
-  return {
-    key: publicKeyB64,
-    install_id: '',
-    fcm_token: '',
-    tos: tosTimestamp,
-    model: 'PC',
-    type: 'Android',
-    locale: 'en_US',
-  };
-}
-
-/** base64(client_id) → 前 3 字节十进制数组（sing-box/xray 的 reserved）。非法/不足 3 字节返回 undefined。 */
-export function reservedFromClientId(clientId: string | undefined): number[] | undefined {
-  if (!clientId) return undefined;
-  let buf: Buffer;
-  try {
-    buf = Buffer.from(clientId, 'base64');
-  } catch {
-    return undefined;
-  }
-  if (buf.length < 3) return undefined;
-  return [buf[0], buf[1], buf[2]];
-}
-
-/** 拆 "host:port" / "[v6]:port"；缺端口回落 WARP 默认 2408。 */
-export function splitEndpoint(endpoint: string | undefined): { host: string; port: number } {
-  const e = (endpoint || '').trim();
-  if (!e) return { host: WARP_DEFAULT_ENDPOINT_HOST, port: WARP_DEFAULT_ENDPOINT_PORT };
-  // [2606:4700:...]:2408
-  const v6 = e.match(/^\[(.+)\]:(\d+)$/);
-  if (v6) return { host: v6[1], port: Number(v6[2]) };
-  const idx = e.lastIndexOf(':');
-  if (idx > 0 && !e.slice(idx + 1).includes(':')) {
-    const port = Number(e.slice(idx + 1));
-    if (Number.isInteger(port) && port > 0) return { host: e.slice(0, idx), port };
-  }
-  return { host: e, port: WARP_DEFAULT_ENDPOINT_PORT };
-}
-
-/**
- * WARP 注册产出的 WireGuard 草稿（无 id，供渲染端填表）。
- * warpDevice = 自删凭据（deviceId+token），随节点落 wireguardSettings.warpDevice、与 privateKey 同脱敏
- * （历史上「token 不持久化」红线已被用户拍板放宽，见 WARP 设计 §设备移除 / 不变量）。
- */
-export interface WarpWireGuardDraft {
-  address: string;
-  port: number;
-  privateKey: string;
-  peerPublicKey: string;
-  localAddress: string[];
-  allowedIPs: string[];
-  reserved?: number[];
-  mtu: number;
-  meta: { deviceId: string; accountId: string; license: string; warpPlus: boolean };
-  /** 远端设备自删凭据（deviceId+token）。删除此节点时据它发 DELETE /reg/{deviceId} 注销匿名设备。 */
-  warpDevice: { deviceId: string; token: string };
-}
-
-/** WARP 注册响应里 暗影VPN 关心的子集。 */
-export interface WarpRegisterResult {
-  /** 对端（WARP relay）地址：endpoint host。 */
-  address: string;
-  /** 对端端口。 */
-  port: number;
-  /** 对端 WG 公钥。 */
-  peerPublicKey: string;
-  /** 分配给本机的隧道地址（v4 /32、v6 /128）。 */
-  localAddress: string[];
-  /** reserved 3 字节（来自 client_id）。 */
-  reserved: number[] | undefined;
-  /** 设备 id / 账户 id / license（仅供日志/展示，token 不持久化）。 */
-  deviceId: string;
-  accountId: string;
-  license: string;
-  /** 是否 WARP+（account.warp_plus）。 */
-  warpPlus: boolean;
-}
-
-/**
- * 解析 POST /reg 的 JSON 响应 → WarpRegisterResult。缺关键字段（peer 公钥/端点/分配 IP）则抛错。
- * 不含 privateKey（本地生成，由 WarpService 合并）。
- */
-export function parseRegisterResponse(json: any): WarpRegisterResult {
-  const config = json?.config;
-  const peer = config?.peers?.[0];
-  const peerPublicKey = peer?.public_key;
-  const endpointHost = peer?.endpoint?.host;
-  const v4 = config?.interface?.addresses?.v4;
-  const v6 = config?.interface?.addresses?.v6;
-  if (!peerPublicKey || !endpointHost || (!v4 && !v6)) {
-    throw new Error('WARP 注册响应缺少 peer 公钥 / 端点 / 分配地址');
-  }
-  const { host, port } = splitEndpoint(endpointHost);
-  const localAddress: string[] = [];
-  if (v4) localAddress.push(`${v4}/32`);
-  if (v6) localAddress.push(`${v6}/128`);
-  return {
-    address: host,
-    port,
-    peerPublicKey,
-    localAddress,
-    reserved: reservedFromClientId(config?.client_id),
-    deviceId: json?.id || '',
-    accountId: json?.account?.id || '',
-    license: json?.account?.license || '',
-    warpPlus: !!json?.account?.warp_plus,
-  };
 }
 
 // ── 设备注销 / 待注销队列（纯逻辑，网络/文件 IO 在 WarpService / WarpDeregisterQueue） ──────────────

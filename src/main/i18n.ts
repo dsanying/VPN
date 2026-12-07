@@ -262,6 +262,13 @@ const MESSAGES = {
     ru: 'Меш-сеть',
     fa: 'شبکه مش',
   },
+  trayMeshSubnetsOnly: {
+    'zh-CN': '仅内网段',
+    'zh-TW': '僅內網段',
+    'en-US': 'subnets only',
+    ru: 'только подсети',
+    fa: 'فقط زیرشبکه',
+  },
   trayCustomNodes: {
     'zh-CN': '手动添加',
     'zh-TW': '手動添加',

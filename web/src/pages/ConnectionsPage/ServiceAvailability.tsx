@@ -48,6 +48,8 @@ function statusView(
   if (status === 'ok')
     return { tone: 'success', text: result?.latencyMs != null ? latencyText : statuses.ok };
   if (status === 'blocked') return { tone: 'warning', text: statuses.blocked };
+  // partial 是旧快照兼容态(当前检测不产生)——部分可达,按警告色如实显示,不冒充全可达。
+  if (status === 'partial') return { tone: 'warning', text: statuses.partial };
   if (status === 'timeout' || status === 'error') return { tone: 'error', text: statuses[status] };
   if (status === 'checking') return { tone: 'neutral', text: statuses.checking };
   return { tone: 'neutral', text: statuses.idle };
@@ -61,7 +63,7 @@ export const ServiceAvailability = memo(function ServiceAvailability() {
     idle: t('vpn.untested'),
     checking: t('common.loading'),
     ok: t('common.vocab.reachable'),
-    partial: t('common.vocab.reachable'),
+    partial: t('vpn.partiallyReachable'),
     blocked: t('vpn.regionRestricted'),
     timeout: t('errors.connectionTimeout'),
     error: t('vpn.networkFailure'),

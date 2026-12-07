@@ -145,14 +145,10 @@ export class PortableClientService {
         return config.read();
       case C.CONFIG_SAVE:
         return operations.save(args as UserConfig);
-      case C.CONFIG_GET_VALUE:
-        return (await config.read())[input.key as keyof UserConfig];
       case C.CONFIG_SET_VALUE:
         return operations.setValue(input.key as keyof UserConfig, input.value as never);
       case C.CONFIG_UPDATE_MODE:
         return operations.setValue('proxyMode', input.mode as UserConfig['proxyMode']);
-      case C.CONFIG_GET_PRIVACY_MODE:
-        return false; // No desktop privacy-lock subsystem in a mobile host.
       case C.SERVER_GET_ALL:
         return (await config.read()).servers;
       case C.SERVER_ADD:

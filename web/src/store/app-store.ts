@@ -67,7 +67,6 @@ let pendingChangesInflight: Promise<void> | null = null;
 // 在飞 promise，其 api.config.get() 拿的是 mutation 前旧快照，回填会用旧配置覆盖 store
 // （典型症状：删节点后 UI 复活已删节点）。故在飞 load 回填前用代际比对丢弃陈旧快照。
 let loadConfigGeneration = 0;
-let privacyRevision = 0;
 // mutation 落库/乐观 set 后调用：自增代际使在飞的旧 load 回填被丢弃，并置空单飞句柄，
 // 令后续 loadConfig 重新拉取删/存后的最新配置，而非复用陈旧的在飞 promise。
 function invalidateLoadConfig(): void {
@@ -231,10 +230,6 @@ interface AppState {
   // 供出口节点下拉(仅列 exitNodeOption=true) + 组网信息 popover。新鲜度看 connectionStatus.proxyCore.running（断开→陈旧灰显）。
   tailscalePeers: Record<string, TailscaleStatusPeer[]>;
 
-  // Privacy Protection Mode
-  isPrivacyMode: boolean;
-  privacyReady: boolean;
-  applyPrivacyFromEvent: (value: boolean) => void;
 
   // macOS 提权 helper 状态
   helperStatus: HelperStatus | null;
@@ -261,7 +256,6 @@ interface AppState {
   applyUnlockSnapshot: (snap: UnlockSnapshot) => void;
   /** 复位为 idle（停代理 / 选中出口无效）。 */
   resetUnlock: () => void;
-  setPrivacyMode: (value: boolean) => void;
 
   // Proxy Control Actions
   startProxy: () => Promise<void>;
@@ -345,12 +339,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   tailscaleLoginInitiated: {},
   tailscaleIps: {},
   tailscalePeers: {},
-  isPrivacyMode: false,
-  privacyReady: false,
-  applyPrivacyFromEvent: (value) => {
-    privacyRevision++;
-    set({ isPrivacyMode: value, privacyReady: true });
-  },
   helperStatus: null,
 
   // UI Actions
@@ -397,18 +385,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         speedTestNotInPool,
       };
     }),
-  setPrivacyMode: async (value) => {
-    if (get().isPrivacyMode === value) return;
-    set({ isPrivacyMode: value });
-    try {
-      await api.config.setPrivacyMode(value);
-    } catch (error) {
-      console.error(
-        'Failed to sync privacy mode to main process:',
-        error instanceof Error ? error.toString() : error
-      );
-    }
-  },
 
   // Proxy Control Actions
   startProxy: async () => {
@@ -507,16 +483,9 @@ export const useAppStore = create<AppState>((set, get) => ({
           config.proxyModeType = 'tun';
         }
 
-        const privacyAtRead = privacyRevision;
-        const isPrivacyMode = await api.config.getPrivacyMode();
-        // isPrivacyMode 是主进程权威即时态、与 config 代际语义无耦合 → **无条件**回填，不随 config 代际护栏一起被
-        // 作废。挂载期这是隐私态的唯一水合路径（silent-start autoPrivacyMode 空闲锁的 ENTER 事件同样无窗期丢失，
-        // 见 index.ts:229-233/266-268），若被 replay / mutation 作废在飞 pull 时连带丢弃 → isPrivacyMode 恒留初值
-        // false → 首开窗隐私遮罩不出现＝隐私锁旁路（#325 复审 High 1）。
-        if (privacyAtRead === privacyRevision) set({ isPrivacyMode, privacyReady: true });
         // 代际护栏：拉取期间发生了 mutation / applyConfigFromEvent（loadConfigGeneration 已变）→ 本 config 快照陈旧，
         // 丢弃不回填 store，交由推侧 push / mutation 触发的新一轮回填最新配置（防删节点后旧快照复活已删节点）。
-        // 仅 config 与依赖 config.servers 的 TS 缓存 GC 受此护栏；isPrivacyMode 已在上方无条件回填。
+        // 仅 config 与依赖 config.servers 的 TS 缓存 GC 受此护栏。
         if (gen !== loadConfigGeneration) return;
         set({ config, configError: undefined });
         await get().refreshMeasurements();

@@ -16,10 +16,15 @@ export function NodeActions({node,selected,testing,select,edit,remove,test,clone
 }) {
   const {t}=useTranslation(); const {copy}=useCopyToClipboard();
   const [deleting,setDeleting]=useState(false); const [busy,setBusy]=useState(false);
+  // enterprise 节点的复制/克隆：禁用态+理由（title 悬浮提示），替代静默缺席——
+  // 复制：企业 VPN 无分享链接格式可导出；克隆：副本会产出无企业凭据的残缺节点（保存走独立通道，非普通 server）。
+  const enterpriseBlocked = node.protocol === 'enterprise';
+  const withReason = (label: string) =>
+    enterpriseBlocked ? <span title={t('vpn.enterpriseActionUnavailable')}>{label}</span> : label;
   const items:MenuProps['items']=[
     {key:'edit',label:t('common.actions.edit'),icon:<EditOutlined aria-hidden/>},
-    ...(node.protocol === 'enterprise' ? [] : [{key:'copy',label:t('vpn.copyLink'),icon:<LinkOutlined aria-hidden/>},
-    {key:'clone',label:t('vpn.saveAsNode'),icon:<CopyOutlined aria-hidden/>}]),
+    {key:'copy',label:withReason(t('vpn.copyLink')),icon:<LinkOutlined aria-hidden/>,disabled:enterpriseBlocked},
+    {key:'clone',label:withReason(t('vpn.saveAsNode')),icon:<CopyOutlined aria-hidden/>,disabled:enterpriseBlocked},
     ...(!node.subscriptionId?[{type:'divider' as const},{key:'delete',label:t('common.actions.delete'),icon:<DeleteOutlined aria-hidden/>,danger:true}]:[]),
   ];
   const onClick:MenuProps['onClick']=({key})=>{

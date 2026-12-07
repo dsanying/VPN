@@ -16,7 +16,6 @@ import type { ConfigManager } from './services/ConfigManager';
 import type { ProxyManager } from './services/ProxyManager';
 import type { AutoSwitchService } from './services/AutoSwitchService';
 import { mainEventEmitter, MAIN_EVENTS } from './ipc/main-events';
-import { effectiveLogLevel } from '../shared/log-level';
 import { setDesktopNotificationsEnabled } from './notify-user';
 
 /** 注入依赖：服务单例/可变引用 getter（call-time 取值）+ index.ts 闭包/函数（注入防循环依赖）。 */
@@ -26,7 +25,6 @@ export interface ConfigChangeDeps {
   getProxyManager: () => ProxyManager | null;
   getAutoSwitchService: () => AutoSwitchService | null;
   updateTrayMenuState: (isProxyRunning: boolean, hasError?: boolean) => void;
-  getPrivacyMode: () => boolean;
   /** 据最新 config.language（读 configManager 缓存）重设主进程 i18n；注入自 index.ts（需系统偏好，避免本文件依赖 electron）。 */
   applyLanguageFromConfig: () => void;
 }
@@ -41,7 +39,6 @@ export function registerConfigChangeListener(deps: ConfigChangeDeps): void {
     getProxyManager,
     getAutoSwitchService,
     updateTrayMenuState,
-    getPrivacyMode,
     applyLanguageFromConfig,
   } = deps;
 
@@ -51,7 +48,7 @@ export function registerConfigChangeListener(deps: ConfigChangeDeps): void {
     // 语言热同步：据最新 config.language（configManager 缓存）重设主进程 i18n，必须在下方 updateTrayMenuState
     // 之前——托盘菜单经 mt() 取文案，先切语言再重渲染才能立即以新语言呈现（用户在设置页改语言即时生效，无需重启 app）。
     applyLanguageFromConfig();
-    logManager.setLogLevel(effectiveLogLevel(RUNTIME_POLICY.logLevel, getPrivacyMode()));
+    logManager.setLogLevel(RUNTIME_POLICY.logLevel);
 
     // 0b. 桌面通知总开关热同步（changedConfig 即最新整份配置；缺省视为开）。
     setDesktopNotificationsEnabled(

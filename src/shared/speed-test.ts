@@ -19,6 +19,8 @@ import type { ServerConfig } from './types';
  * 应用端点由统一运行策略管理，不读取旧用户配置。
  */
 export const DEFAULT_SPEED_TEST_URL = 'https://www.gstatic.com/generate_204';
+/** 主目标失败时的兜底测速目标（单源——此前 4 处字面量漂移风险）。 */
+export const FALLBACK_SPEED_TEST_URL = 'https://cp.cloudflare.com/generate_204';
 
 export interface SpeedTestTarget {
   https: boolean;

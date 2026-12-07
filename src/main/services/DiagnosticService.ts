@@ -30,7 +30,6 @@ import {
   type DiagnosticReportInput,
   type CoreProcessReport,
 } from '../../shared/diagnostic-redact';
-import { effectiveLogLevel } from '../../shared/log-level';
 import { summarizeProcessMetrics, type RendererHeapSample } from '../../shared/process-metrics';
 import {
   collectRendererHeap,
@@ -65,7 +64,6 @@ export class DiagnosticService {
     private readonly logManager: LogManager,
     private readonly proxyManager: ProxyManager,
     private readonly systemProxyManager: ISystemProxyManager,
-    private readonly privacyProvider: () => boolean = () => false,
     /** 渲染进程堆内省取数（index.ts 注入 executeJavaScript；缺省=不采）。issue #242 §6.2。 */
     private readonly rendererIntrospect?: () => Promise<RendererHeapSample | null>,
     /** 渲染进程内存 watchdog 计数取数（index.ts 注入本会话 discard/warn 次数 + 阈值；缺省=不纳入）。issue #242 §4。 */
@@ -317,7 +315,7 @@ export class DiagnosticService {
       rendererWatchdog = undefined;
     }
 
-    const effLevel = effectiveLogLevel(RUNTIME_POLICY.logLevel, this.privacyProvider());
+    const effLevel = RUNTIME_POLICY.logLevel;
     // #347：effLevel 是「按导出时的 config 重算」的值，而核加载的是**启动那一刻**写到磁盘的那份配置，两者可能
     // 不同（报告者首份诊断包头部显示 info、日志实为 debug，首轮判断因此被误导，差点把可用的 debug 证据当成
     // 「级别不够、证据缺失」丢掉）。真值在磁盘上核实际加载的那份 config：优先读它的 log.level，读不到（核未运行 /

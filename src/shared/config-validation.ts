@@ -56,7 +56,12 @@ export function validateUserConfig(
     config.controlPort = 9090;
   }
   if (config.controlPort === config.mixedPort) {
-    config.controlPort = config.mixedPort === 9090 ? 9091 : 9090;
+    const fallback = config.mixedPort === 9090 ? 9091 : 9090;
+    log(
+      'warn',
+      `[ConfigManager] controlPort 与 mixedPort 撞口（${config.mixedPort}），已改写为 ${fallback}`
+    );
+    config.controlPort = fallback;
   }
 
   // 自动迁移：旧版自定义规则（DomainRule: domains+ipCidr）→ 新版 Rule（type+values）。
@@ -244,7 +249,9 @@ export function validateUserConfig(
       server.tailscaleSettings.advertiseRoutes = sanitizeCidrs(
         server.tailscaleSettings.advertiseRoutes
       );
-      sanitizeAllowInternet(server.tailscaleSettings);
+      // Tailscale 的 allowInternet 一律剥除：谓词层（meshAllowsInternet）恒由 exitNode 派生、从不读它——
+      // 存量残留（如 allowInternet:false 与 exitNode 并存）让用户看 JSON 以为关了外网、实际行为相反。
+      delete server.tailscaleSettings.allowInternet;
     }
     return true;
   });
@@ -261,17 +268,25 @@ export function validateUserConfig(
   // groupId（自定义节点组归属）清洗：带 subscriptionId 的节点不得携带（订阅归属由 reconcile 决定，剥除）；
   // 指向已删/非法组的 groupId 清除——节点不丢，回落自建默认桶（分组语义见 shared/server-grouping）。
   {
+    let droppedGroupIds = 0;
     const validGroupIds = new Set((config.nodeGroups ?? []).map((group) => group.id));
     for (const server of config.servers) {
       if (server.groupId === undefined) continue;
       if (server.subscriptionId || !validGroupIds.has(server.groupId)) {
+        droppedGroupIds++;
         delete server.groupId;
       }
+    }
+    if (droppedGroupIds > 0) {
+      log(
+        'warn',
+        `[ConfigManager] 清除 ${droppedGroupIds} 个节点的失效分组归属（组已删除或节点属订阅），节点回落「手动添加」`
+      );
     }
   }
 
   // Tailscale 单节点硬限兜底归一：同设备所有 TS 账号共用同一段 tailnet 地址，多个会互相顶掉，全局只许一个。
-  // UI 主拦截点（use-server-actions）已从源头挡住，正常配置不触发；此处仅对「已是非法多 TS 状态」（旁路
+  // UI 主拦截点（SERVER_ADD 拒绝 / 批量导入跳过计数）已从源头挡住，正常配置不触发；此处仅对「已是非法多 TS 状态」（旁路
   // config:save / 损坏备份导入 / 手改配置）归一：保留第一个、丢弃其余。沿用 sanitize 不 throw 惯例——绝不连累
   // 整份配置回落默认（loadConfig catch 会用默认覆盖落盘致节点/订阅/规则全丢，与上方 CIDR/规则容错同标准）。
   let firstTailscaleSeen = false;

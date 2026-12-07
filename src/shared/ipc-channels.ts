@@ -21,13 +21,7 @@ export const IPC_CHANNELS = {
   CONFIG_GET: 'config:get',
   CONFIG_SAVE: 'config:save',
   CONFIG_UPDATE_MODE: 'config:updateMode',
-  CONFIG_GET_VALUE: 'config:getValue',
   CONFIG_SET_VALUE: 'config:setValue',
-  CONFIG_GET_PRIVACY_MODE: 'config:getPrivacyMode',
-  CONFIG_SET_PRIVACY_MODE: 'config:setPrivacyMode',
-  PRIVACY_SET_PASSWORD: 'privacy:setPassword',
-  PRIVACY_UNLOCK: 'privacy:unlock',
-  PRIVACY_HAS_PASSWORD: 'privacy:hasPassword',
 
   // 服务器管理
   SERVER_SWITCH: 'server:switch',
@@ -41,8 +35,6 @@ export const IPC_CHANNELS = {
   SERVER_GET_ALL: 'server:getAll',
   SERVER_MEASUREMENTS: 'server:measurements',
   SERVER_SPEED_TEST: 'server:speedTest',
-  WARP_REGISTER: 'warp:register', // Cloudflare WARP 设备注册 → 生成 WireGuard 草稿
-  WARP_APPLY_LICENSE: 'warp:applyLicense', // 对已注册 WARP 节点原地应用 WARP+ license（升级免重建）
   TAILSCALE_LOGIN: 'tailscale:login', // 按需瞬态登录核：拉起登录专用 sing-box 取交互登录 URL（Phase 2）
   TAILSCALE_LOGIN_CANCEL: 'tailscale:loginCancel', // 取消某节点在飞的瞬态登录核（用户手动取消）
   TAILSCALE_LOGOUT: 'tailscale:logout', // 退出登录：清该节点 state 目录（持久会话）；保留节点配置/authKey
@@ -157,8 +149,6 @@ export const IPC_CHANNELS = {
   // 连接明细 push（batch3 §3.7）：detail topic 订阅期 worker→main→订阅 renderer 的全量连接快照（取代旧 CONNECTIONS_GET
   // 按需 pull）。初始帧 + 增量同一通道；仅连接页订阅期流动，无订阅者 worker 不 post（逐级停机）。
   EVENT_CONNECTIONS_DETAIL: 'event:connectionsDetail',
-  EVENT_ENTER_PRIVACY_MODE: 'event:enterPrivacyMode',
-  EVENT_EXIT_PRIVACY_MODE: 'event:exitPrivacyMode', // 退出隐私模式（解锁/idle 计时复位）
   EVENT_NAVIGATE: 'navigate', // 托盘菜单 -> 渲染端路由跳转
   EVENT_CORE_BASELINE_WARNING: 'event:coreBaselineWarning', // 非官方核 ≤ 随包基线：启动 reconcile 发兼容风险提醒
   EVENT_AUTO_NODE_SWITCHED: 'event:autoNodeSwitched', // 自动换节点成功通知

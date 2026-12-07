@@ -7,7 +7,7 @@ import {
 import { actionColor } from '@/config/theme';
 import { DesktopSection } from '@/components/vpn/DesktopSection';
 import { networkLabels } from '@/i18n/vpnLabels';
-import { Button, Form, Input, InputNumber, Select } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Select } from 'antd';
 import { LoginOutlined, LogoutOutlined, CloseOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -258,6 +258,16 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
         }
       }}
     >
+      {node?.subscriptionId ? (
+        // 订阅节点由同步维护:本地编辑保存即成功,但下次同步按订阅内容整体覆盖——
+        // 用户「修好」的密码/地址会无声蒸发。表单顶部如实告知,引导「另存为手动节点」。
+        <Alert
+          type="warning"
+          showIcon
+          title={t('vpn.subscriptionNodeEditWarning')}
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
       <Form.Item
         label={t('common.vocab.name')}
         name="name"
@@ -298,13 +308,16 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
             : (protocol?.toUpperCase() ?? t('vpn.awaitingSource'))}
         </span>
       </Form.Item>
-      {!node?.subscriptionId &&
-      protocol &&
-      protocol !== 'enterprise' &&
-      !isEndpointProtocol(protocol) ? (
-        <Form.Item label={t('vpn.nodeGroup')} name="groupId" initialValue={node?.groupId ?? ''}>
+      {!node?.subscriptionId && protocol && protocol !== 'enterprise' ? (
+        <Form.Item
+          label={t('vpn.nodeGroup')}
+          name="groupId"
+          initialValue={node?.groupId ?? ''}
+          tooltip={isEndpointProtocol(protocol) ? t('vpn.meshGroupFixed') : undefined}
+        >
           <Select
             aria-label={t('vpn.nodeGroup')}
+            disabled={isEndpointProtocol(protocol)}
             options={[
               { value: '', label: t('common.vocab.manualNodes') },
               ...(nodeGroups ?? []).map((group) => ({ value: group.id, label: group.name })),
@@ -405,6 +418,13 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
         <Form.Item
           label={t('common.vocab.password')}
           name={protocol === 'shadowsocks' ? ['shadowsocksSettings', 'password'] : 'password'}
+          rules={
+            // trojan/hysteria2/anytls/shadowsocks/snell 的密码是协议必填（server-completeness 同口径）——
+            // 缺星号时留空保存只在最后弹一句无指向的「此项必填」；socks/http/ssh/naive 密码可免,不标。
+            ['trojan', 'hysteria2', 'anytls', 'shadowsocks', 'snell'].includes(protocol ?? '')
+              ? [{ required: true }]
+              : []
+          }
         >
           <Input.Password allowClear />
         </Form.Item>

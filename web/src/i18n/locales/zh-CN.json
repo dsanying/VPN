@@ -214,7 +214,7 @@
       "available": "当前可用",
       "checking": "检测中",
       "failed": "当前不可用",
-      "stale": "历史结果"
+      "stale": "历史记录"
     },
     "awaitingSource": "等待配置内容",
     "backup": "备份与恢复",
@@ -463,6 +463,13 @@
     "autoUpdateSubscription": "自动更新",
     "autoUpdateSubscriptionHint": "后台维护时自动同步该订阅;关闭后仅手动同步",
     "enterpriseUnsupported": "当前平台暂不支持企业 VPN 节点",
-    "tailscaleInteractiveUnsupported": "当前平台暂不支持交互登录,请使用 authKey"
+    "tailscaleInteractiveUnsupported": "当前平台暂不支持交互登录,请使用 authKey",
+    "meshNotExitNode": "该组网节点仅承载内网段，不能作为默认出口；内网流量会自动进入该网络，无需选择。",
+    "tailscaleSlotSkipped": "{count} 个 Tailscale 节点被跳过：同一设备全局只能保留一个 Tailscale 节点（共用同一段网络，多个会互相冲突）。",
+    "enterpriseActionUnavailable": "企业 VPN 节点不支持此操作：无分享链接格式，克隆会产生缺少登录凭据的残缺节点。",
+    "meshGroupFixed": "组网节点（WireGuard/Tailscale）固定归属「组网」分组，不支持自定义分组。",
+    "partiallyReachable": "部分可达",
+    "speedTestInProgress": "测速进行中，请等待完成",
+    "subscriptionNodeEditWarning": "此节点由订阅同步维护：此处的修改会在下次订阅同步时被覆盖。如需长期调整，请用「另存为手动节点」。"
   }
 }

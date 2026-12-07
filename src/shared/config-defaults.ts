@@ -31,7 +31,6 @@ export function createDefaultConfig(installationSecret: string): UserConfig {
     interruptConnectionsOnSwitch: true, // 切换节点默认断开旧连接（精准断连 pair 模型，避免误杀规则固定节点；已显式关闭的用户配置不受影响）
     enableIPv6: false, // 默认不启用 IPv6 解析（防假死兜底）
     autoPrivacyMode: false, // 默认不启用隐私模式
-    privacyPassword: '', // 默认隐私模式密码为空
 
     // 默认 DNS 配置
     dnsConfig: {

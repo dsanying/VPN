@@ -32,7 +32,6 @@ import type {
   UnlockInvalidatedPayload,
 } from '@shared/unlock-detection';
 import type { SubscriptionPreviewResult } from '@shared/subscription-preview';
-import type { WarpWireGuardDraft } from '@shared/warp';
 import type { BackupCategory } from '@shared/backup-categories';
 import type { TailscaleStatusEvent, TailscaleStatusSnapshot } from '@shared/tailscale-status';
 import type { SpeedTestInvokeResult } from '@shared/speed-test';
@@ -201,10 +200,6 @@ export const configApi = {
     return ipcClient.invoke(IPC_CHANNELS.CONFIG_UPDATE_MODE, { mode });
   },
 
-  async getValue<T = any>(key: string): Promise<T> {
-    return ipcClient.invoke(IPC_CHANNELS.CONFIG_GET_VALUE, { key });
-  },
-
   async setValue(key: string, value: any): Promise<void> {
     return ipcClient.invoke(IPC_CHANNELS.CONFIG_SET_VALUE, { key, value });
   },
@@ -213,14 +208,6 @@ export const configApi = {
     listener: (data: { key?: string; oldValue?: any; newValue?: any }) => void
   ): () => void {
     return ipcClient.on(IPC_CHANNELS.EVENT_CONFIG_CHANGED, listener);
-  },
-
-  async getPrivacyMode(): Promise<boolean> {
-    return ipcClient.invoke(IPC_CHANNELS.CONFIG_GET_PRIVACY_MODE);
-  },
-
-  async setPrivacyMode(value: boolean): Promise<void> {
-    return ipcClient.invoke(IPC_CHANNELS.CONFIG_SET_PRIVACY_MODE, value);
   },
 
   // 语言不再经 IPC 同步给主进程：改写 config.language（saveConfig），主进程直接读 config 单一真值源。
@@ -234,13 +221,6 @@ export const configApi = {
 };
 
 /** F29：隐私密码 API。哈希/校验全在 main；渲染端只拿 hasPassword 布尔与 verify 结果，永不接触明文/哈希。 */
-export const privacyApi = {
-  setPassword: (plain: string): Promise<{ success: boolean }> =>
-    ipcClient.invoke(IPC_CHANNELS.PRIVACY_SET_PASSWORD, { plain }),
-  unlock: (plain: string): Promise<{ ok: boolean }> =>
-    ipcClient.invoke(IPC_CHANNELS.PRIVACY_UNLOCK, { plain }),
-  hasPassword: (): Promise<boolean> => ipcClient.invoke(IPC_CHANNELS.PRIVACY_HAS_PASSWORD),
-};
 
 export const serverApi = {
   async getAll(): Promise<ServerConfig[]> {
@@ -254,7 +234,7 @@ export const serverApi = {
   /**
    * 批量添加自建节点（本地导入，一次写盘）
    */
-  async addBulk(servers: ServerConfig[]): Promise<{ added: number }> {
+  async addBulk(servers: ServerConfig[]): Promise<{ added: number; skippedTailscale?: number }> {
     return ipcClient.invoke(IPC_CHANNELS.SERVER_ADD_BULK, { servers });
   },
 
@@ -327,24 +307,6 @@ export const serverApi = {
 
   async generateUrl(server: ServerConfig): Promise<string> {
     return ipcClient.invoke(IPC_CHANNELS.SERVER_GENERATE_URL, { server });
-  },
-
-  /**
-   * Cloudflare WARP：注册匿名设备 → 返回 WireGuard 草稿（供 WG 表单填充）。licenseKey 可选（WARP+）。
-   */
-  async registerWarp(licenseKey?: string): Promise<WarpWireGuardDraft> {
-    return ipcClient.invoke(IPC_CHANNELS.WARP_REGISTER, { licenseKey });
-  },
-
-  /**
-   * 对已注册 WARP 节点原地应用 WARP+ license（升级免重建）。token 服务端按 serverId 取、不经渲染端。
-   * 无 warpDevice 凭据的旧节点返 { ok:false, error:'no-credentials' }（渲染端置灰 + 提示重建）。
-   */
-  async applyWarpLicense(
-    serverId: string,
-    license: string
-  ): Promise<{ ok: boolean; warpPlus?: boolean; error?: string }> {
-    return ipcClient.invoke(IPC_CHANNELS.WARP_APPLY_LICENSE, { serverId, license });
   },
 
   /**
@@ -804,7 +766,6 @@ export const api = {
   proxy: proxyApi,
   window: windowApi,
   config: configApi,
-  privacy: privacyApi,
   server: serverApi,
   rules: rulesApi,
   logs: logsApi,

@@ -433,7 +433,6 @@ export interface UserConfig {
   rememberWindowSize?: boolean; // 记忆调整后的窗口大小
   enableIPv6?: boolean; // 启用系统全局 IPv6 解析及路由 (不建议开启)
   autoPrivacyMode?: boolean; // 自动进入隐私模式
-  privacyPassword?: string; // 隐私模式解锁密码
   autoSwitchNode?: boolean; // 节点故障时自动切换到可用节点
   interruptConnectionsOnSwitch?: boolean; // 切换节点时中断现有连接、强制在新节点重建（默认 true=切换即断旧连接；显式 false=优雅切换，现有连接保留至自然关闭）
   // §2 待应用差集：节点配置变更后是否立即重启内核应用（默认 false=OFF=进「待应用」差集、动作条一键应用/被选中时才补全；

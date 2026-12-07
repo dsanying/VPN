@@ -127,7 +127,7 @@ export function registerSubscriptionHandlers(
       // F-1 恒双播(对齐服务器删除):级联删了节点/改了选中,重启分类归 switchMode,
       // 事件不发则徽标随机延迟、运行核停留在已删节点上。
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-        newValue: { ...config, privacyPassword: undefined },
+        newValue: { ...config },
       });
       mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, config);
     }
@@ -224,7 +224,7 @@ export function registerSubscriptionHandlers(
           }
           await configManager.saveConfig(config);
           ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-            newValue: { ...config, privacyPassword: undefined },
+            newValue: { ...config },
           });
           if (committed.restartRequired && !options?.prepareOnly)
             applyConfigForcingRestart?.(config);
@@ -244,7 +244,7 @@ export function registerSubscriptionHandlers(
             if (error?.userInfo) live.userInfo = error.userInfo;
             await configManager.saveConfig(fresh);
             ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-              newValue: { ...fresh, privacyPassword: undefined },
+              newValue: { ...fresh },
             });
           }
         } catch {
@@ -308,7 +308,7 @@ export function registerSubscriptionHandlers(
     if (!reorderSubscriptionGroups(config, args?.orderedIds)) return;
     await configManager.saveConfig(config);
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-      newValue: { ...config, privacyPassword: undefined },
+      newValue: { ...config },
     });
   };
   registerIpcHandler<{ orderedIds: string[] }, void>(
@@ -326,7 +326,7 @@ export function registerSubscriptionHandlers(
       const group = addNodeGroup(config, args?.name);
       await configManager.saveConfig(config);
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-        newValue: { ...config, privacyPassword: undefined },
+        newValue: { ...config },
       });
       return group;
     }
@@ -338,7 +338,7 @@ export function registerSubscriptionHandlers(
       renameNodeGroup(config, args?.id, args?.name);
       await configManager.saveConfig(config);
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-        newValue: { ...config, privacyPassword: undefined },
+        newValue: { ...config },
       });
     }
   );
@@ -347,7 +347,7 @@ export function registerSubscriptionHandlers(
     deleteNodeGroup(config, args?.id);
     await configManager.saveConfig(config);
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-      newValue: { ...config, privacyPassword: undefined },
+      newValue: { ...config },
     });
   });
 

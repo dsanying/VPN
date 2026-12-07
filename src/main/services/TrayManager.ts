@@ -11,6 +11,7 @@ import {
   NodeGroupConfig,
 } from '../../shared/types';
 import { groupServersBySubscription } from '../../shared/server-grouping';
+import { isEndpointProtocol, meshNodeCarriesFullTunnel } from '../../shared/endpoint-routes';
 import { sortServersByLatency } from '../../shared/server-latency-sort';
 import { mt } from '../i18n';
 import { isDirectSelection } from '../../shared/direct-selection';
@@ -309,9 +310,13 @@ export class TrayManager implements ITrayManager {
           data.nodeGroups
         )
       )}${suffix}`;
+      // 不承载全隧道的组网节点不是出口代理（选中即黑洞回退直连，D4/D7）——禁用选择并标注；
+      // 其内网段流量本就走 force-route 自动进入，无需也不能「选为出口」。与首页下拉/节点页同一口径。
+      const meshNotExit = isEndpointProtocol(server.protocol) && !meshNodeCarriesFullTunnel(server);
       return {
-        label,
+        label: meshNotExit ? `${label}（${mt('trayMeshSubnetsOnly')}）` : label,
         type: 'radio' as const,
+        enabled: !meshNotExit,
         checked: server.id === data.selectedServerId,
         click: () => this.handleSelectServer(server.id),
       };

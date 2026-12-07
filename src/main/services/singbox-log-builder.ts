@@ -1,20 +1,18 @@
 import { RUNTIME_POLICY } from '../../shared/runtime-policy';
 /**
  * sing-box 日志配置生成 —— 从 ProxyManager.generateLogConfig 抽出（SingBoxConfigBuilder 抽取 Phase 2 step 8）。
- * 纯函数：只读 config + 注入 privacyMode（隐私模式经 effectiveLogLevel 抬到 ≥warn）。
+ * 纯函数：只读 config。
  * config 字节等价由 config-snapshot 网验证（含 TUN-darwin/win32 的 output 文件路径分支）。
  */
 
 import type { UserConfig } from '../../shared/types';
-import { effectiveLogLevel } from '../../shared/log-level';
 import { getSingBoxLogPath } from '../utils/paths';
 import type { SingBoxLogConfig } from './singbox-config-types';
 
-export function buildLogConfig(config: UserConfig, privacyMode: boolean): SingBoxLogConfig {
+export function buildLogConfig(config: UserConfig): SingBoxLogConfig {
   // 日志级别由统一运行策略管理。level 影响是否记录访问域名/SNI（info/debug 会记，warn+ 不记）。
-  // 隐私模式经 effectiveLogLevel 抬到 ≥warn，从源头不让 sing-box 记录连接明细到 singbox.log。
   const logConfig: SingBoxLogConfig = {
-    level: effectiveLogLevel(RUNTIME_POLICY.logLevel, privacyMode),
+    level: RUNTIME_POLICY.logLevel,
     timestamp: true,
   };
 

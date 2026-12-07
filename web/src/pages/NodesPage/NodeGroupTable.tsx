@@ -515,10 +515,12 @@ export function NodeGroupTable({
                     <div className="vpn-group-card__value">{renderQuota(row)}</div>
                   </div>
                 ) : null}
-                <div className="vpn-group-card__row">
-                  <span className="vpn-group-card__label">{t('common.vocab.connectivity')}</span>
-                  <div className="vpn-group-card__value">{renderConnectivity(row)}</div>
-                </div>
+                {row.subscription ? (
+                  <div className="vpn-group-card__row">
+                    <span className="vpn-group-card__label">{t('common.vocab.connectivity')}</span>
+                    <div className="vpn-group-card__value">{renderConnectivity(row)}</div>
+                  </div>
+                ) : null}
                 <div className="vpn-group-card__actions">
                   {movable ? (
                     <span className="vpn-group-card__reorder">
@@ -552,6 +554,7 @@ export function NodeGroupTable({
             pagination={buildTablePagination()}
             sortable={{
               handleLabel: t('vpn.groupReorder'),
+              canMove: (row) => !!(row.subscription || row.customGroup),
               onMove: async (_record, from, to) => {
                 // 拖动重排分组顺序（自定义组与订阅行可混排）。from/to 是表格全局行索引（含自建/组网行）——
                 // 起点或目标不是可排序行（自建/组网桶固定在前）→ 忽略；否则在可排序 id 子序列内移动，
