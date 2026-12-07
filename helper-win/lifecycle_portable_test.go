@@ -30,7 +30,7 @@ func sendCtrlBreak(pid int) error {
 func processAlive(pid int) bool                  { return syscall.Kill(pid, 0) != syscall.ESRCH }
 func listenPidsForPort(uint16) ([]uint32, error) { return testListeningPIDs, nil }
 func enableIPForwarding() (func() error, error)  { return func() error { return nil }, nil }
-func startSingbox(string, string, string) (*exec.Cmd, *os.File, *os.File, error) {
+func startManagedCore(string, string, string, bool) (*exec.Cmd, *os.File, *os.File, error) {
 	return nil, nil, nil, errors.New("not used in portable lifecycle harness")
 }
 func spawnSelfUninstall() {}

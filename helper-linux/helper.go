@@ -1,3 +1,5 @@
+//go:build linux
+
 // 暗影VPN 提权助手：系统服务 + 本机 HTTP JSON-RPC 2.0。
 // macOS/Windows 以 Authorization: Bearer 鉴权；Linux 保留 SO_PEERCRED 授权 UID。
 // JSON-RPC 由稳定通用库实现；业务方法只启动锁定内核，不向网络开放监听。

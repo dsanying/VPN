@@ -19,13 +19,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// startSingbox：以 CREATE_NEW_PROCESS_GROUP 启动锁定的 sing-box（exec.Command(singboxBin,"run","-c",cfg)）。
-// 新进程组是 stop 走 GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pid) 优雅停的前提（CTRL_BREAK 按进程组投递）。
-// 早期 stdout/stderr 重定向到 app 日志文件（镜像 macOS start），便于诊断启动问题。
-func startSingbox(singboxBin, cfg, logPath string) (*exec.Cmd, *os.File, *os.File, error) {
-	return startManagedCore(singboxBin, cfg, logPath, false)
-}
-
 func startManagedCore(singboxBin, cfg, logPath string, mihomo bool) (*exec.Cmd, *os.File, *os.File, error) {
 	configFile, actualConfig, err := openConfinedFile(cfg, false)
 	if err != nil {

@@ -16,9 +16,7 @@ type gatewayResources struct {
 // Only explicit split resources; a default route or DNS search suffix does not establish corporate ownership.
 func openConnectResources(env func(string) string) gatewayResources {
 	r := gatewayResources{Domains: []string{}, CIDRs: []string{}}
-	for _, d := range strings.FieldsFunc(env("CISCO_SPLIT_DNS"), func(c rune) bool { return c == ',' || c == ' ' || c == ';' }) {
-		r.Suffixes = append(r.Suffixes, d)
-	}
+	r.Suffixes = append(r.Suffixes, strings.FieldsFunc(env("CISCO_SPLIT_DNS"), func(c rune) bool { return c == ',' || c == ' ' || c == ';' })...)
 	count, _ := strconv.Atoi(env("CISCO_SPLIT_INC"))
 	if count > 1024 {
 		count = 1024

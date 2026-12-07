@@ -95,12 +95,12 @@ func NewHandler(methods []string, authorize Authorize, execute Execute) http.Han
 		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
-			http.Error(w, "method not allowed", 405)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		if authorize != nil && !authorize(r) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="helper"`)
-			http.Error(w, "unauthorized", 401)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
