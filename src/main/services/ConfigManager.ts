@@ -225,6 +225,13 @@ export class ConfigManager implements IConfigManager {
       // 记录详细错误信息
       if (error instanceof SyntaxError) {
         this.log('error', `配置文件 JSON 格式错误: ${errorMessage}`);
+        // 损坏原文件备份留证——此前默认配置首次落盘即覆盖损坏文件,用户节点数据永久不可恢复;
+        // 备份后用户（或支持流程）可手工抢救 servers/subscriptions。
+        const corruptBackup = `${this.configPath}.corrupt-${Date.now()}.bak`;
+        await fs
+          .copyFile(this.configPath, corruptBackup)
+          .then(() => this.log('warn', `损坏配置已备份到 ${corruptBackup}（可手工恢复节点/订阅）`))
+          .catch(() => {});
       } else if (isMissing) {
         this.log('info', '配置文件不存在，将创建默认配置');
       } else if ((error as NodeJS.ErrnoException).code === 'EACCES') {

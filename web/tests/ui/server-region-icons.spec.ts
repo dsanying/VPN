@@ -44,7 +44,7 @@ test('节点列表、分组选项、搜索和应用目标共用地区缓存，�
   await selector.press('Escape');
   await page.goto('/#/apps');
   await page.locator('tbody tr[data-row-key]').filter({hasText:'示例应用'}).getByRole('button',{name:'编辑',exact:true}).click();
-  await page.getByRole('dialog').getByRole('combobox',{name:'指定节点',exact:true}).click();
+  await page.getByRole('dialog').getByRole('combobox',{name:'目标节点',exact:true}).click();
   await page.locator('.ant-cascader-menu-item').filter({ hasText: /^手动添加$/ }).click();
   await expect(known.getByRole('img', { name: '日本', exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'server:speedTest').length)).toBe(probesBefore);

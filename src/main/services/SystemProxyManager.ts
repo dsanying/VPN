@@ -450,8 +450,10 @@ export class WindowsSystemProxy extends SystemProxyBase {
       }
 
       return status;
-    } catch {
-      return { enabled: false };
+    } catch (error) {
+      // 查询失败不假阴「enabled:false」——如实上抛,由调用方各自的 catch 处理(index 记日志、
+      // Diagnostic/ProxyManager 映 null)。否则清理逻辑会把「查不出」当「无残留」,跳过真实代理残留。
+      throw error;
     }
   }
 

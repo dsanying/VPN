@@ -402,7 +402,7 @@
     "subscriptionFailed": "could not fetch the subscription. Check its URL, network and protocol selection.",
     "systemVpn": "System VPN",
     "systemVpnHint": "The first connection requires system approval. Enable Always-on VPN for this app in system VPN settings to connect after boot. Closing the interface does not stop an active VPN.",
-    "target": "target nodes",
+    "target": "Target node",
     "testAll": "test all nodes",
     "testComplete": "latency test finished",
     "testing": "tested {tested}/{total} · available {ok}",
@@ -470,6 +470,8 @@
     "meshGroupFixed": "Mesh nodes (WireGuard/Tailscale) always belong to the mesh group and cannot use custom groups.",
     "partiallyReachable": "Partially reachable",
     "speedTestInProgress": "A speed test is already running",
-    "subscriptionNodeEditWarning": "This node is maintained by subscription sync: edits here are overwritten on the next sync. Use \"Save as manual copy\" for lasting changes."
+    "subscriptionNodeEditWarning": "This node is maintained by subscription sync: edits here are overwritten on the next sync. Use \"Save as manual copy\" for lasting changes.",
+    "tailscaleLoginAfterSave": "Save this node first, then sign in to Tailscale here.",
+    "noValidDefaultNode": "The default node is unavailable; select a target node"
   }
 }

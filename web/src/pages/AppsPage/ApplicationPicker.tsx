@@ -169,8 +169,11 @@ export function ApplicationPicker({ rule, onClose }: { rule?: Rule; onClose: () 
           rules={[
             {
               validator: async (_, value) => {
-                if (!nodes.some((n) => n.id === (value || config?.selectedServerId)))
-                  throw new Error(t('vpn.noNodes'));
+                if (nodes.some((n) => n.id === (value || config?.selectedServerId))) return;
+                // 文案区分真实原因:一个节点都没有 vs 有节点但默认节点失效/未选——
+                // 此前统一报「尚未添加节点」,用户有几十个节点时看得莫名其妙。
+                if (!nodes.length) throw new Error(t('vpn.noNodes'));
+                throw new Error(t('vpn.noValidDefaultNode'));
               },
             },
           ]}

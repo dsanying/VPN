@@ -28,7 +28,7 @@ export function NodeList({ nodes, selected, testing, suppressGroup, ...actions }
   if (!nodes.length) return <AppEmpty />;
   return (
     <ul className="vpn-node-list" aria-label={t('common.vocab.nodes')}>
-      {nodes.map(node => (
+      {nodes.map((node) => (
         <NodeCard
           key={node.id}
           node={node}
@@ -48,21 +48,32 @@ function NodeCard({
   testing,
   suppressGroup,
   ...actions
-}: NodeActionProps & { node: ServerConfig; isSelected: boolean; testing: string[]; suppressGroup?: boolean }) {
+}: NodeActionProps & {
+  node: ServerConfig;
+  isSelected: boolean;
+  testing: string[];
+  suppressGroup?: boolean;
+}) {
   const { t } = useTranslation();
-  const nodeConfig = useAppStore(state => indexedServer(state.config?.servers, node.id));
-  const subscriptions = useAppStore(state => state.config?.subscriptions);
-  const nodeGroups = useAppStore(state => state.config?.nodeGroups);
-  const entry = useAppStore(state => state.probeDetails[node.id]?.entry);
-  const testedAt = useAppStore(state => state.latencyTestedAt[node.id]);
-  const proxyLatency = useAppStore(state => state.latencyMap[node.id]);
+  const nodeConfig = useAppStore((state) => indexedServer(state.config?.servers, node.id));
+  const subscriptions = useAppStore((state) => state.config?.subscriptions);
+  const nodeGroups = useAppStore((state) => state.config?.nodeGroups);
+  const entry = useAppStore((state) => state.probeDetails[node.id]?.entry);
+  const testedAt = useAppStore((state) => state.latencyTestedAt[node.id]);
+  const proxyLatency = useAppStore((state) => state.latencyMap[node.id]);
   // 来源组名降级为小标签；与共享 NodeIdentity 同源计算，不改变路由身份。
-  const group = suppressGroup || !nodeConfig
-    ? undefined
-    : nodeGroupName(nodeConfig, subscriptions, {
-        manual: t('common.vocab.manualNodes'),
-        mesh: t('common.vocab.meshNetworking'),
-      }, nodeGroups);
+  const group =
+    suppressGroup || !nodeConfig
+      ? undefined
+      : nodeGroupName(
+          nodeConfig,
+          subscriptions,
+          {
+            manual: t('common.vocab.manualNodes'),
+            mesh: t('common.vocab.meshNetworking'),
+          },
+          nodeGroups
+        );
   return (
     <li className="vpn-node-list__item" data-selected={isSelected}>
       <button
@@ -70,11 +81,16 @@ function NodeCard({
         className="vpn-node-list__card"
         aria-pressed={isSelected}
         title={node.name}
-        onClick={() => { if (!isSelected) void actions.select(node); }}
+        onClick={() => {
+          if (!isSelected) void actions.select(node);
+        }}
       >
         <span className="vpn-node-list__identity">
           {isSelected ? (
-            <CheckCircleFilled className="vpn-node-list__current" aria-label={t('common.vocab.current')} />
+            <CheckCircleFilled
+              className="vpn-node-list__current"
+              aria-label={t('common.vocab.current')}
+            />
           ) : null}
           <NodeRegionIcon nodeId={node.id} />
           <span className="vpn-node-list__name">{node.name}</span>
@@ -85,20 +101,30 @@ function NodeCard({
           <span
             className="vpn-node-list__lat"
             data-slot="proxy"
-            title={[
-              proxyLatency != null && proxyLatency >= 0
-                ? `${t('vpn.proxyLatency')} ${proxyLatency}ms`
-                : undefined,
-              entry ? `${t('vpn.entryLatency')} ${entryLatencySummary(entry, t)}` : undefined,
-              testedAt ? formatDateTime(testedAt) : undefined,
-            ].filter(Boolean).join('\n') || undefined}
+            title={
+              [
+                proxyLatency != null && proxyLatency >= 0
+                  ? `${t('vpn.proxyLatency')} ${proxyLatency}ms`
+                  : undefined,
+                entry ? `${t('vpn.entryLatency')} ${entryLatencySummary(entry, t)}` : undefined,
+                testedAt ? formatDateTime(testedAt) : undefined,
+              ]
+                .filter(Boolean)
+                .join('\n') || undefined
+            }
           >
             <LatencyCell node={node} variant="card" />
           </span>
         </span>
       </button>
       <div className="vpn-node-list__ops">
-        <NodeActions node={node} selected={isSelected} testing={testing.includes(node.id)} variant="card" {...actions} />
+        <NodeActions
+          node={node}
+          selected={isSelected}
+          testing={testing.includes(node.id)}
+          variant="card"
+          {...actions}
+        />
       </div>
     </li>
   );

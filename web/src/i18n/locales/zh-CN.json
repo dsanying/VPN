@@ -402,7 +402,7 @@
     "subscriptionFailed": "订阅获取失败，请检查地址、网络或协议选择。",
     "systemVpn": "系统 VPN",
     "systemVpnHint": "首次连接需系统授权。如需开机后自动连接，请在系统 VPN 设置中为本应用启用“始终开启的 VPN”。关闭应用界面不会停止已连接的 VPN。",
-    "target": "指定节点",
+    "target": "目标节点",
     "testAll": "全部测速",
     "testComplete": "测速完成",
     "testing": "已测 {tested}/{total} · 可用 {ok}",
@@ -470,6 +470,8 @@
     "meshGroupFixed": "组网节点（WireGuard/Tailscale）固定归属「组网」分组，不支持自定义分组。",
     "partiallyReachable": "部分可达",
     "speedTestInProgress": "测速进行中，请等待完成",
-    "subscriptionNodeEditWarning": "此节点由订阅同步维护：此处的修改会在下次订阅同步时被覆盖。如需长期调整，请用「另存为手动节点」。"
+    "subscriptionNodeEditWarning": "此节点由订阅同步维护：此处的修改会在下次订阅同步时被覆盖。如需长期调整，请用「另存为手动节点」。",
+    "tailscaleLoginAfterSave": "保存节点后即可在此登录 Tailscale 账号。",
+    "noValidDefaultNode": "默认节点不可用，请选择一个目标节点"
   }
 }

@@ -513,6 +513,22 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
           </Form.Item>
         </FormGrid>
       ) : null}
+      {protocol === 'tailscale' && node?.protocol !== 'tailscale' ? (
+        // 新建态:登录需先落库(登录 API 作用于已存节点),如实说明而非让按钮凭空消失。
+        <Form.Item label=" ">
+          <span style={{ color: 'var(--muted, #888)' }}>{t('vpn.tailscaleLoginAfterSave')}</span>
+        </Form.Item>
+      ) : null}
+      {protocol === 'tailscale' &&
+      node?.protocol === 'tailscale' &&
+      clientHost().platform === 'android' ? (
+        // Android:交互登录不支持——用既有 i18n 键如实告知(此前静默隐藏,键成死码)。
+        <Form.Item label=" ">
+          <span style={{ color: 'var(--muted, #888)' }}>
+            {t('vpn.tailscaleInteractiveUnsupported')}
+          </span>
+        </Form.Item>
+      ) : null}
       {protocol === 'tailscale' &&
       node?.protocol === 'tailscale' &&
       clientHost().platform !== 'android' ? (

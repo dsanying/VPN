@@ -6,7 +6,6 @@
 
 // 用 mock 前缀变量绕过 jest.mock 工厂的作用域限制，供测试内逐用例配置返回值。
 const mockConfigGet = jest.fn();
-const mockGetPrivacyMode = jest.fn().mockResolvedValue(false);
 const mockServerDelete = jest.fn().mockResolvedValue(undefined);
 // TS 登录缓存 mock：可配置 cache 内容 + 稳定 removeCached spy，供孤儿 GC 用例断言。
 const mockRemoveCached = jest.fn();
@@ -16,7 +15,6 @@ jest.mock('../../ipc', () => ({
   api: {
     config: {
       get: (...args: unknown[]) => mockConfigGet(...args),
-      getPrivacyMode: (...args: unknown[]) => mockGetPrivacyMode(...args),
     },
     server: {
       delete: (...args: unknown[]) => mockServerDelete(...args),
@@ -102,11 +100,9 @@ describe('loadConfig 代际护栏', () => {
 describe('applyConfigFromEvent（#325 replay 护栏）', () => {
   beforeEach(() => {
     mockConfigGet.mockReset();
-    mockGetPrivacyMode.mockReset();
-    mockGetPrivacyMode.mockResolvedValue(false);
     mockRemoveCached.mockReset();
     mockLoginCache = {};
-    useAppStore.setState({ config: null, isPrivacyMode: false });
+    useAppStore.setState({ config: null });
   });
 
   it('T1 丢事件后补偿 + 清在飞句柄：mount pull 在飞时 apply 终态 → config 即落地，且 invalidate 清句柄使后续 loadConfig 真实重拉（非复用旧 promise）', async () => {
@@ -152,26 +148,6 @@ describe('applyConfigFromEvent（#325 replay 护栏）', () => {
     expect(serverIdsInStore()).toEqual(['V2']);
   });
 
-  it('T-High（复审 High 1）apply-during-pull：在飞 mount pull 的 isPrivacyMode 水合不被 replay 作废 → 隐私锁不旁路', async () => {
-    // silent-start + autoPrivacyMode：main 无窗期已 setPrivacyMode(true)，ENTER 事件丢失 → 挂载期隐私态唯一水合
-    // 路径 = mount pull 的 getPrivacyMode。若 isPrivacyMode 随 config 代际护栏被 replay 一起作废 → 恒 false = 锁旁路。
-    const pull = deferred<any>();
-    mockConfigGet.mockReturnValueOnce(pull.promise);
-    mockGetPrivacyMode.mockResolvedValueOnce(true); // 主进程隐私锁已开
-
-    const load = useAppStore.getState().loadConfig();
-
-    // replay push 终态 config v2 → invalidate 在飞 pull 的 config回填（但不得殃及 isPrivacyMode 水合）。
-    useAppStore.getState().applyConfigFromEvent(makeConfig(['V2']) as any);
-
-    // 在飞 pull resolve：config 快照陈旧被代际丢弃；isPrivacyMode 必须仍水合为 true。
-    pull.resolve(makeConfig(['V1-STALE']));
-    await load;
-
-    expect(useAppStore.getState().isPrivacyMode).toBe(true); // 遮罩正确出现，锁未旁路
-    expect(serverIdsInStore()).toEqual(['V2']); // config 仍是 push v2，不被 stale 覆盖
-  });
-
   it('T-GC（复审追零 Nit）apply-during-pull：在飞 pull 的孤儿 GC 被作废跳过时，push 落地补跑 GC → 挂载期不漏清 TS 缓存孤儿', async () => {
     mockLoginCache = { KEEP: {}, ORPHAN: {} }; // 缓存含一存活 + 一孤儿条目
     const pull = deferred<any>();
@@ -189,10 +165,4 @@ describe('applyConfigFromEvent（#325 replay 护栏）', () => {
     await load;
     expect(mockRemoveCached).not.toHaveBeenCalled();
   });
-});
-
-it('隐私状态未水合时禁止展示，并且迟到的解锁快照不能覆盖实时锁定事件',async()=>{
- const waiting=deferred<boolean>();mockConfigGet.mockResolvedValue(makeConfig(['private-node']));mockGetPrivacyMode.mockReturnValueOnce(waiting.promise);useAppStore.setState({config:null,privacyReady:false,isPrivacyMode:false});
- const loading=useAppStore.getState().loadConfig();await Promise.resolve();await Promise.resolve();expect(useAppStore.getState().privacyReady).toBe(false);
- useAppStore.getState().applyPrivacyFromEvent(true);waiting.resolve(false);await loading;expect(useAppStore.getState().isPrivacyMode).toBe(true);expect(useAppStore.getState().privacyReady).toBe(true);
 });

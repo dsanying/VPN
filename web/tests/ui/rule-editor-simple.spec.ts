@@ -97,7 +97,7 @@ test('单一条件入口，多条件才显示组合方式，保存和删除条�
   await drawer.getByLabel('匹配值', { exact: true }).nth(1).fill('443');
   await drawer.getByLabel('去向', { exact: true }).click();
   await page.getByRole('option', { name: '直连', exact: true }).click();
-  await expect(drawer.getByLabel('指定节点', { exact: true })).toHaveCount(0);
+  await expect(drawer.getByLabel('目标节点', { exact: true })).toHaveCount(0);
   await drawer.getByRole('button', { name: /保存$/ }).click();
   await expect(drawer).not.toBeVisible();
   const saved = await page.evaluate(() => (window as any).desktopTest.getConfig().customRules[0]);

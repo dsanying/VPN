@@ -15,6 +15,16 @@ export function NodeAvailability({ nodeId }: { nodeId: string }) {
   const state = useAppStore((s) =>
     cachedNodeAvailability(s, nodeId, Math.max(time, now().valueOf()))
   );
+  // 与节点卡片(deriveLatencyBadge)同一口径:TS 未登录是「需登录」而非「未测」——
+  // 此前 cachedNodeAvailability 把它折叠进 invalidated→untested,下拉里显示「未测」、卡片却写「需登录」。
+  const tsNeedsLogin = useAppStore((s) => {
+    const node = s.config?.servers?.find((server) => server.id === nodeId);
+    return (
+      node?.protocol === 'tailscale' &&
+      !node.tailscaleSettings?.authKey?.trim() &&
+      s.tailscaleLoginStates[nodeId] !== true
+    );
+  });
 
   const tag = (
     <StatusTag
@@ -27,10 +37,16 @@ export function NodeAvailability({ nodeId }: { nodeId: string }) {
               ? 'error'
               : state === 'unknown'
                 ? 'warning'
-                : 'neutral'
+                : tsNeedsLogin
+                  ? 'warning'
+                  : 'neutral'
       }
     >
-      {testing ? t('vpn.availability.checking') : nodeAvailabilityLabel(state, t)}
+      {testing
+        ? t('vpn.availability.checking')
+        : tsNeedsLogin
+          ? t('vpn.needsLogin')
+          : nodeAvailabilityLabel(state, t)}
     </StatusTag>
   );
   return measured && !testing ? <HelpTip title={formatDateTime(measured)}>{tag}</HelpTip> : tag;

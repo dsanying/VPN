@@ -64,7 +64,8 @@ it('任务属于会话，重复启动不会重叠；完成后退订并保存真�
     progress: { tested: 1, total: 1, ok: 1 },
   });
   expect(mockSuccess).toHaveBeenCalledTimes(1);
-  expect(mockWarning).not.toHaveBeenCalled();
+  // 重复启动现在会给出「测速进行中」提示（不再是静默吞掉的伪操作）。
+  expect(mockWarning).toHaveBeenCalledWith('vpn.speedTestInProgress');
 });
 it('内核中断不会给缺席节点制造超时结果', async () => {
   mockSpeed.mockResolvedValue({
