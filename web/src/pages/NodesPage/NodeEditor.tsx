@@ -1,5 +1,6 @@
 import {
   ENTERPRISE_NAMES,
+  normalizeEnterpriseGateway,
   type EnterpriseAuthField,
   type EnterpriseProfile,
 } from '@shared/enterprise-vpn';
@@ -163,7 +164,22 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
             form.setFieldsValue({ ...resolved, ...credentials, name: name || resolved.name });
           },
           () => {
-            if (current) {
+            if (!current) return;
+            // 编辑既有企业节点时重输了同一网关、识别离线（不在校园网）：不阻塞保存——
+            // 主进程 save 对网关未变的编辑沿用既有协议（与 service 层兜底同一语义）。
+            const unchanged =
+              node?.enterpriseSettings?.gateway &&
+              (() => {
+                try {
+                  return normalizeEnterpriseGateway(source) === node.enterpriseSettings!.gateway;
+                } catch {
+                  return false;
+                }
+              })();
+            if (unchanged) {
+              setDetected(node);
+              setSourceError(false);
+            } else {
               setDetected(undefined);
               setSourceError(true);
             }

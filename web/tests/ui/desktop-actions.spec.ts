@@ -328,7 +328,7 @@ test('另存操作保留协议字段，创建独立节点而不改原节点', as
   const mock = await installDesktopMock(page);
   await page.goto('/#/nodes');
   await page.getByRole('button', { name: '更多', exact: true }).first().click();
-  await page.getByRole('menuitem', { name: '另存为自建节点', exact: true }).click();
+  await page.getByRole('menuitem', { name: '另存为手动节点', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => (window as any).desktopTest.getConfig().servers.length))
     .toBe(2);

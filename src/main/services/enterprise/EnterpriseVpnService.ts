@@ -97,11 +97,33 @@ export class EnterpriseVpnService {
     if (changed) await this.configStore.saveConfig(config);
   }
   async save(input: EnterpriseProfileInput): Promise<EnterpriseProfile> {
-    if (this.active.has(input.id ?? '') || this.pending.has(input.id ?? ''))
-      throw new Error('请先关闭代理后编辑正在使用的节点');
     const gateway = normalizeEnterpriseGateway(input.gateway);
-    const detected = await this.discovery.detect(gateway);
     const previous = input.id && this.store.has(input.id) ? this.store.get(input.id) : undefined;
+    // 网关未变的编辑（改名/改密码/改选项）不依赖实时识别：识别失败或协议不明时沿用既有协议。
+    // 用户不在校园网/网关临时不可达时也必须能改名字——否则「编辑」在非校园网环境整体失效。
+    // 新建或换网关仍要求识别成功（store.save 对 detected.gateway/protocol 的校验不变）。
+    const sameGateway = previous?.gateway === gateway && !!previous.protocol;
+    let detected = await this.discovery.detect(gateway).catch((error) => {
+      if (sameGateway)
+        return {
+          gateway,
+          protocol: previous!.protocol,
+          authentication: 'unknown' as const,
+          reason: String(error),
+        };
+      throw error;
+    });
+    if (!detected.protocol && sameGateway) detected = { ...detected, protocol: previous!.protocol };
+
+    // 使用中的节点编辑不再直接拒绝：先停旧隧道（凭据/网关可能已变，旧隧道本就作废），
+    // 保存落盘后经 CONFIG_CHANGED 对账按新配置自动重连——与 remove 同一语义。
+    const engine = this.active.get(input.id ?? '')?.engine ?? this.pending.get(input.id ?? '');
+    if (engine) {
+      this.active.delete(input.id ?? '');
+      this.pending.delete(input.id ?? '');
+      this.sessions.set(input.id ?? '', { profileId: input.id ?? '', state: 'idle' });
+      await engine.stop();
+    }
     const saved = this.store.save({ ...input, gateway }, detected);
     try {
       await this.configStore.mutateConfig((config) => {

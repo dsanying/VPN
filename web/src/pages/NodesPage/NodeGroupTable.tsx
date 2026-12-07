@@ -16,7 +16,6 @@ import type {
   SubscriptionLinkProbe,
 } from '@shared/subscription-connectivity';
 import { groupServersBySubscription } from '@shared/server-grouping';
-import { isSubscriptionNotice } from '@shared/subscription-notice';
 import {
   AtomicValue,
   QueryErrorAlert,
@@ -74,7 +73,12 @@ function SyncErrorNote({ error, groupName }: { error: SubscriptionSyncError; gro
         >
           {t('vpn.syncFailedAt', { time: formatDateTimeMinute(error.at) })}: {error.message}
         </span>
-        <Button type="link" size="small" style={{ padding: 0, flex: 'none' }} onClick={() => setOpen(true)}>
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0, flex: 'none' }}
+          onClick={() => setOpen(true)}
+        >
           {t('vpn.syncDetails')}
         </Button>
       </Stack>
@@ -240,11 +244,10 @@ export function NodeGroupTable({
     };
   }, [subscriptions]);
 
-  const groups = groupServersBySubscription(
-    servers.filter((server) => !isSubscriptionNotice(server.name)),
-    subscriptions,
-    { includeEmptySubscriptions: true, nodeGroups }
-  );
+  const groups = groupServersBySubscription(servers, subscriptions, {
+    includeEmptySubscriptions: true,
+    nodeGroups,
+  });
   const subscriptionsById = new Map(
     subscriptions.map((subscription) => [subscription.id, subscription])
   );
@@ -347,7 +350,13 @@ export function NodeGroupTable({
     const value = result?.url === row.subscription.url ? result.value : undefined;
     // 同步语义是直连先行、代理兜底:任一路径可达即订阅可用。
     // 双路径合并为一项指标取最优结果,分路径明细挂 tooltip,不再并列两套检测。
-    const rank: Record<string, number> = { reachable: 0, 'http-error': 1, timeout: 2, failed: 3, unavailable: 4 };
+    const rank: Record<string, number> = {
+      reachable: 0,
+      'http-error': 1,
+      timeout: 2,
+      failed: 3,
+      unavailable: 4,
+    };
     const direct = value?.direct;
     const current = value?.current;
     const merged =
@@ -355,7 +364,7 @@ export function NodeGroupTable({
         ? (rank[direct.status] ?? 5) <= (rank[current.status] ?? 5)
           ? direct
           : current
-        : direct ?? current;
+        : (direct ?? current);
     const detail = value
       ? [
           `${t('common.vocab.direct')}: ${probeText(direct, false)}`,
@@ -407,7 +416,12 @@ export function NodeGroupTable({
           description={t('vpn.deleteGroupImpact', { name: row.name, count: row.count })}
           onConfirm={() => remove(row.id)}
         >
-          <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
+          <IconButton
+            size="small"
+            icon={<DeleteOutlined aria-hidden />}
+            label={t('common.actions.delete')}
+            color="danger"
+          />
         </Popconfirm>
       </ResponsiveActions>
     ) : row.customGroup ? (
@@ -429,7 +443,12 @@ export function NodeGroupTable({
           })}
           onConfirm={() => void deleteGroup(row.customGroup!)}
         >
-          <IconButton size="small" icon={<DeleteOutlined aria-hidden />} label={t('common.actions.delete')} color="danger" />
+          <IconButton
+            size="small"
+            icon={<DeleteOutlined aria-hidden />}
+            label={t('common.actions.delete')}
+            color="danger"
+          />
         </Popconfirm>
       </ResponsiveActions>
     ) : (
@@ -526,62 +545,62 @@ export function NodeGroupTable({
           })}
         </div>
       ) : (
-      <TablePanel>
-        <Table<GroupRow>
-          rowKey="id"
-          dataSource={rows}
-          pagination={buildTablePagination()}
-          sortable={{
-            handleLabel: t('vpn.groupReorder'),
-            onMove: async (_record, from, to) => {
-              // 拖动重排分组顺序（自定义组与订阅行可混排）。from/to 是表格全局行索引（含自建/组网行）——
-              // 起点或目标不是可排序行（自建/组网桶固定在前）→ 忽略；否则在可排序 id 子序列内移动，
-              // 以完整混合 id 序列提交（主进程按类型拆分重排 nodeGroups 与 subscriptions 两个数组）。
-              const movable = (row: GroupRow) => row.subscription || row.customGroup;
-              const fromRow = rows[from];
-              const toRow = rows[to];
-              if (!fromRow || !toRow || !movable(fromRow) || !movable(toRow)) return;
-              const ids = rows.filter(movable).map((row) => row.id);
-              const fromIndex = ids.indexOf(fromRow.id);
-              const toIndex = ids.indexOf(toRow.id);
-              if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
-              ids.splice(toIndex, 0, ids.splice(fromIndex, 1)[0]);
-              await reorder(ids);
-            },
-          }}
-          columns={[
-            {
-              title: t('common.vocab.name'),
-              key: 'name',
-              render: (_, row) => renderNameMeta(row),
-            },
-            {
-              title: t('common.vocab.nodes'),
-              key: 'count',
-              width: columnWidth.id,
-              render: (_, row) => <AtomicValue text={formatNumber(row.count)} />,
-            },
-            {
-              title: t('vpn.groupQuota'),
-              key: 'quota',
-              width: 220,
-              render: (_, row) => renderQuota(row),
-            },
-            {
-              title: t('common.vocab.connectivity'),
-              key: 'connectivity',
-              width: 180,
-              render: (_, row) => renderConnectivity(row),
-            },
-            {
-              title: t('common.vocab.operations'),
-              key: 'action',
-              width: 240,
-              render: (_, row) => renderActions(row),
-            },
-          ]}
-        />
-      </TablePanel>
+        <TablePanel>
+          <Table<GroupRow>
+            rowKey="id"
+            dataSource={rows}
+            pagination={buildTablePagination()}
+            sortable={{
+              handleLabel: t('vpn.groupReorder'),
+              onMove: async (_record, from, to) => {
+                // 拖动重排分组顺序（自定义组与订阅行可混排）。from/to 是表格全局行索引（含自建/组网行）——
+                // 起点或目标不是可排序行（自建/组网桶固定在前）→ 忽略；否则在可排序 id 子序列内移动，
+                // 以完整混合 id 序列提交（主进程按类型拆分重排 nodeGroups 与 subscriptions 两个数组）。
+                const movable = (row: GroupRow) => row.subscription || row.customGroup;
+                const fromRow = rows[from];
+                const toRow = rows[to];
+                if (!fromRow || !toRow || !movable(fromRow) || !movable(toRow)) return;
+                const ids = rows.filter(movable).map((row) => row.id);
+                const fromIndex = ids.indexOf(fromRow.id);
+                const toIndex = ids.indexOf(toRow.id);
+                if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+                ids.splice(toIndex, 0, ids.splice(fromIndex, 1)[0]);
+                await reorder(ids);
+              },
+            }}
+            columns={[
+              {
+                title: t('common.vocab.name'),
+                key: 'name',
+                render: (_, row) => renderNameMeta(row),
+              },
+              {
+                title: t('common.vocab.nodes'),
+                key: 'count',
+                width: columnWidth.id,
+                render: (_, row) => <AtomicValue text={formatNumber(row.count)} />,
+              },
+              {
+                title: t('vpn.groupQuota'),
+                key: 'quota',
+                width: 220,
+                render: (_, row) => renderQuota(row),
+              },
+              {
+                title: t('common.vocab.connectivity'),
+                key: 'connectivity',
+                width: 180,
+                render: (_, row) => renderConnectivity(row),
+              },
+              {
+                title: t('common.vocab.operations'),
+                key: 'action',
+                width: 240,
+                render: (_, row) => renderActions(row),
+              },
+            ]}
+          />
+        </TablePanel>
       )}
       <NodeGroupNameModal
         key={renaming?.id ?? 'closed'}

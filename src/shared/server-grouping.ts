@@ -1,5 +1,6 @@
 import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from './types';
 import { isEndpointProtocol } from './endpoint-routes';
+import { isSubscriptionNotice } from './subscription-notice';
 
 /**
  * 节点分组（自建 + 自定义组 + 组网 + 各订阅），供托盘菜单 / 节点选择器 / 节点列表页 tab / 任意需要「分组」展示处共用，
@@ -35,8 +36,11 @@ export function groupServersBySubscription(
   const knownGroupIds = new Set(nodeGroups.map((g) => g.id));
   const groups: ServerGroup[] = [];
 
+  // 订阅通知伪节点（「剩余流量：xx」等机场账户通知伪装成的节点）在此单一真值内统一剔除——
+  // 此前靠各消费点自行过滤，托盘菜单/规则目标下拉漏过滤，用户能把「剩余流量」选为出口。
+  const real = servers.filter((s) => !isSubscriptionNotice(s.name));
   // 自建 = 无归属 或 归属订阅已不存在（孤儿不丢，并入自建）；再按 endpoint 协议拆出「组网」。
-  const manualAll = servers.filter((s) => !s.subscriptionId || !knownIds.has(s.subscriptionId));
+  const manualAll = real.filter((s) => !s.subscriptionId || !knownIds.has(s.subscriptionId));
   const nonEndpoint = manualAll.filter((s) => !isEndpointProtocol(s.protocol));
   const mesh = manualAll.filter((s) => isEndpointProtocol(s.protocol));
 
@@ -70,7 +74,7 @@ export function groupServersBySubscription(
   }
 
   for (const sub of subscriptions) {
-    const subServers = servers.filter((s) => s.subscriptionId === sub.id);
+    const subServers = real.filter((s) => s.subscriptionId === sub.id);
     if (subServers.length > 0 || options.includeEmptySubscriptions) {
       groups.push({ id: sub.id, name: sub.name, isManual: false, servers: subServers });
     }

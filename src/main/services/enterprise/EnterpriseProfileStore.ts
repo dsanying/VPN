@@ -81,8 +81,14 @@ export class EnterpriseProfileStore {
     const password = input.clearPassword
       ? undefined
       : input.password || (sameIdentity ? old?.password : undefined);
+    // 识别字段缺失（离线编辑既有配置，service 层用既有协议兜底进入）时，沿用已存登录选项并叠加本次显式输入——
+    // 否则一次离线改名会把 selections 清空，下次登录选项全丢。字段齐备时维持原校验路径（防网关选项漂移）。
     const selections: Record<string, string> = {};
     const choices = detected.fields?.filter((field) => field.choices?.length) ?? [];
+    if (choices.length === 0) {
+      if (sameIdentity) Object.assign(selections, old?.selections);
+      Object.assign(selections, input.selections);
+    }
     for (const field of choices) {
       const value =
         input.selections?.[field.name] ??

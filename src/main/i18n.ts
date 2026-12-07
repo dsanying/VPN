@@ -263,9 +263,9 @@ const MESSAGES = {
     fa: 'شبکه مش',
   },
   trayCustomNodes: {
-    'zh-CN': '自建节点',
-    'zh-TW': '自建節點',
-    'en-US': 'manual nodes',
+    'zh-CN': '手动添加',
+    'zh-TW': '手動添加',
+    'en-US': 'manually added',
     ru: 'Свои узлы',
     fa: 'گره‌های سفارشی',
   },

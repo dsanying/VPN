@@ -172,11 +172,11 @@ it('托盘节点名称复用测量地区，刷新和失效不改写原始名称'
     return collect(lastTemplate);
   };
   tm.updateFullTrayMenu({ ...baseData(true), servers, nodeRegions: { 'region-node': 'SG' } });
-  expect(labels().some((label) => label.startsWith('自建节点 / 🇸🇬 日本名称'))).toBe(true);
+  expect(labels().some((label) => label.startsWith('手动添加 / 🇸🇬 日本名称'))).toBe(true);
   tm.updateSpeedTestResults(new Map(), servers, { nodeRegions: { 'region-node': 'JP' } });
-  expect(labels().some((label) => label.startsWith('自建节点 / 🇯🇵 日本名称'))).toBe(true);
+  expect(labels().some((label) => label.startsWith('手动添加 / 🇯🇵 日本名称'))).toBe(true);
   tm.updateFullTrayMenu({ ...baseData(true), servers, nodeRegions: {} });
-  expect(labels().some((label) => label.startsWith('自建节点 / 🌐 日本名称'))).toBe(true);
+  expect(labels().some((label) => label.startsWith('手动添加 / 🌐 日本名称'))).toBe(true);
   expect(servers[0].name).toBe('日本名称');
 });
 

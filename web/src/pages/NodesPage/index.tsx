@@ -7,7 +7,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { useMeasurementClock } from '@/components/vpn/useMeasurementClock';
 import { NodeGroupNameModal, NodeGroupTable } from './NodeGroupTable';
 import './NodesPage.css';
-import { isSubscriptionNotice } from '@shared/subscription-notice';
 import {
   PlusOutlined,
   DownOutlined,
@@ -85,11 +84,10 @@ export default function NodesPage() {
   const nodeGroups = config?.nodeGroups ?? EMPTY_NODE_GROUPS;
   const groups = useMemo(
     () =>
-      groupServersBySubscription(
-        servers.filter((n) => !isSubscriptionNotice(n.name)),
-        subscriptions,
-        { includeEmptySubscriptions: true, nodeGroups }
-      ),
+      groupServersBySubscription(servers, subscriptions, {
+        includeEmptySubscriptions: true,
+        nodeGroups,
+      }),
     [servers, subscriptions, nodeGroups]
   );
   const source = group;
@@ -115,7 +113,6 @@ export default function NodesPage() {
     const query = search.toLowerCase();
     const filtered = sourceNodes.filter(
       (n) =>
-        !isSubscriptionNotice(n.name) &&
         `${n.name} ${n.address} ${n.protocol}`.toLowerCase().includes(query) &&
         (!protocol.length || protocol.includes(n.protocol)) &&
         (!region.length || region.includes(nodeRegionCode(details[n.id]) ?? 'unknown')) &&
@@ -326,19 +323,29 @@ export default function NodesPage() {
     >
       <ConfigBoundary>
         <PageStack className="vpn-nodes-page__stack" gap="control">
-          <NodeConnectionControls onAdd={() => {
-            setNode(undefined);
-            setSubscription(undefined);
-            setEditor('import');
-          }} />
+          <NodeConnectionControls
+            onAdd={() => {
+              setNode(undefined);
+              setSubscription(undefined);
+              setEditor('import');
+            }}
+          />
           {(() => {
             const routingItem = (
-              <Form.Item key="routing" label={t('common.vocab.routing')} data-query-control="operation">
+              <Form.Item
+                key="routing"
+                label={t('common.vocab.routing')}
+                data-query-control="operation"
+              >
                 <NodeRoutingControl />
               </Form.Item>
             );
             const sourceItem = (
-              <Form.Item key="source" label={t('common.vocab.source')} data-filter-field="node.subscriptionId">
+              <Form.Item
+                key="source"
+                label={t('common.vocab.source')}
+                data-filter-field="node.subscriptionId"
+              >
                 <FilterSelect
                   kind="enum"
                   aria-label={t('common.vocab.source')}
@@ -349,7 +356,11 @@ export default function NodesPage() {
               </Form.Item>
             );
             const searchItem = (
-              <Form.Item key="search" label={t('common.vocab.search')} data-filter-purpose="keyword">
+              <Form.Item
+                key="search"
+                label={t('common.vocab.search')}
+                data-filter-purpose="keyword"
+              >
                 <SearchInput
                   aria-label={t('common.vocab.search')}
                   allowClear
@@ -360,7 +371,11 @@ export default function NodesPage() {
               </Form.Item>
             );
             const protocolItem = (
-              <Form.Item key="protocol" label={t('common.vocab.protocol')} data-filter-field="node.protocol">
+              <Form.Item
+                key="protocol"
+                label={t('common.vocab.protocol')}
+                data-filter-field="node.protocol"
+              >
                 <FilterSelect
                   kind="enum"
                   aria-label={t('common.vocab.protocol')}
@@ -371,7 +386,11 @@ export default function NodesPage() {
               </Form.Item>
             );
             const regionItem = (
-              <Form.Item key="region" label={t('common.vocab.region')} data-filter-field="node.region">
+              <Form.Item
+                key="region"
+                label={t('common.vocab.region')}
+                data-filter-field="node.region"
+              >
                 <FilterSelect
                   kind="enum"
                   aria-label={t('common.vocab.region')}
@@ -383,7 +402,11 @@ export default function NodesPage() {
               </Form.Item>
             );
             const statusItem = (
-              <Form.Item key="status" label={t('common.vocab.status')} data-filter-field="node.availability">
+              <Form.Item
+                key="status"
+                label={t('common.vocab.status')}
+                data-filter-field="node.availability"
+              >
                 <FilterSelect
                   kind="enum"
                   aria-label={t('common.vocab.status')}
@@ -440,10 +463,7 @@ export default function NodesPage() {
                       onChange={(e) => setSearch(e.target.value)}
                     />
                   </div>
-                  <Button
-                    icon={<FilterOutlined aria-hidden />}
-                    onClick={() => setFilterOpen(true)}
-                  >
+                  <Button icon={<FilterOutlined aria-hidden />} onClick={() => setFilterOpen(true)}>
                     {t('common.vocab.filter')}
                     {activeFilters > 0 ? ` (${activeFilters})` : ''}
                   </Button>

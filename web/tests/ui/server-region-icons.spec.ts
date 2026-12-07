@@ -28,7 +28,7 @@ test('节点列表、分组选项、搜索和应用目标共用地区缓存，�
   const probesBefore = await page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'server:speedTest').length);
   const selector = page.getByRole('combobox', { name: '节点', exact: true });
   await selector.click();
-  await page.locator('.ant-cascader-menu-item').filter({ hasText: /^自建节点$/ }).click();
+  await page.locator('.ant-cascader-menu-item').filter({ hasText: /^手动添加$/ }).click();
   const known = page.locator('.ant-cascader-menu-item[title="日本名称的节点"]');
   await expect(known.getByRole('img', { name: '新加坡', exact: true })).toBeVisible();
   const unknown = page.locator('.ant-cascader-menu-item[title="未知节点"]');
@@ -39,13 +39,13 @@ test('节点列表、分组选项、搜索和应用目标共用地区缓存，�
   await expect(known.getByRole('img', { name: '日本', exact: true })).toBeVisible();
   await expect(item.getByRole('img', { name: '日本', exact: true })).toBeVisible();
   await selector.fill('日本名称');
-  const result = page.locator('.ant-cascader-menu-item').filter({ hasText: /自建节点.*日本名称/ });
+  const result = page.locator('.ant-cascader-menu-item').filter({ hasText: /手动添加.*日本名称/ });
   await expect(result.getByRole('img', { name: '日本', exact: true })).toBeVisible();
   await selector.press('Escape');
   await page.goto('/#/apps');
   await page.locator('tbody tr[data-row-key]').filter({hasText:'示例应用'}).getByRole('button',{name:'编辑',exact:true}).click();
   await page.getByRole('dialog').getByRole('combobox',{name:'指定节点',exact:true}).click();
-  await page.locator('.ant-cascader-menu-item').filter({ hasText: /^自建节点$/ }).click();
+  await page.locator('.ant-cascader-menu-item').filter({ hasText: /^手动添加$/ }).click();
   await expect(known.getByRole('img', { name: '日本', exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'server:speedTest').length)).toBe(probesBefore);
   await mock.expectNoUnexpectedRequests();

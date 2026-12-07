@@ -2392,7 +2392,7 @@ if (gotTheLock) {
       (level, message) => logManager.addLog(level, message, 'EnterpriseVpnService')
     );
     await enterpriseService.initialize();
-    registerEnterpriseHandlers(enterpriseService);
+    registerEnterpriseHandlers(enterpriseService, configManager);
     registerConfigHandlers(configManager);
     registerServerHandlers(protocolParser, configManager, logManager, (id) =>
       enterpriseService!.remove(id)

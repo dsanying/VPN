@@ -332,8 +332,8 @@ export class TrayManager implements ITrayManager {
         nodeGroups: data.nodeGroups,
       });
       if (groups.length <= 1) {
-        // 单一来源：平铺
-        sortNodes(data.servers).forEach((s) => serverSubmenu.push(buildServerItem(s)));
+        // 单一来源：平铺（用分组结果而非原始 servers——通知伪节点已在分组真值内剔除）
+        sortNodes(groups[0]?.servers ?? []).forEach((s) => serverSubmenu.push(buildServerItem(s)));
       } else {
         // 多来源：每个订阅/自建/组网一个子菜单（组内按当前排序策略）
         for (const g of groups) {

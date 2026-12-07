@@ -15,7 +15,10 @@ const ordinary = {
   address: 'example.com',
   port: 1080,
 };
-function setup(exitBeforeReady = false) {
+function setup(
+  exitBeforeReady = false,
+  read?: ConstructorParameters<typeof EnterpriseDiscovery>[0]
+) {
   const dir = mkdtempSync(join(tmpdir(), 'enterprise-adapters-'));
   const store = new EnterpriseProfileStore(join(dir, 'db'), new LocalSecretCodec(join(dir, 'key')));
   const gateway = 'https://example.com/';
@@ -53,7 +56,7 @@ function setup(exitBeforeReady = false) {
   const log = jest.fn();
   const service = new EnterpriseVpnService(
     store,
-    new EnterpriseDiscovery(),
+    new EnterpriseDiscovery(read),
     () => {
       const engine = {
         start: jest.fn(async (_p, _challenge, exit) => {
@@ -291,6 +294,78 @@ test('active tunnel checks refresh forwarding evidence without authentication or
     expect(f.engines[0].start).toHaveBeenCalledTimes(1);
     expect(f.engines[0].checkHealth).toHaveBeenCalledTimes(1);
     expect(f.engines[0].stop).not.toHaveBeenCalled();
+  } finally {
+    await f.close();
+  }
+});
+
+test('editing an in-use node stops its tunnel instead of refusing the edit', async () => {
+  // 识别在线：网关回包带 AnyConnect 证据 → detect 成功,编辑走正常路径
+  const f = setup(false, async () => ({ body: 'Cisco AnyConnect', headers: {} }));
+  try {
+    await f.service.initialize();
+    const c = f.getConfig();
+    c.customRules = [
+      {
+        id: 'route',
+        enabled: true,
+        type: 'domain',
+        values: ['private.example.com'],
+        action: 'proxy',
+        targetServerId: f.identity.id,
+      },
+    ];
+    expect(await f.service.prepare(c)).toBe(true);
+    expect(f.engines).toHaveLength(1);
+    // 编辑使用中的节点(改名)：不再抛「请先关闭代理」——停旧隧道、保存成功、配置内名字已更新
+    const saved = await f.service.save({
+      id: f.identity.id,
+      gateway: 'https://example.com/',
+      name: ' renamed ',
+      username: 'fictional',
+    });
+    expect(saved.name).toBe('renamed');
+    expect(f.engines[0].stop).toHaveBeenCalled();
+    const node = f.getConfig().servers.find((s) => s.id === f.identity.id);
+    expect(node?.name).toBe('renamed');
+  } finally {
+    await f.close();
+  }
+});
+
+test('offline edit with unchanged gateway keeps protocol and selections instead of failing', async () => {
+  // 识别离线：read 抛错 → detect 失败;网关未变 + 既有协议 → 改名仍成功,协议/登录选项不丢
+  const f = setup(false, async () => {
+    throw new Error('network unreachable');
+  });
+  try {
+    await f.service.initialize();
+    const saved = await f.service.save({
+      id: f.identity.id,
+      gateway: 'https://example.com/',
+      name: 'offline rename',
+      username: 'fictional',
+    });
+    expect(saved.name).toBe('offline rename');
+    expect(saved.protocol).toBe('anyconnect');
+    expect(saved.hasPassword).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
+test('offline detection for a changed or new gateway still refuses the save', async () => {
+  const f = setup(false, async () => {
+    throw new Error('network unreachable');
+  });
+  try {
+    await f.service.initialize();
+    await expect(
+      f.service.save({ id: f.identity.id, gateway: 'https://other.example.com/', name: 'x' })
+    ).rejects.toThrow();
+    await expect(
+      f.service.save({ gateway: 'https://new.example.com/', username: 'u' })
+    ).rejects.toThrow();
   } finally {
     await f.close();
   }
