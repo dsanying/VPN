@@ -41,7 +41,10 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
                 .thenCompose(ignored->host.bootstrap()).whenComplete((value,failure)->{
                     synchronized(this){
                         if(destroyed||!viewOwner.equals(lease)){host.releaseView(lease);call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
-                        if(failure==null)call.resolve(value);else call.reject("客户端初始化失败","BUSINESS_BOOTSTRAP_FAILED");
+                        if(failure==null)call.resolve(value);
+                        else{Throwable deepest=failure;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
+                            String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=failure.getMessage();
+                            call.reject(text==null||text.trim().isEmpty()?"客户端初始化失败":text,"BUSINESS_BOOTSTRAP_FAILED");}
                     }
                 });
         });
@@ -50,7 +53,10 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
         NativeBusinessHost host=business;
         if(host==null||destroyed){call.reject("客户端尚未初始化","BUSINESS_NOT_READY");return;}
         host.invoke(call.getData(),viewOwner).whenComplete((value,error)->{
-            if(error==null)call.resolve(value);else call.reject("客户端操作失败","BUSINESS_INVOKE_FAILED");
+            if(error==null)call.resolve(value);
+            else{Throwable deepest=error;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
+                String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=error.getMessage();
+                call.reject(text==null||text.trim().isEmpty()?"客户端操作失败":text,"BUSINESS_INVOKE_FAILED");}
         });
     }
     @PluginMethod public synchronized void clientDisconnect(PluginCall call){

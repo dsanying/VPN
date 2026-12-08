@@ -71,7 +71,16 @@ public final class ShadowVpnService extends VpnService implements PlatformInterf
                 journal.committed(requestedConfig, nodes);
                 NativeRuntime.applied(requestedConfig, nodes);
                 NativeRuntime.complete(true, null);
-            } catch (Exception error) { stopExplicitly(error.getMessage()); }
+            } catch (Exception error) {
+                // 失败消息不能为 null：complete(false, null) 会被渲染端当作「已正常停止」，
+                // 真实失败原因（配置/内核/隧道/磁盘）就此蒸发。取最深 cause 的可读消息。
+                Throwable deepest = error;
+                while (deepest.getCause() != null && deepest.getCause() != deepest) deepest = deepest.getCause();
+                String text = deepest.getMessage();
+                if (text == null || text.trim().isEmpty()) text = error.getMessage();
+                if (text == null || text.trim().isEmpty()) text = error.getClass().getSimpleName();
+                stopExplicitly(text);
+            }
         });
         return START_STICKY;
     }

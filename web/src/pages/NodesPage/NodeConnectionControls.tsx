@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
 import { ServerSelect } from '@/components/vpn/ServerSelect';
 import { actionColor } from '@/config/theme';
-import { tFragment } from '@/i18n';
 import { isSubscriptionNotice } from '@shared/subscription-notice';
 import { PoweroffOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { Stack, ViewSwitch, ResponsiveActions } from '@/components/client';
+import { Stack, ViewSwitch, ResponsiveActions, StatusTag } from '@/components/client';
 import { SubscriptionQuota } from '@/components/vpn/SubscriptionQuota';
 import { useAppStore } from '@/store/app-store';
 import { useSpeedTestStore } from '@/store/useSpeedTestStore';
@@ -64,21 +63,22 @@ export function NodeConnectionControls({ onAdd }: { onAdd: () => void }) {
           {choices.length ? (
             <Form layout="inline" className="ds-inline-control-form">
               <Form.Item label={t('vpn.defaultNode')}>
-                <ServerSelect
-                  aria-label={t('common.vocab.nodes')}
-                  value={
-                    isDirectSelection(config?.selectedServerId) ? null : config?.selectedServerId
-                  }
-                  placeholder={
-                    isDirectSelection(config?.selectedServerId)
-                      ? t('common.vocab.direct')
-                      : undefined
-                  }
-                  servers={choices}
-                  subscriptions={config?.subscriptions}
-                  nodeGroups={config?.nodeGroups}
-                  onChange={(id) => void change({ selectedServerId: id ?? null })}
-                />
+                <Stack direction="row" gap="control" align="center">
+                  <ServerSelect
+                    aria-label={t('common.vocab.nodes')}
+                    value={
+                      isDirectSelection(config?.selectedServerId) ? null : config?.selectedServerId
+                    }
+                    servers={choices}
+                    subscriptions={config?.subscriptions}
+                    nodeGroups={config?.nodeGroups}
+                    onChange={(id) => void change({ selectedServerId: id ?? null })}
+                  />
+                  {/* 直连哨兵不是「未选择」：选择器留空，但用标签如实显示当前出口是直连。 */}
+                  {isDirectSelection(config?.selectedServerId) ? (
+                    <StatusTag tone="neutral">{t('common.vocab.direct')}</StatusTag>
+                  ) : null}
+                </Stack>
               </Form.Item>
             </Form>
           ) : (
@@ -153,9 +153,10 @@ export function NodeRoutingControl() {
         }
       }}
       options={[
-        { value: 'smart', label: t('common.vocab.smartRouting') },
-        { value: 'global', label: t('common.vocab.globalProxy') },
-        { value: 'direct', label: t('common.vocab.direct') },
+        // 分流三态在 320px 窄屏必须完整可见：英文用短标签，避免 Segmented 裁切（几何门禁）。
+        { value: 'smart', label: t('vpn.routingSmart') },
+        { value: 'global', label: t('vpn.routingGlobal') },
+        { value: 'direct', label: t('vpn.routingDirect') },
       ]}
     />
   );

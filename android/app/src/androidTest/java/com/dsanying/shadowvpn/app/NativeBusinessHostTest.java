@@ -42,6 +42,23 @@ public final class NativeBusinessHostTest {
         assertTrue(host.invoke(new JSObject().put("channel","config:get"),renewed).get(30,TimeUnit.SECONDS).getBoolean("success",false));
         host.releaseView(renewed).get(10,TimeUnit.SECONDS);
     }
+    @Test public void startFailuresCarryTheActionableReasonNotOnlyACode() throws Exception {
+        // 回归：后台桥曾把一切失败折叠成「原生操作失败：<code>」，用户只看到 VPN_START_FAILED，
+        // 无法知道是缺少配置、未授权还是内核拒绝。失败消息必须带真实原因。
+        Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        NativeClientPrimitives owner=NativeClientPrimitives.get(context);
+        try {
+            owner.invoke("start",new JSObject()).get(10,TimeUnit.SECONDS);
+            fail("An empty launch must not report success");
+        } catch(java.util.concurrent.ExecutionException expected) {
+            Throwable failure=expected.getCause();
+            assertTrue(failure instanceof NativeCall.Failure);
+            String message=failure.getMessage();
+            assertTrue("code-specific but not code-only: "+message,message!=null&&message.contains("无效内核配置"));
+            assertTrue("real reason survives: "+message,message.contains("缺少有效内核配置"));
+            assertEquals("VPN_INVALID_CONFIG",((NativeCall.Failure)failure).code);
+        }
+    }
     @Test public void primitiveArraysPreserveStructuredPayloads() throws Exception {
         NativeCall call=new NativeCall(new JSObject("{\"topics\":[\"logs\"],\"candidates\":[{\"url\":\"https://example.com/update.apk\"}]}"));
         assertEquals("logs",call.getArray("topics").getString(0));

@@ -193,7 +193,7 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
       current = false;
       clearTimeout(timer);
     };
-  }, [source, sourceChanged, form, node, t]);
+  }, [source, sourceChanged, form, node, t, enterpriseSupported]);
   const [sessionBusy, setSessionBusy] = useState(false);
   const loginInitiated = useAppStore((s) => (node ? s.tailscaleLoginInitiated[node.id] : false));
   const sessionAction = async (

@@ -22,13 +22,21 @@ for(const theme of ['light','dark'])test(`current client density and combinable 
  await page.keyboard.press('Escape');
  await mock.expectNoUnexpectedRequests();
 });
-test('query conditions wrap without a toolbar scroll at a narrow client width',async({page})=>{
+test('query conditions stay usable without a toolbar scroll at a narrow client width',async({page})=>{
  await page.setViewportSize({width:360,height:850});
  await page.addInitScript(()=>localStorage.setItem('shadowvpn-lang','zh-CN'));
  const mock=await installDesktopMock(page);await page.goto('/#/nodes');
- await expect(page.getByRole('combobox',{name:'协议',exact:true})).toBeVisible();
- const geometry=await page.locator('.client-query').evaluateAll(forms=>forms.map(form=>({width:form.clientWidth,scroll:form.scrollWidth,right:form.getBoundingClientRect().right})));
- for(const row of geometry){expect(row.scroll).toBeLessThanOrEqual(row.width+1);expect(row.right).toBeLessThanOrEqual(360);}
+ // 360px 属手机档(<576):枚举筛选收入抽屉，页面本身不得横向滚动。
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+ await page.getByRole('button',{name:'筛选',exact:true}).click();
+ const protocol=page.getByRole('combobox',{name:'协议',exact:true});
+ await expect(protocol).toBeVisible();
+ await protocol.click();
+ await expect(page.getByRole('option',{name:'WIREGUARD',exact:true})).toBeVisible();
+ const drawer=page.getByRole('dialog',{name:'筛选'});
+ const box=(await drawer.boundingBox())!;
+ expect(box.x).toBeGreaterThanOrEqual(-1);
+ expect(box.x+box.width).toBeLessThanOrEqual(361);
  await mock.expectNoUnexpectedRequests();
 });
 test('actual connection table aligns headers and independent long values scroll both ways',async({page})=>{

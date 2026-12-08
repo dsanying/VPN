@@ -398,63 +398,58 @@ export class WindowsSystemProxy extends SystemProxyBase {
     }
   }
 
+  /**
+   * 读取当前系统代理。查询失败**如实上抛**（不返回 enabled:false）：调用方各自 catch
+   * （index 记日志、Diagnostic/ProxyManager 映 null）。否则清理逻辑会把「查不出」当「无残留」，
+   * 跳过真实代理残留。
+   */
   async getProxyStatus(): Promise<SystemProxyStatus> {
+    // ProxyOverride 捕获须在 enabled 判断前:代理关闭但用户留有 bypass 配置时,
+    // enable 覆写后同样需要还原(否则用户配置永久丢失)。
+    let bypass: string | undefined;
     try {
-      // ProxyOverride 捕获须在 enabled 判断前:代理关闭但用户留有 bypass 配置时,
-      // enable 覆写后同样需要还原(否则用户配置永久丢失)。
-      let bypass: string | undefined;
-      try {
-        const overrideResult = await execAsync(
-          `"${this.regExe}" query "${this.regPath}" /v ProxyOverride`
-        );
-        const overrideMatch = overrideResult.stdout.match(/ProxyOverride\s+REG_SZ\s+(.+)/);
-        if (overrideMatch) bypass = overrideMatch[1].trim();
-      } catch {
-        /* ProxyOverride 不存在或读取失败 → 快照不含 bypass,恢复时不触碰 */
-      }
-
-      const enableResult = await execAsync(
-        `"${this.regExe}" query "${this.regPath}" /v ProxyEnable`
+      const overrideResult = await execAsync(
+        `"${this.regExe}" query "${this.regPath}" /v ProxyOverride`
       );
-      const enabled = enableResult.stdout.includes('0x1');
+      const overrideMatch = overrideResult.stdout.match(/ProxyOverride\s+REG_SZ\s+(.+)/);
+      if (overrideMatch) bypass = overrideMatch[1].trim();
+    } catch {
+      /* ProxyOverride 不存在或读取失败 → 快照不含 bypass,恢复时不触碰 */
+    }
 
-      if (!enabled) {
-        return bypass !== undefined ? { enabled: false, bypass } : { enabled: false };
-      }
+    const enableResult = await execAsync(`"${this.regExe}" query "${this.regPath}" /v ProxyEnable`);
+    const enabled = enableResult.stdout.includes('0x1');
 
-      const serverResult = await execAsync(
-        `"${this.regExe}" query "${this.regPath}" /v ProxyServer`
-      );
-      const proxyServerMatch = serverResult.stdout.match(/ProxyServer\s+REG_SZ\s+(.+)/);
+    if (!enabled) {
+      return bypass !== undefined ? { enabled: false, bypass } : { enabled: false };
+    }
 
-      if (!proxyServerMatch) {
-        return { enabled: true };
-      }
+    const serverResult = await execAsync(`"${this.regExe}" query "${this.regPath}" /v ProxyServer`);
+    const proxyServerMatch = serverResult.stdout.match(/ProxyServer\s+REG_SZ\s+(.+)/);
 
-      const proxyServer = proxyServerMatch[1].trim();
-      const status: SystemProxyStatus = {
-        enabled: true,
-        ...(bypass !== undefined ? { bypass } : {}),
-      };
+    if (!proxyServerMatch) {
+      return { enabled: true };
+    }
 
-      // 格式: http=127.0.0.1:8080;https=127.0.0.1:8080;socks=127.0.0.1:1080
-      const parts = proxyServer.split(';');
-      for (const part of parts) {
-        const [protocol, address] = part.split('=');
-        if (protocol && address) {
-          const key = `${protocol.toLowerCase()}Proxy` as keyof SystemProxyStatus;
-          if (key === 'httpProxy' || key === 'httpsProxy' || key === 'socksProxy') {
-            status[key] = address;
-          }
+    const proxyServer = proxyServerMatch[1].trim();
+    const status: SystemProxyStatus = {
+      enabled: true,
+      ...(bypass !== undefined ? { bypass } : {}),
+    };
+
+    // 格式: http=127.0.0.1:8080;https=127.0.0.1:8080;socks=127.0.0.1:1080
+    const parts = proxyServer.split(';');
+    for (const part of parts) {
+      const [protocol, address] = part.split('=');
+      if (protocol && address) {
+        const key = `${protocol.toLowerCase()}Proxy` as keyof SystemProxyStatus;
+        if (key === 'httpProxy' || key === 'httpsProxy' || key === 'socksProxy') {
+          status[key] = address;
         }
       }
-
-      return status;
-    } catch (error) {
-      // 查询失败不假阴「enabled:false」——如实上抛,由调用方各自的 catch 处理(index 记日志、
-      // Diagnostic/ProxyManager 映 null)。否则清理逻辑会把「查不出」当「无残留」,跳过真实代理残留。
-      throw error;
     }
+
+    return status;
   }
 
   private async restoreProxySettings(settings: SystemProxyStatus): Promise<void> {

@@ -551,6 +551,7 @@ export function NodeGroupTable({
           <Table<GroupRow>
             rowKey="id"
             dataSource={rows}
+            order="given"
             pagination={buildTablePagination()}
             sortable={{
               handleLabel: t('vpn.groupReorder'),

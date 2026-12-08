@@ -2,6 +2,7 @@ import { nodeAvailabilityLabel } from '@/components/vpn/nodeAvailabilityLabel';
 import { RegionIcon } from '@/components/vpn/NodeRegionIcon';
 import { NODE_PROTOCOLS } from '@shared/protocol-catalog';
 import { nodeRegionCode } from '@shared/node-identity';
+import { countryCodeFromText } from '@shared/country';
 import { cachedNodeAvailability } from '@/components/vpn/cachedNodeAvailability';
 import { useShallow } from 'zustand/react/shallow';
 import { useMeasurementClock } from '@/components/vpn/useMeasurementClock';
@@ -116,7 +117,7 @@ export default function NodesPage() {
       (n) =>
         `${n.name} ${n.address} ${n.protocol}`.toLowerCase().includes(query) &&
         (!protocol.length || protocol.includes(n.protocol)) &&
-        (!region.length || region.includes(nodeRegionCode(details[n.id]) ?? 'unknown')) &&
+        (!region.length || region.includes(nodeRegionCode(details[n.id]) ?? countryCodeFromText(n.name) ?? 'unknown')) &&
         (!availability.length ||
           availability.includes(cachedNodeAvailability(availabilityContext, n.id, time)))
     );
@@ -159,7 +160,7 @@ export default function NodesPage() {
   );
   const regionOptions = useMemo(
     () =>
-      [...new Set(servers.map((n) => nodeRegionCode(details[n.id]) ?? 'unknown'))].map((value) => {
+      [...new Set(servers.map((n) => nodeRegionCode(details[n.id]) ?? countryCodeFromText(n.name) ?? 'unknown'))].map((value) => {
         const name =
           value === 'unknown'
             ? t('common.vocab.unidentified')
@@ -502,6 +503,7 @@ export default function NodesPage() {
           >
             <NodeList
               nodes={ordered}
+              compact={compact}
               suppressGroup={source.length === 1}
               selected={config?.selectedServerId ?? null}
               testing={actions.testing}

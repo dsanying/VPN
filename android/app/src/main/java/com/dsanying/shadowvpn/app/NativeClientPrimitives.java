@@ -122,10 +122,19 @@ final class NativeClientPrimitives implements AutoCloseable {
             delegateForeground(call,"openExternal");
         }catch(Exception error){call.reject("无法打开网站","OPEN_EXTERNAL_FAILED",error);}
     }
+    /** 用户可见原因：异常消息优先，绝不把「哪里失败」折叠成一句泛化文案。 */
+    private static String message(Throwable error){
+        if(error==null)return "未知错误";
+        Throwable deepest=error;
+        while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
+        String text=deepest.getMessage();
+        if(text==null||text.trim().isEmpty())text=error.getMessage();
+        return text==null||text.trim().isEmpty()?error.getClass().getSimpleName():text;
+    }
     private void start(NativeCall call) {
-        try{requireConfig(call);}catch(Exception error){call.reject("无效内核配置","VPN_INVALID_CONFIG",error);return;}
+        try{requireConfig(call);}catch(Exception error){call.reject("无效内核配置："+message(error),"VPN_INVALID_CONFIG",error);return;}
         final boolean wasRunning=NativeRuntime.status().getBoolean("running",false);
-        try{NativeRuntime.begin().whenComplete((state,error)->{if(error==null)call.resolve(state);else call.reject("无法启动VPN","VPN_START_FAILED",error);});}
+        try{NativeRuntime.begin().whenComplete((state,error)->{if(error==null)call.resolve(state);else call.reject(message(error),"VPN_START_FAILED",error);});}
         catch(Exception error){call.reject("已有VPN操作正在执行","VPN_BUSY",error);return;}
         try{
             if(VpnService.prepare(context)==null)startAuthorized(call,wasRunning);
@@ -134,7 +143,7 @@ final class NativeClientPrimitives implements AutoCloseable {
                     NativeRuntime.complete(wasRunning,"未获得VPN授权");
                 else startAuthorized(call,wasRunning);
             });
-        }catch(Exception error){NativeRuntime.complete(wasRunning,"无法请求VPN授权");}
+        }catch(Exception error){NativeRuntime.complete(wasRunning,"无法请求VPN授权："+message(error));}
     }
     private void startAuthorized(NativeCall call,boolean wasRunning){
         worker.execute(()->{
@@ -143,7 +152,7 @@ final class NativeClientPrimitives implements AutoCloseable {
                 String token=launch.stage(config,call.getObject("nodes"));
                 try{ContextCompat.startForegroundService(context,new Intent(context,ShadowVpnService.class).putExtra(ShadowVpnService.EXTRA_REQUEST,token));}
                 catch(Exception error){launch.cancel(token);throw error;}
-            }catch(Exception error){NativeRuntime.complete(wasRunning,"无法启动VPN服务");}
+            }catch(Exception error){NativeRuntime.complete(wasRunning,"无法启动VPN服务："+message(error));}
         });
     }
     public void listApplications(NativeCall call) {

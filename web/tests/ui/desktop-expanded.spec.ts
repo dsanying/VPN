@@ -26,12 +26,12 @@ test('网站连通性直接挂载，滚动即可看完整结果，无展开按�
 
 test('订阅使用后台自动策略，保存不写废弃字段', async ({ page }) => {
   const mock = await prepare(page);
-  await page.goto('/#/nodes?add=subscription');
+  // 统一入口：?add=import 打开智能识别抽屉，裸订阅 URL 会被识别为订阅并保存。
+  await page.goto('/#/nodes?add=import');
   const drawer = page.getByRole('dialog');
   const switches = drawer.getByRole('switch');
   await expect(switches).toHaveCount(0);
-  await drawer.getByLabel('名称', { exact: true }).fill('示例订阅');
-  await drawer.getByLabel('订阅地址', { exact: true }).fill('https://example.com/subscription');
+  await drawer.getByLabel('链接或配置内容', { exact: true }).fill('https://example.com/subscription');
   await noDisclosure(page);
   await drawer.getByRole('button', { name: /保存$/ }).click();
   await expect(drawer).not.toBeVisible();

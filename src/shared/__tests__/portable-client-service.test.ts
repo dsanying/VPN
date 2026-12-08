@@ -137,3 +137,14 @@ test('subscription add/update follow the renderer contract: payload is wrapped i
     (await f.repository.read()).subscriptions?.find((item) => item.id === stored?.id)?.name
   ).toBe('renamed');
 });
+
+test('native start failure keeps its actionable reason for the UI', async () => {
+  const f = fixture();
+  f.native.start.mockRejectedValueOnce(new Error('无法启动VPN服务：配置必须包含 TUN 入站'));
+  const result = await f.service.invoke(C.PROXY_START, { proxyMode: 'global' });
+  // 渲染端 toast 直接展示 error：原生失败原因不能被折叠成泛化码。
+  expect(result).toMatchObject({
+    success: false,
+    error: '无法启动VPN服务：配置必须包含 TUN 入站',
+  });
+});

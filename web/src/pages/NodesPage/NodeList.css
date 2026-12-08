@@ -49,13 +49,15 @@
 .vpn-node-list__footer { display: flex; align-items: center; gap: var(--ds-space-8); min-width: 0; }
 .vpn-node-list__footer .ant-tag {
   margin: 0;
-  flex: none;
+  flex: 0 1 auto;
   font-size: var(--ds-font-size-xs);
   line-height: 16px;
   padding-inline: 4px;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 不用省略号：来源名要么完整显示、要么按词换行（卡片网格等高，换行只抬高整行）；
+     省略号会让「手动添加/订阅名」永远看不全，几何门禁也禁止 text-overflow:ellipsis。 */
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .vpn-node-list__source { color: var(--ds-color-text-tertiary); }
 .vpn-node-list__lat { flex: none; display: flex; align-items: center; min-width: 0; margin-inline-start: auto; }
@@ -81,3 +83,33 @@
 .vpn-node-list__item[data-selected="true"] .vpn-node-list__ops { background: var(--ds-color-primary-surface); }
 .vpn-node-list__item:hover .vpn-node-list__ops,
 .vpn-node-list__item:focus-within .vpn-node-list__ops { opacity: 1; }
+
+/* 手机档：单列单行。两列网格在 390px 下每卡仅 ~180px，名字被挤断；
+   且操作按钮靠 hover 显示——触屏没有 hover，等于用户无法测速/删除/编辑。 */
+.vpn-node-list--compact { grid-template-columns: 1fr; grid-auto-rows: auto; }
+.vpn-node-list--compact .vpn-node-list__item { align-items: stretch; }
+.vpn-node-list--compact .vpn-node-list__card {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ds-space-8);
+  min-height: 48px;
+  padding-inline-end: var(--ds-space-8);
+}
+.vpn-node-list--compact .vpn-node-list__identity { flex: 1 1 auto; }
+/* 名称不用省略号：320px 极窄屏允许折行（仍是「一个节点一行」），390px 通常单行。 */
+.vpn-node-list--compact .vpn-node-list__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.vpn-node-list--compact .vpn-node-list__lat { margin-inline-start: auto; }
+/* 触屏常显：操作区不再依赖 hover/focus-within。 */
+.vpn-node-list--compact .vpn-node-list__ops {
+  position: static;
+  opacity: 1;
+  align-items: center;
+  flex: none;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}

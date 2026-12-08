@@ -175,7 +175,10 @@ final class NativeBusinessHost implements AutoCloseable {
                         operation.whenComplete((value,error)->{
                             JSObject reply=new JSObject();reply.put("kind","reply");reply.put("id",id);
                             if(error==null)reply.put("value",value==null?JSONObject.NULL:value);
-                            else{JSObject failure=new JSObject();String code=error instanceof NativeCall.Failure?((NativeCall.Failure)error).code:"NATIVE_OPERATION_FAILED";failure.put("code",code);failure.put("message","原生操作失败："+code);reply.put("error",failure);}
+                            else{JSObject failure=new JSObject();String code=error instanceof NativeCall.Failure?((NativeCall.Failure)error).code:"NATIVE_OPERATION_FAILED";
+                                // 真实原因必须过桥：业务运行时把 error.message 原样交给渲染端 toast。
+                                String detail=error instanceof NativeCall.Failure?((NativeCall.Failure)error).diagnostic():(error.getMessage()!=null&&!error.getMessage().trim().isEmpty()?error.getMessage():"原生操作失败");
+                                failure.put("code",code);failure.put("message",detail);reply.put("error",failure);}
                             deliver(reply);
                         });break;
                     }

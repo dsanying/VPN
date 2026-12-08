@@ -472,6 +472,12 @@
     "speedTestInProgress": "测速进行中，请等待完成",
     "subscriptionNodeEditWarning": "此节点由订阅同步维护：此处的修改会在下次订阅同步时被覆盖。如需长期调整，请用「另存为手动节点」。",
     "tailscaleLoginAfterSave": "保存节点后即可在此登录 Tailscale 账号。",
-    "noValidDefaultNode": "默认节点不可用，请选择一个目标节点"
+    "noValidDefaultNode": "默认节点不可用，请选择一个目标节点",
+    "regionInferredHint": "根据节点名称推断的地区（尚未实测出口 IP）",
+    "selectNode": "选择节点",
+    "noMatchingNodes": "没有匹配的节点",
+    "routingSmart": "智能分流",
+    "routingGlobal": "全部代理",
+    "routingDirect": "直连"
   }
 }

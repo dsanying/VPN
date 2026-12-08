@@ -1,22 +1,25 @@
 import { expect, test, registerExpectedConsoleReport } from './console-guard';
 import { installDesktopMock } from './desktop-mock';
 
-test('订阅自动识别显示完整协议数量，无手动协议下拉', async ({ page }) => {
+test('订阅链接经智能导入自动识别，无手动协议下拉', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
   const mock = await installDesktopMock(page);
   await page.goto('/#/nodes/groups');
   await page.getByRole('button', { name: '添加', exact: true }).click();
-  await page.getByRole('menuitem').filter({ hasText: '订阅' }).click();
+  // 统一入口后不再有「订阅」单独菜单：订阅链接与分享链接都走「添加订阅或节点」智能识别。
+  await page.getByRole('menuitem', { name: '添加订阅或节点', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('通过代理更新',{exact:true})).toHaveCount(0);
-  await expect(dialog.getByText('请求标识',{exact:true})).toHaveCount(0);
-  await dialog.getByLabel('订阅地址', { exact: true }).fill('https://example.com/subscription');
-  await expect(dialog.getByRole('status')).toHaveText('VLESS × 1');
-  const count = () => page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'subscription:preview').length);
-  expect(await count()).toBe(1);
+  await expect(dialog.getByText('通过代理更新', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('请求标识', { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('combobox')).toHaveCount(0);
-  expect(await count()).toBe(1);
-  await expect(dialog.locator('[placeholder]')).toHaveCount(0);
+  await dialog.getByLabel('链接或配置内容', { exact: true }).fill('https://example.com/subscription');
+  const parsed = () => page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'localImport:parse').length);
+  const added = () => page.evaluate(() => (window as any).desktopTest.calls.filter((call: any) => call.channel === 'subscription:add').length);
+  await dialog.getByRole('button', { name: /保存$/ }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(await parsed()).toBe(1);
+  expect(await added()).toBe(1);
+  await expect(page.locator('[placeholder]')).toHaveCount(0);
   await mock.expectNoUnexpectedRequests();
 });
 
@@ -25,13 +28,14 @@ test('单节点自动识别填充完整字段，说明位于标题问号', async
   const mock = await installDesktopMock(page);
   await page.goto('/#/nodes/groups');
   await page.getByRole('button', { name: '添加', exact: true }).click();
-  await page.getByRole('menuitem').filter({ hasText: '添加节点' }).click();
+  // 「添加节点组」也包含「添加节点」子串：必须精确匹配，避免 strict mode 双命中。
+  await page.getByRole('menuitem', { name: '添加节点', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: /协议/ })).toHaveCount(0);
   await dialog.getByLabel('节点链接或配置', { exact: true }).fill('vless://00000000-0000-4000-8000-000000000001@example.com:443?type=ws&security=tls#node');
   await expect(dialog.getByText('VLESS', {exact:true})).toBeVisible();
   await expect(dialog.getByText('WebSocket', {exact:true})).toBeVisible();
-  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: /协议/ })).toHaveCount(0);
   await expect(dialog.getByRole('textbox', { name: '* 地址', exact: true })).toHaveValue('example.com');
   await expect(dialog.locator('[placeholder]')).toHaveCount(0);
   await expect(dialog.getByText('只在需要修改未列出的协议字段时使用。密钥不会被省略。', { exact: true })).toHaveCount(0);

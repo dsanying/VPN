@@ -14,8 +14,23 @@ import { formatDateTime } from '@/utils/dateTime';
 export function NodeRegionIcon({ nodeId }: { nodeId: string }) {
   const { t, i18n } = useTranslation();
   const time = useMeasurementClock();
-  const { code, name, evidence, detail } = useNodeRegion(nodeId);
-  if (!evidence) return <RegionIcon code={code} name={name} help={t(detail?.gateway?.reason === 'non-public-address' ? 'vpn.regionPrivateHint' : 'vpn.regionUnknownHint')} />;
+  const { code, name, evidence, detail, inferred } = useNodeRegion(nodeId);
+  if (!evidence)
+    return (
+      <RegionIcon
+        code={code}
+        name={name}
+        help={
+          inferred
+            ? t('vpn.regionInferredHint')
+            : t(
+                detail?.gateway?.reason === 'non-public-address'
+                  ? 'vpn.regionPrivateHint'
+                  : 'vpn.regionUnknownHint'
+              )
+        }
+      />
+    );
   const describe = (source: 'exit' | 'gateway', value: NonNullable<typeof detail>['exit']) => value && [
     t(source === 'exit' ? 'vpn.exitRegion' : 'vpn.gatewayRegion'),
     value.countryCode ? regionDisplayName(i18n.language, value.countryCode) : t('common.vocab.unidentified'),

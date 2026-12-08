@@ -1,11 +1,13 @@
-import { Cascader } from 'antd';
+import { Button, Cascader, Drawer, Grid, Input } from 'antd';
+import { DownOutlined, SearchOutlined } from '@ant-design/icons';
 import { NodeAvailability } from './NodeAvailability';
 import { Stack } from '@/components/client';
 import { NodeIdentity } from './NodeIdentity';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { groupServersBySubscription } from '@shared/server-grouping';
 import type { NodeGroupConfig, ServerConfig, SubscriptionConfig } from '@shared/types';
+import './ServerSelect.css';
 
 type ServerSelectProps = {
   servers: ServerConfig[];
@@ -14,7 +16,6 @@ type ServerSelectProps = {
   value?: string | null;
   onChange?: (id: string | undefined) => void;
   disabled?: boolean;
-  placeholder?: string;
   'aria-label'?: string;
 };
 
@@ -26,10 +27,14 @@ export function ServerSelect({
   value,
   onChange,
   disabled,
-  placeholder,
   'aria-label': label,
 }: ServerSelectProps) {
   const { t } = useTranslation();
+  // 手机档(<576px)不用级联弹层：多列弹层在窄屏必然溢出视口（第二列被裁切），
+  // 且触屏没有 hover 展开提示。改用底部抽屉 + 搜索 + 分组列表。
+  const compact = Grid.useBreakpoint().sm === false;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const options = useMemo(
     () =>
       groupServersBySubscription(servers, subscriptions, { nodeGroups }).map((group) => ({
@@ -57,11 +62,117 @@ export function ServerSelect({
     () => (groupValue && value ? [groupValue, value] : undefined),
     [groupValue, value]
   );
+  if (compact) {
+    const selectedNode = value ? options.flatMap((option) => option.children).find((node) => node.value === value) : undefined;
+    const selectedGroup = selectedNode
+      ? options.find((option) => option.children.some((node) => node.value === value))
+      : undefined;
+    const needle = query.trim().toLocaleLowerCase();
+    const visible = options
+      .map((option) => ({
+        ...option,
+        children: needle
+          ? option.children.filter((node) => String(node.label).toLocaleLowerCase().includes(needle))
+          : option.children,
+      }))
+      .filter((option) => option.children.length > 0);
+    const close = () => {
+      setPickerOpen(false);
+      setQuery('');
+    };
+    return (
+      <>
+        {/* 表单字段触发器（不是动作按钮）：用原生 button + combobox 语义，
+            避免动作按钮必须带图标的设计约束，同时保留键盘可达性。 */}
+        <button
+          type="button"
+          className="vpn-server-select__trigger"
+          disabled={disabled}
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={pickerOpen}
+          onClick={() => setPickerOpen(true)}
+        >
+          {selectedNode ? (
+            <Stack direction="row" gap="control" align="center">
+              <NodeIdentity
+                nodeId={String(selectedNode.value)}
+                name={String(selectedNode.label)}
+                groupName={String(selectedGroup?.label ?? '')}
+              />
+              <NodeAvailability nodeId={String(selectedNode.value)} />
+            </Stack>
+          ) : (
+            <span className="vpn-server-select__placeholder">{t('vpn.selectNode')}</span>
+          )}
+          <DownOutlined aria-hidden className="vpn-server-select__arrow" />
+        </button>
+        <Drawer
+          open={pickerOpen}
+          onClose={close}
+          placement="bottom"
+          size="78%"
+          title={label ?? t('vpn.selectNode')}
+          className="vpn-server-select__drawer"
+        >
+          <Input
+            allowClear
+            prefix={<SearchOutlined aria-hidden />}
+            aria-label={t('vpn.searchHint')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {value ? (
+            <Button
+              type="text"
+              className="vpn-server-select__clear"
+              onClick={() => {
+                onChange?.(undefined);
+                close();
+              }}
+            >
+              {t('common.actions.clear')}
+            </Button>
+          ) : null}
+          <div className="vpn-server-select__groups">
+            {visible.length ? (
+              visible.map((option) => (
+                <section key={option.value} className="vpn-server-select__group">
+                  <h4 className="vpn-server-select__group-title">{String(option.label)}</h4>
+                  {option.children.map((node) => (
+                    <button
+                      key={node.value}
+                      type="button"
+                      className="vpn-server-select__option"
+                      data-selected={node.value === value}
+                      aria-pressed={node.value === value}
+                      onClick={() => {
+                        onChange?.(String(node.value));
+                        close();
+                      }}
+                    >
+                      <NodeIdentity
+                        nodeId={String(node.value)}
+                        name={String(node.label)}
+                        groupName=""
+                      />
+                      <NodeAvailability nodeId={String(node.value)} />
+                    </button>
+                  ))}
+                </section>
+              ))
+            ) : (
+              <p className="vpn-server-select__empty">{t('vpn.noMatchingNodes')}</p>
+            )}
+          </div>
+        </Drawer>
+      </>
+    );
+  }
   return (
     <Cascader
       aria-label={label}
       disabled={disabled}
-      placeholder={placeholder}
       allowClear
       options={options}
       value={selectedPath}

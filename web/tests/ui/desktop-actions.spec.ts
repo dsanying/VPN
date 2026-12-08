@@ -495,8 +495,12 @@ test('代理延迟常驻卡片，入口延迟降级为提示，实际备用目�
   await expect(
     page.locator('[data-slot="proxy"]').getByText('92 ms', { exact: true })
   ).toBeVisible();
-  // 入口延迟不再是独立槽位（d0a9873 卡片重构），以 tooltip 形式挂在代理延迟上。
-  await expect(page.locator('[data-slot="proxy"]')).toHaveAttribute('title', /^入口延迟 52 ms/);
+  // 入口延迟不再是独立槽位（d0a9873 卡片重构），以 tooltip 形式挂在代理延迟上；
+  // tooltip 首行显式标注主数值是「代理延迟」，避免与入口延迟被误读成同一测量。
+  await expect(page.locator('[data-slot="proxy"]')).toHaveAttribute(
+    'title',
+    /^代理延迟 92ms\n入口延迟 52 ms/
+  );
   await expect(page.locator('[data-slot="proxy"] [title="cp.cloudflare.com"]')).toBeAttached();
   await mock.expectNoUnexpectedRequests();
 });
@@ -858,7 +862,7 @@ test('入口状态区分直测受限与 UDP，不将二者当成代理失败', a
     // 入口结论挂在代理延迟单元格的 tooltip 上，不再作为独立文本展示。
     await expect(
       page.locator('.vpn-node-list > li').first().locator('[data-slot="proxy"]')
-    ).toHaveAttribute('title', new RegExp(`^入口延迟 ${text}`));
+    ).toHaveAttribute('title', new RegExp(`^代理延迟 92ms\\n入口延迟 ${text}`));
     await expect(page.getByText('92 ms', { exact: true })).toBeVisible();
   }
   await mock.expectNoUnexpectedRequests();

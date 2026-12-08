@@ -1,0 +1,104 @@
+/* 手机档节点选择器：触发按钮 + 底部抽屉。级联弹层在窄屏会溢出视口，故 <576px 不用。 */
+.vpn-server-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ds-space-8);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ds-control-height);
+  height: auto;
+  padding-inline: var(--ds-space-12);
+  text-align: start;
+  white-space: normal;
+  font: inherit;
+  color: inherit;
+  background: var(--ds-color-surface);
+  border: 1px solid var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-md);
+  cursor: pointer;
+}
+.vpn-server-select__trigger:disabled {
+  color: var(--ds-color-text-disabled);
+  cursor: not-allowed;
+}
+.vpn-server-select__trigger:hover:not(:disabled) {
+  border-color: var(--ds-color-primary-border);
+}
+.vpn-server-select__trigger > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.vpn-server-select__placeholder {
+  color: var(--ds-color-text-tertiary);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vpn-server-select__arrow {
+  flex: none;
+  color: var(--ds-color-text-tertiary);
+}
+.vpn-server-select__drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-8);
+  min-height: 0;
+  overflow: hidden;
+}
+.vpn-server-select__clear {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.vpn-server-select__groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-12);
+  padding-bottom: var(--ds-space-16);
+}
+.vpn-server-select__group-title {
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-font-size-xs);
+  font-weight: 600;
+  color: var(--ds-color-text-tertiary);
+}
+.vpn-server-select__option {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  width: 100%;
+  min-width: 0;
+  padding: var(--ds-space-8) var(--ds-space-12);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.vpn-server-select__option:hover,
+.vpn-server-select__option:focus-visible {
+  background: var(--ds-color-surface-muted);
+}
+.vpn-server-select__option[data-selected='true'] {
+  border-color: var(--ds-color-primary-border);
+  background: var(--ds-color-primary-surface);
+}
+.vpn-server-select__option > .ds-node-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* 不截断节点名：抽屉有整行宽度，长名按词换行。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.vpn-server-select__empty {
+  margin: 0;
+  padding: var(--ds-space-16) 0;
+  color: var(--ds-color-text-tertiary);
+  text-align: center;
+}

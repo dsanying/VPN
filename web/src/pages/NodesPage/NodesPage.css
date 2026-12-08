@@ -7,7 +7,9 @@
 }
 /* 默认节点行右侧的所选组剩余/总量：贴行尾，窄屏换行时独占一行靠左读起来更顺。 */
 .vpn-nodes-page .vpn-nodes-controls__quota { margin-left: auto; }
-.vpn-nodes-page .vpn-nodes-controls__quota .ds-subscription-quota { min-width: 200px; }
+/* 配额在控制行内自适应：200px 硬下限会把整行挤成两行，440px 高度下把节点列表压到 37px
+   并让页面本身出现 11px 滚动（列表本应独立滚动、控制区固定）。配额是次要信息，允许收窄。 */
+.vpn-nodes-page .vpn-nodes-controls__quota .ds-subscription-quota { min-width: 0; }
 .vpn-nodes-page .vpn-nodes-controls__quota .ds-subscription-quota__values {
   font-size: var(--ds-font-size-xs);
   color: var(--ds-color-text-secondary);
@@ -90,4 +92,12 @@
 .vpn-group-card__reorder {
   display: inline-flex;
   gap: var(--ds-space-4);
+}
+
+/* 极矮窗口(≤520px，如分屏/小笔记本)：收紧纵向间距而非折叠内容——
+   否则「控制卡 + 查询条 + 列表 min-height」会把页面本身顶出滚动条，而设计契约是列表独立滚动、控制区固定。 */
+@media (max-height: 520px) {
+  .vpn-nodes-page.client-page-contained { padding-block: 8px; }
+  .vpn-nodes-page .vpn-nodes-page__stack { gap: var(--ds-space-4); }
+  .vpn-nodes-page .ant-card-small > .ant-card-body { padding-block: 8px; }
 }

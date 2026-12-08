@@ -107,7 +107,7 @@
       "ipv6": "IPv6",
       "language": "language",
       "logs": "logs",
-      "manualNodes": "manually added",
+      "manualNodes": "Manual",
       "matchRules": "match rules",
       "maximize": "maximize",
       "menu": "menu",
@@ -472,6 +472,12 @@
     "speedTestInProgress": "A speed test is already running",
     "subscriptionNodeEditWarning": "This node is maintained by subscription sync: edits here are overwritten on the next sync. Use \"Save as manual copy\" for lasting changes.",
     "tailscaleLoginAfterSave": "Save this node first, then sign in to Tailscale here.",
-    "noValidDefaultNode": "The default node is unavailable; select a target node"
+    "noValidDefaultNode": "The default node is unavailable; select a target node",
+    "regionInferredHint": "Region inferred from the node name (exit IP not measured yet)",
+    "selectNode": "Select a node",
+    "noMatchingNodes": "No matching nodes",
+    "routingSmart": "Smart",
+    "routingGlobal": "Global",
+    "routingDirect": "Direct"
   }
 }

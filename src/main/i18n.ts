@@ -272,7 +272,7 @@ const MESSAGES = {
   trayCustomNodes: {
     'zh-CN': '手动添加',
     'zh-TW': '手動添加',
-    'en-US': 'manually added',
+    'en-US': 'Manual',
     ru: 'Свои узлы',
     fa: 'گره‌های سفارشی',
   },
