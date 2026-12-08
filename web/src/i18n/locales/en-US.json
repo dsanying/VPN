@@ -499,6 +499,8 @@
       "loadFailed": "Could not read permission status"
     },
     "connectFailureTitle": "Connection failed",
-    "installPermissionRequired": "Allow \"Install unknown apps\" in system settings, then retry"
+    "installPermissionRequired": "Allow \"Install unknown apps\" in system settings, then retry",
+    "fileTooLarge": "File is too large (over 10 MB)",
+    "fileReadFailed": "Could not read the file; please retry"
   }
 }

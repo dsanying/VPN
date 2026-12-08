@@ -20,6 +20,7 @@ import { registerIpcHandler } from '../ipc-handler';
 import { ConfigManager } from '../../services/ConfigManager';
 import { ipcEventEmitter } from '../ipc-events';
 import { mainEventEmitter, MAIN_EVENTS } from '../main-events';
+import { CANCELED } from '../../../shared/operation-results';
 
 import {
   parseBackupContent,
@@ -68,7 +69,7 @@ export function registerBackupHandlers(
       });
 
       if (result.canceled || !result.filePath) {
-        return { success: false, error: 'cancelled' };
+        return { success: false, error: CANCELED };
       }
 
       await fs.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf-8');
@@ -105,7 +106,7 @@ export function registerBackupHandlers(
     try {
       raw = await fs.readFile(filePath, 'utf-8');
     } catch {
-      return { canceled: false, error: 'read_failed' };
+      return { canceled: false, error: '读取备份文件失败，请重新选择' };
     }
     const parsed = parseBackupContent(raw);
     if ('error' in parsed) {
@@ -124,19 +125,19 @@ export function registerBackupHandlers(
   >(IPC_CHANNELS.BACKUP_IMPORT_APPLY, async (_event: IpcMainInvokeEvent, args) => {
     try {
       if (!args?.filePath || !args.categories?.length) {
-        return { success: false, error: 'invalid_args' };
+        return { success: false, error: '备份参数无效，请重新选择文件' };
       }
       // SecAudit L4：filePath 必须来自本会话 PICK 返回的路径（对话框产物），拒绝渲染端直传任意路径
       //（如 /etc/ 下攻击者可控的 JSON 被读入并按备份格式覆盖写 config）。PICK 与 APPLY 总是同会话成对调用。
       if (!lastPickedImportPath || args.filePath !== lastPickedImportPath) {
-        return { success: false, error: 'invalid_args' };
+        return { success: false, error: '备份参数无效，请重新选择文件' };
       }
       lastPickedImportPath = null;
       let raw: string;
       try {
         raw = await fs.readFile(args.filePath, 'utf-8');
       } catch {
-        return { success: false, error: 'read_failed' };
+        return { success: false, error: '读取备份文件失败，请重新选择' };
       }
       const parsed = parseBackupContent(raw);
       if ('error' in parsed) {

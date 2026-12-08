@@ -9,6 +9,7 @@ import {
   type BackupCategory,
 } from './backup-categories';
 import { buildBackupInfo, parseBackupContent, sanitizeCrossPlatformRules } from './backup-format';
+import { CANCELED } from './operation-results';
 export interface BackupDocumentHost {
   exportDocument(options: { name: string; content: string }): Promise<{ canceled: boolean }>;
   importDocument(): Promise<{ canceled: boolean; content?: string }>;
@@ -42,7 +43,7 @@ export class PortableBackups {
         2
       ),
     });
-    return response.canceled ? { success: false, error: 'cancelled' } : { success: true };
+    return response.canceled ? { success: false, error: CANCELED } : { success: true };
   }
   async pick() {
     this.picked = undefined;

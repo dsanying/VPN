@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { DrawerForm } from '@/components/client';
 import { api } from '@/ipc';
 import { useAppStore } from '@/store/app-store';
+import { errorText } from '@shared/error-text';
 export function ImportEditor({ onClose }: { onClose:()=>void }) {
   const { t } = useTranslation(); const [form] = Form.useForm(); return <DrawerForm form={form} open title={t('vpn.addSmart')} onOpenChange={open => { if (!open) onClose(); }} onFinish={async ({ text }) => {
     const added:string[]=[];
@@ -20,6 +21,7 @@ export function ImportEditor({ onClose }: { onClose:()=>void }) {
         if (bulk.skippedTailscale) notifyWarning(t('common.vocab.nodes'), t('vpn.tailscaleSlotSkipped', { count: bulk.skippedTailscale }));
       }
       await useAppStore.getState().loadConfig();notifyActionSuccess('import'); return true;
-    } catch(e) { const failures:unknown[]=[];for(const id of [...added].reverse()){try{await api.subscription.delete(id);}catch(cleanupError){failures.push(cleanupError);}}await useAppStore.getState().loadConfig();const failure=failures.length?new AggregateError([e,...failures],`${String(e)}; ${failures.map(String).join('; ')}`):e; notifyActionFailed('import',failure);return false; }
-  }}><Button icon={<UploadOutlined aria-hidden/>} onClick={async () => { try { const file = await pickTextFile('.json,.yaml,.yml,.txt,.conf'); if (file.content) form.setFieldValue('text',file.content); else if (file.error) throw new Error(file.error); } catch(e){notifyActionFailed('upload',e);} }}>{t('common.actions.upload')}</Button><Form.Item label={t('vpn.importText')} name="text" tooltip={t('vpn.importHint')} rules={[{required:true}]}><Input.TextArea allowClear rows={10} /></Form.Item></DrawerForm>;
+    } catch(e) { const failures:unknown[]=[];for(const id of [...added].reverse()){try{await api.subscription.delete(id);}catch(cleanupError){failures.push(cleanupError);}}await useAppStore.getState().loadConfig();const failure=failures.length?new AggregateError([e,...failures],`${errorText(e)}; ${failures.map(errorText).join('; ')}`):e; notifyActionFailed('import',failure);return false; }
+  }}><Button icon={<UploadOutlined aria-hidden/>} onClick={async () => { try { const file = await pickTextFile('.json,.yaml,.yml,.txt,.conf'); if (file.content) form.setFieldValue('text',file.content);
+      else if (file.error) throw new Error(t(file.error === 'too_large' ? 'vpn.fileTooLarge' : 'vpn.fileReadFailed')); } catch(e){notifyActionFailed('upload',e);} }}>{t('common.actions.upload')}</Button><Form.Item label={t('vpn.importText')} name="text" tooltip={t('vpn.importHint')} rules={[{required:true}]}><Input.TextArea allowClear rows={10} /></Form.Item></DrawerForm>;
 }

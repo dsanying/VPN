@@ -114,7 +114,13 @@ const sources: Record<string, string> = {
   WarpDeregisterQueue: 'WARP 注销',
   WarpService: 'WARP 服务',
   CoreDownloader: '内核下载',
+  EnterpriseVpnService: '企业 VPN',
+  Lifecycle: '生命周期',
+  Maintenance: '后台维护',
+  Operation: '操作',
 };
+/** 已登记的日志来源（生产 addLog 的 source 必须在此集合内，避免中文界面出现英文来源名）。 */
+export const LOG_SOURCES: ReadonlySet<string> = new Set(Object.keys(sources));
 export const logSourceLabel = (source: string, language: string): string =>
   english(language) ? source : (sources[source] ?? source);
 

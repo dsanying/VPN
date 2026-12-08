@@ -19,6 +19,7 @@ import {
 } from '@/components/client';
 import { notifyActionFailed, notifyActionSuccess, type WriteAction } from '@/utils/feedback';
 import { BACKUP_CATEGORIES, type BackupCategory } from '@shared/backup-categories';
+import { CANCELED } from '@shared/operation-results';
 
 export function SettingsTools() {
   const { t } = useTranslation();
@@ -79,7 +80,7 @@ export function BackupTools() {
           onClick={() =>
             void run(async () => {
               const result = await api.backup.export();
-              if (!result.success && result.error && result.error !== 'cancelled')
+              if (!result.success && result.error && result.error !== CANCELED)
                 throw new Error(result.error);
               if (result.success) notifyActionSuccess('export');
             }, 'export')

@@ -5,6 +5,7 @@ import { IPC_CHANNELS } from '../../../shared/ipc-channels';
 import { registerIpcHandler } from '../ipc-handler';
 import { getMainLanguage } from '../../i18n';
 import type { DiagnosticService } from '../../services/DiagnosticService';
+import { CANCELED } from '../../../shared/operation-results';
 
 interface ExportResult {
   success: boolean;
@@ -24,7 +25,7 @@ export function exportDiagnosticReport(service: DiagnosticService): Promise<Expo
       defaultPath: `shadowvpn-diagnostic-${formatDeviceDate(new Date())}.md`,
       filters: [{ name: 'Markdown', extensions: ['md'] }],
     });
-    if (result.canceled || !result.filePath) return { success: false, error: 'cancelled' };
+    if (result.canceled || !result.filePath) return { success: false, error: CANCELED };
     await fs.writeFile(result.filePath, report, { encoding: 'utf-8', mode: 0o600 });
     return { success: true, filePath: result.filePath };
   })().finally(() => flights.delete(service));

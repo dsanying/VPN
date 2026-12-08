@@ -31,6 +31,7 @@ import {
   type UnlockSnapshot,
   type UnlockEgress,
 } from '@shared/unlock-detection';
+import { errorText } from '@shared/error-text';
 
 // 兼容旧的类型定义
 type ProxyMode = UserConfig['proxyMode'];
@@ -230,7 +231,6 @@ interface AppState {
   // 供出口节点下拉(仅列 exitNodeOption=true) + 组网信息 popover。新鲜度看 connectionStatus.proxyCore.running（断开→陈旧灰显）。
   tailscalePeers: Record<string, TailscaleStatusPeer[]>;
 
-
   // macOS 提权 helper 状态
   helperStatus: HelperStatus | null;
 
@@ -406,7 +406,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().refreshConnectionStatus();
       set({ proxyPhase: 'idle', proxyBusy: false });
     } catch (error) {
-      set({ proxyPhase: 'idle', proxyError: String(error), proxyBusy: false });
+      set({ proxyPhase: 'idle', proxyError: errorText(error), proxyBusy: false });
       // Refresh status to ensure UI reflects actual state
       await get().refreshConnectionStatus();
     }
@@ -421,7 +421,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().refreshConnectionStatus();
     } catch (error) {
       // 卡片错误会被下一次 refresh 的「健康即清」掩盖，故启停失败必须 toast 保证用户感知
-      set({ proxyError: String(error) });
+      set({ proxyError: errorText(error) });
     } finally {
       set({ proxyPhase: 'idle', proxyBusy: false });
     }
@@ -976,7 +976,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().loadConfig();
       return { success: res.success, error: res.error };
     } catch (error) {
-      return { success: false, error: String(error) };
+      return { success: false, error: errorText(error) };
     }
   },
 
@@ -989,7 +989,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().loadConfig();
       return { success: res.success, error: res.error };
     } catch (error) {
-      return { success: false, error: String(error) };
+      return { success: false, error: errorText(error) };
     }
   },
 }));

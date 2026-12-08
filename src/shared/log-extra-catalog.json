@@ -1360,5 +1360,115 @@
     "parts": ["Official release page has no verified assets"],
     "zh": "官方发布页没有已验证的资源",
     "en": "Official release page has no verified assets"
+  },
+  {
+    "id": "extra.0c79e599f4ca",
+    "parts": ["serverId required"],
+    "zh": "需要指定节点",
+    "en": "serverId required"
+  },
+  {
+    "id": "extra.00fec7839210",
+    "parts": ["配置参数未传递"],
+    "zh": "配置参数未传递",
+    "en": "Configuration arguments were not provided"
+  },
+  {
+    "id": "extra.c8f7dde53a34",
+    "parts": ["规则非法：类型 / 匹配值 / 组合模式不合法"],
+    "zh": "规则非法：类型 / 匹配值 / 组合模式不合法",
+    "en": "Invalid rule: type, match values or combination mode is invalid"
+  },
+  {
+    "id": "extra.45d64174cc63",
+    "parts": [
+      "Tailscale 节点已存在：同一设备所有 Tailscale 账号共用同一段网络，全局只能保留一个。请先删除现有 Tailscale 节点。"
+    ],
+    "zh": "Tailscale 节点已存在：同一设备所有 Tailscale 账号共用同一段网络，全局只能保留一个。请先删除现有 Tailscale 节点。",
+    "en": "A Tailscale node already exists: all Tailscale accounts on one device share the same network, so only one can be kept. Delete the existing Tailscale node first."
+  },
+  {
+    "id": "extra.dc55f2c1d877",
+    "parts": ["没有订阅配置"],
+    "zh": "没有订阅配置",
+    "en": "No subscription is configured"
+  },
+  {
+    "id": "extra.bbc33b4b4e1c",
+    "parts": ["仅允许打开 http(s) 链接"],
+    "zh": "仅允许打开 http(s) 链接",
+    "en": "Only http(s) links can be opened"
+  },
+  {
+    "id": "extra.20ed3d18aef7",
+    "parts": ["无效备份分类"],
+    "zh": "无效备份分类",
+    "en": "Invalid backup category"
+  },
+  {
+    "id": "extra.a15ad98d52ba",
+    "parts": ["无效备份文件"],
+    "zh": "无效备份文件",
+    "en": "Invalid backup file"
+  },
+  {
+    "id": "extra.2e55230a4495",
+    "parts": ["无法识别备份文件"],
+    "zh": "无法识别备份文件",
+    "en": "Unrecognized backup file"
+  },
+  {
+    "id": "extra.70db7c3c15e5",
+    "parts": ["请重新选择备份文件"],
+    "zh": "请重新选择备份文件",
+    "en": "Please select the backup file again"
+  },
+  {
+    "id": "extra.b0cacfdc833d",
+    "parts": ["读取备份文件失败，请重新选择"],
+    "zh": "读取备份文件失败，请重新选择",
+    "en": "Could not read the backup file; please select it again"
+  },
+  {
+    "id": "extra.2f1fe3dcbb41",
+    "parts": ["备份参数无效，请重新选择文件"],
+    "zh": "备份参数无效，请重新选择文件",
+    "en": "Invalid backup arguments; please select the file again"
+  },
+  {
+    "id": "extra.3109faa67728",
+    "parts": ["出口检测失败"],
+    "zh": "出口检测失败",
+    "en": "Exit detection failed"
+  },
+  {
+    "id": "extra.62eee9dd3f95",
+    "parts": ["Streams are closed"],
+    "zh": "数据流已关闭",
+    "en": "Streams are closed"
+  },
+  {
+    "id": "extra.059eca6e356d",
+    "parts": ["内核更新检查失败"],
+    "zh": "内核更新检查失败",
+    "en": "Core update check failed"
+  },
+  {
+    "id": "extra.71920ab234a7",
+    "parts": ["没有已验证的软件更新"],
+    "zh": "没有已验证的软件更新",
+    "en": "No verified software update"
+  },
+  {
+    "id": "extra.cfdf9fcf8097",
+    "parts": ["系统安装程序未打开"],
+    "zh": "系统安装程序未打开",
+    "en": "The system installer did not open"
+  },
+  {
+    "id": "extra.b4d2e29cba17",
+    "parts": ["软件更新检查或安装包验证失败"],
+    "zh": "软件更新检查或安装包验证失败",
+    "en": "Software update check or package verification failed"
   }
 ]

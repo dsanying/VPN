@@ -4,6 +4,7 @@ import type { PortableLogRepository } from './portable-log-repository';
 import { buildDiagnosticReport, collectNodeIdentifiers } from './diagnostic-redact';
 import { redactLogText } from './log-redact';
 import { formatDeviceDate } from './device-time';
+import { CANCELED } from './operation-results';
 
 interface DiagnosticHost {
   clientInfo(): Promise<{
@@ -87,6 +88,6 @@ export class PortableDiagnostics {
       name: `shadowvpn-diagnostic-${formatDeviceDate(new Date())}.md`,
       content,
     });
-    return result.canceled ? { success: false, error: 'cancelled' } : { success: true };
+    return result.canceled ? { success: false, error: CANCELED } : { success: true };
   }
 }

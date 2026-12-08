@@ -499,6 +499,8 @@
       "loadFailed": "无法读取权限状态"
     },
     "connectFailureTitle": "连接失败",
-    "installPermissionRequired": "请在系统设置中允许「安装未知应用」，返回后重试"
+    "installPermissionRequired": "请在系统设置中允许「安装未知应用」，返回后重试",
+    "fileTooLarge": "文件过大（超过 10 MB）",
+    "fileReadFailed": "读取文件失败，请重试"
   }
 }

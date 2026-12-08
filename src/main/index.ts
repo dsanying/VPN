@@ -2037,7 +2037,8 @@ if (gotTheLock) {
     const updateProxy = proxyManager;
     globalUpdateService = new GlobalUpdateService({
       store: privateDocumentStore(),
-      maintenanceError: (error) => logManager.addLog('error', `后台维护失败: ${error}`, '更新'),
+      maintenanceError: (error) =>
+        logManager.addLog('error', `后台维护失败: ${error}`, 'Maintenance'),
       refreshMeasurements: async () => {
         await refreshMeasurements?.(false);
         await Promise.all([

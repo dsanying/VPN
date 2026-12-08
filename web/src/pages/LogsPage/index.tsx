@@ -23,6 +23,7 @@ import {
   logLevelLabel,
   logSourceLabel,
 } from '@shared/log-presentation';
+import { CANCELED } from '@shared/operation-results';
 
 export default function LogsPage() {
   const { t, i18n } = useTranslation();
@@ -109,7 +110,7 @@ export default function LogsPage() {
               try {
                 const r = await api.diagnostic.export();
                 if (r.success) notifyActionSuccess('export');
-                else if (r.error && r.error !== 'cancelled') throw new Error(r.error);
+                else if (r.error && r.error !== CANCELED) throw new Error(r.error);
               } catch (e) {
                 notifyActionFailed('export', e);
               }
