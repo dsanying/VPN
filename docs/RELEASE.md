@@ -40,8 +40,8 @@
 4. **CI 自动构建并发布**
 
    推送 `v*` tag 后，`release.yml` 自动：
-   - 在 `windows-2022` / `macos-15` / `ubuntu-latest` 三平台并行 `npm run package:<platform>`；
-   - 构建期拉取内核与面板（见下「构建期外部产物」），mac 额外把 arm64/x64 两份 `.app` 打成 DMG；
+   - 在 `windows-2022` / `macos-15` / `ubuntu-latest` 并行 `npm run package:<platform>`（ubuntu 同时承担 Linux 桌面与 Android）；
+   - 构建期拉取内核与面板（见下「构建期外部产物」），mac 额外把 arm64/x64 两份 `.app` 打成 DMG；Linux 产出 AppImage + deb 并在 Xvfb 下验收发布工件；
    - 汇总各平台产物，生成 Release Notes，经 `softprops/action-gh-release` 创建 GitHub Release 并上传全部安装包。
 
 5. **检查 Release**
@@ -94,10 +94,10 @@ Android 发布 keystore 必须有仓库外的本地备份。CI 使用的 `SHADOW
 |------|------|------|
 | Windows | NSIS 安装器 + portable | x64 |
 | macOS | DMG | arm64、x64 |
+| Linux | AppImage、deb | x64 |
 | Android | 签名 APK | arm64 |
-| Linux（本地打包，不进 Release） | AppImage + deb | x64 |
 
-> 提权 helper 二进制由 `build:helper`（Go）现编现打进 mac/win 包；CI 在 mac/win runner 装 Go。缺 Go → 安装时报「提权助手二进制缺失」。
+> 提权 helper 二进制由 `build:helper`（Go）现编现打进 mac/win/linux 包；CI 在所有 runner 装 Go。缺 Go → 安装时报「提权助手二进制缺失」。
 
 ## 版本号规范
 

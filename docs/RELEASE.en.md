@@ -40,8 +40,8 @@ This document describes how to ship a new ShadowVPN release. The single trigger 
 4. **CI builds and publishes automatically**
 
    On a `v*` tag push, `release.yml`:
-   - runs `npm run package:<platform>` in parallel on `windows-2022` / `macos-15` / `ubuntu-latest`;
-   - fetches the core and dashboard at build time (see "Build-time external artifacts"); on macOS it also packs both the arm64 and x64 `.app` into DMGs;
+   - runs `npm run package:<platform>` in parallel on `windows-2022` / `macos-15` / `ubuntu-latest` (ubuntu covers both Linux desktop and Android);
+   - fetches the core and dashboard at build time (see "Build-time external artifacts"); on macOS it also packs both the arm64 and x64 `.app` into DMGs; Linux produces AppImage + deb and verifies the shipped artifact under Xvfb;
    - collects each platform's artifacts, generates Release Notes, and creates the GitHub Release via `softprops/action-gh-release`, uploading all installers.
 
 5. **Verify the Release**
@@ -94,10 +94,10 @@ The Android release keystore must have a local backup outside the repository. Th
 |----------|-----------|------|
 | Windows | NSIS installer + portable | x64 |
 | macOS | DMG | arm64, x64 |
+| Linux | AppImage, deb | x64 |
 | Android | signed APK | arm64 |
-| Linux (local packaging only, not in Release) | AppImage + deb | x64 |
 
-> The privileged helper binary is compiled by `build:helper` (Go) into the mac/win packages; CI installs Go on the mac/win runners. Missing Go → "helper binary missing" at install time.
+> The privileged helper binary is compiled by `build:helper` (Go) into the mac/win/linux packages; CI installs Go on every runner. Missing Go → "helper binary missing" at install time.
 
 ## Versioning
 

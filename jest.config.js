@@ -1,6 +1,10 @@
 /** SWC 编译测试；TypeScript 7 类型检查由 test:types 单独执行。 */
 module.exports = {
   testEnvironment: 'node',
+  // 全量并行测试时，真实子进程/本地 socket/文件归档类用例会被调度延迟；默认 5s 会产生
+  // 与断言无关的假失败（曾命中 engine-lifecycle / operation-context / official-wire / warm-ttfb）。
+  // 统一放宽到 30s：不放宽任何断言，只给慢环境留出执行时间。
+  testTimeout: 30_000,
   roots: ['<rootDir>/src', '<rootDir>/web/src/store', '<rootDir>/web/src/hooks/__tests__',
     '<rootDir>/web/src/mobile/__tests__', '<rootDir>/web/src/pages/NodesPage/__tests__', '<rootDir>/web/src/domain'],
   testMatch: ['**/__tests__/**/*.test.ts', '**/?(*.)+(spec|test).ts'],

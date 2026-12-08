@@ -7,30 +7,69 @@
       "arch": "arm64",
       "host": "electron",
       "buildCommand": "npm run package:mac",
-      "nativeChecks": ["launch", "layout", "operations", "autostart"]
+      "nativeChecks": [
+        "launch",
+        "layout",
+        "operations",
+        "autostart"
+      ]
     },
     {
       "platform": "macos",
       "arch": "x64",
       "host": "electron",
       "buildCommand": "npm run package:mac",
-      "nativeChecks": ["launch", "layout", "operations", "autostart"]
+      "nativeChecks": [
+        "launch",
+        "layout",
+        "operations",
+        "autostart"
+      ]
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "host": "electron",
+      "buildCommand": "npm run package:linux",
+      "nativeChecks": [
+        "launch",
+        "layout",
+        "operations",
+        "autostart"
+      ]
     },
     {
       "platform": "windows",
       "arch": "x64",
       "host": "electron",
       "buildCommand": "npm run package:win",
-      "nativeChecks": ["launch", "layout", "operations", "autostart"]
+      "nativeChecks": [
+        "launch",
+        "layout",
+        "operations",
+        "autostart"
+      ]
     },
     {
       "platform": "android",
       "arch": "arm64",
       "host": "capacitor",
       "buildCommand": "npm run package:android",
-      "nativeChecks": ["launch", "operations", "network", "updates"]
+      "nativeChecks": [
+        "launch",
+        "operations",
+        "network",
+        "updates"
+      ]
     }
   ],
-  "nativeChecks": ["launch", "layout", "operations", "network", "autostart", "updates"],
+  "nativeChecks": [
+    "launch",
+    "layout",
+    "operations",
+    "network",
+    "autostart",
+    "updates"
+  ],
   "evidenceFile": "artifacts/client-platform-evidence.json"
 }

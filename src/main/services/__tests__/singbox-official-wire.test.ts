@@ -37,7 +37,8 @@ it('用官方字段号解码认证链接、self、用户组和出口节点', asy
       )
     );
     const result = await new Promise<TailscaleEndpointStatus[]>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('no official wire response')), 2000);
+      // 本地 wire 响应在并行全量测试下可能被调度延迟；2s 过紧，10s 仍是明确失败上界。
+      const timer = setTimeout(() => reject(new Error('no official wire response')), 10_000);
       client = new SingBoxApiClient({ host: '127.0.0.1', port }, 'example-secret', (status) => {
         clearTimeout(timer);
         resolve(status);

@@ -23,6 +23,8 @@ jobs:
           - os: macos-15
             platform: mac
           - os: ubuntu-latest
+            platform: linux
+          - os: ubuntu-latest
             platform: android
 
     steps:
@@ -37,8 +39,7 @@ jobs:
 
       # 提权 helper 二进制不入库（.gitignore），由 build:helper 现编现打：mac(helper/) + win(helper-win/)。
       # 必须在 mac 与 win 两个 runner 都装 Go，否则该平台 package 缺 helper 二进制 → 安装提权助手「二进制缺失」(issue #57)。
-      - name: Setup Go (提权 helper, mac + win)
-        if: matrix.platform == 'mac' || matrix.platform == 'win' || matrix.platform == 'android'
+      - name: Setup Go (提权 helper / 企业运行时，全部平台)
         uses: actions/setup-go@v7.0.0
         with:
           go-version-file: helper/go.mod
@@ -66,6 +67,12 @@ jobs:
       - name: Install OpenConnect development libraries (mac)
         if: matrix.platform == 'mac'
         run: brew install openconnect json-c
+
+      - name: Install OpenConnect development libraries (linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopenconnect-dev libjson-c-dev pkg-config build-essential
 
       - name: Install dependencies
         run: npm ci
@@ -183,6 +190,8 @@ jobs:
           path: |
             dist-package/*.exe
             dist-package/*.dmg
+            dist-package/*.AppImage
+            dist-package/*.deb
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/release/output-metadata.json
             android/app/build/outputs/apk/androidTest/release/*.apk
@@ -192,6 +201,7 @@ jobs:
             artifacts/mac-arm64/**
             artifacts/mac-x64/**
             artifacts/windows-x64/**
+            artifacts/linux-x64/**
             artifacts/android-arm64/**
           # rerun 同名产物不可变会留存旧尝试的残缺包；覆盖保证下游恒取最新尝试。
           overwrite: true
@@ -247,6 +257,61 @@ jobs:
           name: native-mac-${{ matrix.arch }}
           # collect-client-evidence 要求 artifact 顶层保留 artifacts/ 目录结构；
           # 加 package.json 使公共祖先回到仓库根，前缀得以保留。
+          path: |
+            artifacts/**
+            package.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
+
+  # Linux 桌面：验证的是**发布工件本身**（AppImage），不是本地开发目录。
+  # AppImage 用 --appimage-extract 解开（不依赖 FUSE），在 Xvfb 下跑真实业务 IPC 与布局检查。
+  native-linux:
+    needs: release
+    if: always() && !cancelled()
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '26'
+      - name: Setup native UI test dependencies
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - name: Install native UI test dependencies
+        run: pnpm --dir web install --frozen-lockfile
+      - name: Download signed release artifacts
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: release-linux
+          path: downloaded
+      - name: Install Electron runtime and virtual display
+        run: |
+          sudo apt-get update
+          # ubuntu-24.04 的 alsa 包名是 libasound2t64；旧镜像回退 libasound2。
+          sudo apt-get install -y xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 libgtk-3-0 libxss1
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
+      - name: Verify shipped AppImage under Xvfb
+        env:
+          # AppImage 解包后 chrome-sandbox 无 setuid，且 ubuntu-24.04 限制非特权 userns；
+          # 验收进程显式关闭沙箱，仅影响这次验收启动。
+          SHADOW_ACCEPTANCE_NO_SANDBOX: '1'
+        run: |
+          APPIMAGE=$(find downloaded -name '*.AppImage' | head -1)
+          test -f "$APPIMAGE"
+          chmod +x "$APPIMAGE"
+          "$APPIMAGE" --appimage-extract >/dev/null
+          test -x squashfs-root/shadow-vpn
+          xvfb-run -a node scripts/verify-desktop-installed.mjs --layout --exe squashfs-root/shadow-vpn
+      - name: Upload actual native acceptance results
+        if: always()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: native-linux
           path: |
             artifacts/**
             package.json
@@ -328,7 +393,7 @@ jobs:
           retention-days: 5
 
   create-release:
-    needs: [release, native-mac, native-android]
+    needs: [release, native-mac, native-linux, native-android]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
@@ -372,6 +437,8 @@ jobs:
           files: |
             artifacts/**/*.exe
             artifacts/**/*.dmg
+            artifacts/**/*.AppImage
+            artifacts/**/*.deb
             # 只发布正式安装包：apk/androidTest/ 下的插桩测试 APK 是 CI 验收工件，不随 Release 分发。
             artifacts/**/apk/release/*.apk
             artifacts/**/sing-box-android-source-*.tar.gz

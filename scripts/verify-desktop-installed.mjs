@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { verifyInstalledUi } from './installed-ui-checks.mjs';
 import { candidateDirectories, unregisterCandidate } from './clean-native-candidates.mjs';
 
-if (!['darwin', 'win32'].includes(process.platform)) throw new Error('A native desktop runner is required');
+if (!['darwin', 'win32', 'linux'].includes(process.platform)) throw new Error('A native desktop runner is required');
 const at = process.argv.indexOf('--exe');
 if (at < 0) throw new Error('Supply the installed --exe path');
 const executable = path.resolve(process.argv[at + 1]);
@@ -22,7 +22,13 @@ const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 const commit = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Acceptance source commit is missing');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-installed-'));
-const output = path.join(root, 'artifacts', process.platform === 'win32' ? 'windows-x64' : `mac-${process.arch}`);
+const outputName =
+  process.platform === 'win32'
+    ? 'windows-x64'
+    : process.platform === 'linux'
+      ? `linux-${process.arch}`
+      : `mac-${process.arch}`;
+const output = path.join(root, 'artifacts', outputName);
 fs.mkdirSync(output, { recursive: true });
 const reportFile = path.join(output, 'installed-business.json');
 fs.writeFileSync(reportFile, JSON.stringify({ version, commit, passed: false, status: 'running', checkedAt: new Date().toISOString() }) + '\n');
@@ -32,6 +38,10 @@ const port = await new Promise((resolve, reject) => {
   server.listen(0, '127.0.0.1', () => { const selected = server.address().port; server.close(() => resolve(selected)); });
 });
 const args = [`--validation-profile=${profile}`, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`];
+// CI 的 AppImage（squashfs nosuid）与受限 userns 环境无法使用 Electron 沙箱；
+// 仅在显式验收开关下追加，不改变正常安装包行为。
+if (process.env.SHADOW_ACCEPTANCE_NO_SANDBOX === '1')
+  args.push('--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu');
 let nativeApplication;
 let child;
 let launchError;
@@ -125,7 +135,7 @@ try {
   }, null, 2) + '\n');
   // Release evidence collected by create-release: repo-relative refs must exist inside
   // the same uploaded artifact tree (see collect-client-evidence.mjs uploadRoot).
-  const platformName = { darwin: 'macos', win32: 'windows' }[process.platform];
+  const platformName = { darwin: 'macos', win32: 'windows', linux: 'linux' }[process.platform];
   fs.writeFileSync(path.join(root, 'artifacts', 'client-platform-evidence.json'), JSON.stringify({
     version, commit: identity.buildCommit,
     targets: [{
