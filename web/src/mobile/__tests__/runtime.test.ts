@@ -109,7 +109,7 @@ test('failed native event setup closes acquired listeners and rejects bootstrap'
   await expect(createMobileRuntime(f.native)).rejects.toThrow('native');
   expect(f.remove).toHaveBeenCalledTimes(3);
 });
-test('saved launch connection preference invokes the native VPN path once and clears desktop-only state', async () => {
+test('saved launch preference is preserved for the foreground renderer and desktop-only state is cleared', async () => {
   const f = fixture();
   const { createDefaultConfig } = await import('@shared/config-defaults');
   const saved = createDefaultConfig('fictional-secret');
@@ -127,18 +127,12 @@ test('saved launch connection preference invokes the native VPN path once and cl
     version: '1.14.3',
   }));
   facts.checkConfig = jest.fn(async () => {});
-  let started!: () => void;
-  const completed = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  facts.start = jest.fn(async () => {
-    started();
-    return { running: true, busy: false, startTime: 1 };
-  });
+  facts.start = jest.fn(async () => ({ running: true, busy: false, startTime: 1 }));
   const runtime = await createMobileRuntime(f.native);
-  await completed;
-  expect(facts.checkConfig).toHaveBeenCalledTimes(1);
-  expect(facts.start).toHaveBeenCalledTimes(1);
+  // 自动连接由前台渲染端发起（VPN 授权框需要 Activity，失败要能 toast）；
+  // 业务运行时只负责保存偏好，绝不自行拉起隧道。
+  expect(facts.start).not.toHaveBeenCalled();
+  expect(facts.checkConfig).not.toHaveBeenCalled();
   const stored = JSON.parse(f.documents.get('config')!).value;
   expect(stored.autoStart).toBe(false);
   expect(stored.minimizeToTray).toBe(false);
@@ -146,7 +140,7 @@ test('saved launch connection preference invokes the native VPN path once and cl
   expect(stored.rememberWindowSize).toBeUndefined();
   expect(stored.autoConnect).toBe(true);
   await runtime.transport.invoke(C.CONFIG_GET);
-  expect(facts.start).toHaveBeenCalledTimes(1);
+  expect(facts.start).not.toHaveBeenCalled();
   await runtime.close();
 });
 
@@ -264,7 +258,7 @@ test('native maintenance persists cadence across runtime recreation; page and ve
   await expect(runtime.runMaintenance()).rejects.toThrow('closed');
 });
 
-test('background bootstrap does not request VPN consent even when foreground auto-connect is saved', async () => {
+test('background bootstrap never starts the VPN even when auto-connect is saved', async () => {
   const f = fixture();
   const { createDefaultConfig } = await import('@shared/config-defaults');
   const saved = createDefaultConfig('fictional-secret');
@@ -276,5 +270,28 @@ test('background bootstrap does not request VPN consent even when foreground aut
   const runtime = await createMobileRuntime(f.native, { foreground: false });
   expect(start).not.toHaveBeenCalled();
   expect((await runtime.config.read()).autoConnect).toBe(true);
+  await runtime.close();
+});
+
+test('permission status and actions map to native calls without inventing success', async () => {
+  const f = fixture();
+  const state = { vpn: false, notifications: true, installPackages: false, battery: true };
+  const permissions = jest.fn(async () => state);
+  const requestVpnPermission = jest.fn(async () => ({ authorized: false }));
+  const openPermissionSettings = jest.fn(async () => undefined);
+  Object.assign(f.native, { permissions, requestVpnPermission, openPermissionSettings });
+  const runtime = await createMobileRuntime(f.native, { foreground: false });
+  expect(await runtime.transport.invoke(C.PERMISSIONS_STATUS)).toEqual({
+    success: true,
+    data: state,
+  });
+  // 拒绝授权必须如实回传 authorized:false，不能伪装成功。
+  expect(await runtime.transport.invoke(C.PERMISSIONS_REQUEST_VPN)).toEqual({
+    success: true,
+    data: { authorized: false },
+  });
+  expect(await runtime.transport.invoke(C.PERMISSIONS_OPEN_SETTINGS, { kind: 'notifications' }))
+    .toEqual({ success: true, data: undefined });
+  expect(openPermissionSettings).toHaveBeenCalledWith({ kind: 'notifications' });
   await runtime.close();
 });

@@ -24,6 +24,11 @@ export function NodeConnectionControls({ onAdd }: { onAdd: () => void }) {
   const disconnectAction = phase === 'stopping' || (phase !== 'starting' && running);
   const start = useAppStore((s) => s.startProxy);
   const stop = useAppStore((s) => s.stopProxy);
+  // 后台/上次启动失败原因（服务崩溃、always-on 启动失败、权限被撤销等）：
+  // 旧实现只把它塞进状态对象、从不展示，用户只看到「未连接」。
+  const coreError = useAppStore((s) =>
+    s.connectionStatus?.proxyCore.running ? null : s.connectionStatus?.proxyCore.error
+  );
   const { t } = useTranslation();
   const choices = useMemo(
     () =>
@@ -133,6 +138,19 @@ export function NodeConnectionControls({ onAdd }: { onAdd: () => void }) {
             </div>
           ) : null}
         </Stack>
+        {coreError ? (
+          <Alert
+            type="error"
+            showIcon
+            title={t('vpn.connectFailureTitle')}
+            description={coreError}
+            action={
+              <Button size="small" onClick={() => void start()}>
+                {t('common.actions.retry')}
+              </Button>
+            }
+          />
+        ) : null}
       </Card>
     </>
   );

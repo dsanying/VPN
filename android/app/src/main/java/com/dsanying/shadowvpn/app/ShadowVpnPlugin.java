@@ -88,6 +88,7 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
                 case "openVpnSettings":foregroundOpenVpnSettings(call);break;
                 case "openExternal":foregroundOpenExternal(call);break;
                 case "requestVpnPermission":requestVpnPermission(call);break;
+                case "openPermissionSettings":foregroundOpenPermissionSettings(call);break;
                 default:result.completeExceptionally(new IllegalArgumentException("未知前台操作"));
             }
             }catch(Exception error){result.completeExceptionally(error);}
@@ -153,6 +154,25 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
         } catch (RejectedExecutionException error) {
             call.reject("授权界面已关闭", "BUSINESS_VIEW_CLOSED");
         }
+    }
+    /** 跳到对应权限的系统设置页：用户在那里改完后返回，渲染端会重新读取权限状态。 */
+    private void foregroundOpenPermissionSettings(PluginCall call) {
+        String kind = call.getString("kind");
+        try {
+            Intent intent;
+            if ("vpn".equals(kind)) intent = new Intent(android.provider.Settings.ACTION_VPN_SETTINGS);
+            else if ("notifications".equals(kind)) {
+                intent = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            } else if ("installPackages".equals(kind)) {
+                intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + getContext().getPackageName()));
+            } else if ("battery".equals(kind)) {
+                intent = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            } else throw new IllegalArgumentException("未知权限类型");
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) { call.reject("无法打开权限设置", "PERMISSION_SETTINGS_FAILED", error); }
     }
     private void foregroundOpenVpnSettings(PluginCall call) {
         try { getActivity().startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)); call.resolve(); }

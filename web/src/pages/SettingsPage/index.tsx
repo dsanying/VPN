@@ -22,6 +22,7 @@ import type { UserConfig } from '@shared/types';
 import { LOGIN_ITEMS_SETTINGS_URL } from '@shared/constants';
 import { patchConfig } from '@/store/config-mutations';
 import { NetworkOptions } from './NetworkOptions';
+import { PermissionsSection } from './PermissionsSection';
 import { SettingsTools, BackupTools } from './SettingsTools';
 export default function SettingsPage() {
   const config = useAppStore((s) => s.config);
@@ -136,6 +137,7 @@ export default function SettingsPage() {
               {null}
             </DesktopSection>
           )}
+          {host.platform === 'android' ? <PermissionsSection /> : null}
           <DesktopSection title={t('common.vocab.general')}>
             <Form layout="vertical">
               <FormGrid columns={3}>

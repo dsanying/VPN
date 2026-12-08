@@ -92,6 +92,9 @@ final class NativeClientPrimitives implements AutoCloseable {
                 case "exportDocument": exportDocument(call); break;
                 case "importDocument": importDocument(call); break;
                 case "openVpnSettings": openVpnSettings(call); break;
+                case "permissions": permissions(call); break;
+                case "requestVpnPermission": requestVpnPermission(call); break;
+                case "openPermissionSettings": openPermissionSettings(call); break;
                 case "openExternal": openExternal(call); break;
                 default: call.reject("未知原生操作", "NATIVE_UNKNOWN_METHOD");
             }
@@ -116,6 +119,47 @@ final class NativeClientPrimitives implements AutoCloseable {
     }
     private void importDocument(NativeCall call){delegateForeground(call,"importDocument");}
     private void openVpnSettings(NativeCall call){delegateForeground(call,"openVpnSettings");}
+    /**
+     * 权限状态快照：让用户与支持流程能直接看出「哪一项没拿到」。
+     * 不弹窗、不申请，只读；申请/跳设置由显式动作触发。
+     */
+    private void permissions(NativeCall call){
+        try{
+            JSObject result=new JSObject();
+            result.put("vpn",VpnService.prepare(context)==null);
+            boolean notifications=true;
+            if(Build.VERSION.SDK_INT>=33)
+                notifications=context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+            result.put("notifications",notifications);
+            boolean installPackages=true;
+            if(Build.VERSION.SDK_INT>=26)
+                installPackages=context.getPackageManager().canRequestPackageInstalls();
+            result.put("installPackages",installPackages);
+            boolean battery=true;
+            if(Build.VERSION.SDK_INT>=23){
+                android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
+                battery=power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName());
+            }
+            result.put("battery",battery);
+            call.resolve(result);
+        }catch(Exception error){call.reject("无法读取权限状态", "PERMISSIONS_STATUS_FAILED", error);}
+    }
+    /** 主动请求 VPN 授权（必须在前台界面，由 Activity 弹系统确认框）。 */
+    private void requestVpnPermission(NativeCall call){
+        foreground("requestVpnPermission",new JSObject()).whenComplete((result,error)->{
+            if(error==null)call.resolve(result==null?new JSObject().put("authorized",false):result);
+            else call.reject("无法请求VPN授权："+message(error),"VPN_PERMISSION_REQUEST_FAILED",error);
+        });
+    }
+    /** 打开某项权限的系统设置页；kind 由原生校验，未知值明确报错。 */
+    private void openPermissionSettings(NativeCall call){
+        String kind=call.getString("kind");
+        if(!"vpn".equals(kind)&&!"notifications".equals(kind)&&!"installPackages".equals(kind)&&!"battery".equals(kind)){
+            call.reject("未知权限类型","PERMISSION_KIND_INVALID");
+            return;
+        }
+        delegateForeground(call,"openPermissionSettings");
+    }
     private void openExternal(NativeCall call){
         try{java.net.URI value=new java.net.URI(call.getString("url"));
             if(!"https".equals(value.getScheme())||value.getHost()==null||value.getUserInfo()!=null)throw new IllegalArgumentException();

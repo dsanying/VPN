@@ -1,0 +1,5 @@
+/* Android 权限行：说明文字弱化，不抢主状态。 */
+.vpn-permission-hint {
+  color: var(--ds-color-text-tertiary);
+  font-size: var(--ds-font-size-xs);
+}

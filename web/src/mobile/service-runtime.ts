@@ -319,6 +319,16 @@ export async function createMobileServiceRuntime(
       [C.BACKUP_GET_INFO, () => backups.info()],
       [C.SHELL_OPEN_EXTERNAL, async (args) => native.openExternal({ url: args as string })],
       [C.SYSTEM_VPN_SETTINGS, () => native.openVpnSettings()],
+      [C.PERMISSIONS_STATUS, () => native.permissions()],
+      [C.PERMISSIONS_REQUEST_VPN, () => native.requestVpnPermission()],
+      [
+        C.PERMISSIONS_OPEN_SETTINGS,
+        (args) =>
+          native.openPermissionSettings({
+            kind: (args as { kind?: import('@shared/platform-permissions').PlatformPermissionKind })
+              ?.kind as import('@shared/platform-permissions').PlatformPermissionKind,
+          }),
+      ],
       [C.DIAGNOSTIC_EXPORT, () => diagnostics.export()],
       [
         C.IP_INFO_GET,
@@ -341,10 +351,6 @@ export async function createMobileServiceRuntime(
   try {
     await service.initialize();
     const initial = await config.read();
-    if (host.foreground !== false && initial.autoConnect && !core.snapshot().running) {
-      // A saved launch preference invokes the real VPN consent/start path once, never from a page mount.
-      void core.start().catch(() => report('启动连接'));
-    }
     // Saved results are reconciled here; opening a page never initiates a network probe.
     const [savedNodes, savedLinks] = await Promise.all([nodes.read(), links.read(), logs.read()]);
     refresh.request(dueMeasurementScope(initial, savedNodes, savedLinks, host.now?.()));

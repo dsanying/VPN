@@ -1,4 +1,5 @@
 import './global-updates.css';
+import { reportUpdateApply } from '@/utils/update-feedback';
 import { clientHost } from '@/config/client-host';
 import { updateKindLabels } from '@/i18n/updateLabels';
 import { useEffect, useRef, useState } from 'react';
@@ -34,12 +35,7 @@ export function UpdateActions() {
               setBusy(item.kind);
               void api.update
                 .apply(item.kind)
-                .then((result) => {
-                  if (!result.success) throw new Error(result.error);
-                  // Native Android installation is completed by the system, after its visible confirmation.
-                  if (!result.installationRequested && !result.permissionRequired)
-                    notifyActionSuccess('update');
-                })
+                .then(reportUpdateApply)
                 .catch((error) => notifyActionFailed('update', error))
                 .finally(() => setBusy(null));
             }}

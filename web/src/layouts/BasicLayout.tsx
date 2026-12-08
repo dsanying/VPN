@@ -8,6 +8,7 @@ import {
   TranslationOutlined,
 } from '@ant-design/icons';
 import { Button, Drawer, Grid, Layout, type MenuProps, Tooltip } from 'antd';
+import { reportUpdateApply } from '@/utils/update-feedback';
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
@@ -18,7 +19,7 @@ import { useThemeStore } from '@/store/useThemeStore';
 import { useUpdateStore } from '@/store/update-store';
 import { api } from '@/ipc';
 import { clientHost } from '@/config/client-host';
-import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
+import { notifyActionFailed } from '@/utils/feedback';
 import brandIcon from '@/assets/brand-icon.svg';
 import './BasicLayout.css';
 
@@ -101,12 +102,7 @@ function Preferences({ compact, items = [] }: { compact?: boolean; items?: MenuP
                     setBusy(item.kind);
                     void api.update
                       .apply(item.kind)
-                      .then((result) => {
-                        if (!result.success) throw new Error(result.error);
-                        // Native Android installation is completed by the system, after its visible confirmation.
-                        if (!result.installationRequested && !result.permissionRequired)
-                          notifyActionSuccess('update');
-                      })
+                      .then(reportUpdateApply)
                       .catch((error) => notifyActionFailed('update', error))
                       .finally(() => setBusy(null));
                   }}

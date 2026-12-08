@@ -43,7 +43,8 @@
       "view": "view",
       "query": "query",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "refresh": "Refresh"
     },
     "brand": "ShadowVPN",
     "confirm": {
@@ -478,6 +479,26 @@
     "noMatchingNodes": "No matching nodes",
     "routingSmart": "Smart",
     "routingGlobal": "Global",
-    "routingDirect": "Direct"
+    "routingDirect": "Direct",
+    "permissions": {
+      "title": "Permissions",
+      "hint": "These permissions decide whether the VPN can start, whether its status is visible, and whether in-app updates can install.",
+      "vpn": "VPN permission",
+      "vpnHint": "Required to create the system VPN tunnel",
+      "notifications": "Notifications",
+      "notificationsHint": "VPN status notification and disconnect action",
+      "installPackages": "Install unknown apps",
+      "installPackagesHint": "Required to install in-app updates",
+      "battery": "Battery optimization",
+      "batteryHint": "Disabling optimization reduces background interruptions",
+      "granted": "Granted",
+      "missing": "Missing",
+      "request": "Request",
+      "openSettings": "Open settings",
+      "vpnDenied": "VPN permission was not granted; the tunnel cannot start",
+      "loadFailed": "Could not read permission status"
+    },
+    "connectFailureTitle": "Connection failed",
+    "installPermissionRequired": "Allow \"Install unknown apps\" in system settings, then retry"
   }
 }

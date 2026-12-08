@@ -43,7 +43,8 @@
       "view": "查看",
       "query": "查询",
       "moveUp": "上移",
-      "moveDown": "下移"
+      "moveDown": "下移",
+      "refresh": "刷新"
     },
     "brand": "暗影VPN",
     "confirm": {
@@ -478,6 +479,26 @@
     "noMatchingNodes": "没有匹配的节点",
     "routingSmart": "智能分流",
     "routingGlobal": "全部代理",
-    "routingDirect": "直连"
+    "routingDirect": "直连",
+    "permissions": {
+      "title": "权限",
+      "hint": "这些权限决定 VPN 能否建立、状态是否可见、能否应用内更新。",
+      "vpn": "VPN 授权",
+      "vpnHint": "建立系统 VPN 隧道所必需",
+      "notifications": "通知",
+      "notificationsHint": "VPN 状态通知与断开入口",
+      "installPackages": "安装未知应用",
+      "installPackagesHint": "应用内更新安装所需",
+      "battery": "电池优化",
+      "batteryHint": "关闭优化可减少系统在后台中断 VPN",
+      "granted": "已授权",
+      "missing": "未授权",
+      "request": "请求授权",
+      "openSettings": "去设置",
+      "vpnDenied": "未获得 VPN 授权，无法建立隧道",
+      "loadFailed": "无法读取权限状态"
+    },
+    "connectFailureTitle": "连接失败",
+    "installPermissionRequired": "请在系统设置中允许「安装未知应用」，返回后重试"
   }
 }

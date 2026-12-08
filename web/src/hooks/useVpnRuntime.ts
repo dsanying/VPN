@@ -14,6 +14,9 @@ import type { NodeProbeDetails } from '@shared/speed-test';
 import type { UserConfig } from '@shared/types';
 
 const state = () => useAppStore.getState();
+// Android 自动连接：由前台渲染端发起（后台隔离环境无法弹 VPN 授权框，失败也无法 toast）。
+// 每次应用启动只尝试一次；用户手动断开后不会被再次拉起。
+let mobileAutoConnectAttempted = false;
 
 // 测速流合批：主进程按节点逐条推 EVENT_SPEED_TEST_RESULT / DETAILS / progress
 // （51 节点全量测速 ≈ 153 次事件），每次直达 store 都会让全部 app-store 订阅者
@@ -153,6 +156,30 @@ function subscribeOperationalFeedback() {
 export function useVpnRuntime() {
   const navigate = useNavigate();
   const navigateFromEvent = useEffectEvent((path: string) => navigate(path));
+  // 保存的「自动连接」偏好：等配置就绪后尝试一次；失败走 startProxy 的 proxyError toast，
+  // 而不是像旧实现那样在后台宿主里静默失败（用户只看到「没连上」）。
+  useEffect(() => {
+    if (clientHost().platform !== 'android') return;
+    const attempt = () => {
+      if (mobileAutoConnectAttempted) return;
+      const snapshot = useAppStore.getState();
+      const config = snapshot.config;
+      if (!config || snapshot.proxyPhase !== 'idle') return;
+      if (!config.autoConnect || !config.selectedServerId) {
+        mobileAutoConnectAttempted = true;
+        return;
+      }
+      if (snapshot.connectionStatus?.proxyCore.running) {
+        mobileAutoConnectAttempted = true;
+        return;
+      }
+      mobileAutoConnectAttempted = true;
+      void snapshot.startProxy();
+    };
+    const off = useAppStore.subscribe(attempt);
+    attempt();
+    return off;
+  }, []);
   useEffect(() => {
     const state = () => useAppStore.getState();
     const refresh = () => {

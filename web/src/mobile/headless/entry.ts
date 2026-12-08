@@ -10,7 +10,6 @@ const outbox: Outgoing[] = [];
 let bridge: ReturnType<typeof createHeadlessNativeBridge> | undefined;
 let environment: ReturnType<typeof installHeadlessEnvironment> | undefined;
 let runtime: Awaited<ReturnType<typeof createMobileServiceRuntime>> | undefined;
-let activated = false;
 const views = new Set<string>();
 let closing = false;
 const detach: (() => void)[] = [];
@@ -80,13 +79,14 @@ export async function releaseView(name: string): Promise<string> {
   await runtime?.releaseView(owner);
   return 'released';
 }
+/**
+ * 自动连接由前台渲染端发起（useVpnRuntime）：
+ * - VPN 授权确认框必须由 Activity 弹出，后台隔离环境拿不到；
+ * - 失败原因必须经 startProxy 的 toast 呈现，而不是被 bootstrap 静默丢弃。
+ * 这里只确认业务宿主已激活。
+ */
 export async function activate(): Promise<string> {
   if (!runtime || closing) throw new Error('Business host unavailable');
-  if (!activated) {
-    activated = true;
-    const config = await runtime.config.read();
-    if (config.autoConnect) return JSON.stringify(await runtime.transport.invoke(C.PROXY_START));
-  }
   return 'active';
 }
 export async function maintain(): Promise<string> {

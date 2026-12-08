@@ -113,6 +113,12 @@ export const IPC_CHANNELS = {
 
   // Shell 操作
   SYSTEM_VPN_SETTINGS: 'system:vpnSettings',
+  /** 原生权限状态（Android：VPN 授权/通知/安装未知应用/电池优化）。 */
+  PERMISSIONS_STATUS: 'permissions:status',
+  /** 主动请求 VPN 授权（需前台界面）。 */
+  PERMISSIONS_REQUEST_VPN: 'permissions:requestVpn',
+  /** 打开对应权限的系统设置页（前台）。 */
+  PERMISSIONS_OPEN_SETTINGS: 'permissions:openSettings',
   SHELL_OPEN_EXTERNAL: 'shell:openExternal',
   // 打开 sing-box 官方面板（dashboard #55）：main 开**应用内 BrowserWindow** 加载运行期 /dashboard/，并经面板专用 preload
   // 在 document-start 预写 localStorage `sing-box-dashboard.server`（一键直连，免手填后端）。渲染端构造不出动态端口故经此 IPC。

@@ -2,6 +2,10 @@ import type { PortableAppliedReceipt } from '@shared/portable-core-controller';
 import type { PortableNodeObservation } from '@shared/portable-node-measurements';
 import type { InstalledApplication } from '@shared/types';
 import type { HostTextTransport } from '@shared/host-text-request';
+import type {
+  PlatformPermissionKind,
+  PlatformPermissionState,
+} from '@shared/platform-permissions';
 export interface NativeListenerHandle { remove(): Promise<void>; }
 
 export interface NativeVpnStatus {
@@ -31,6 +35,12 @@ export interface ShadowVpnNative extends HostTextTransport {
   exportDocument(options: { name: string; content: string }): Promise<{ canceled: boolean }>;
   importDocument(): Promise<{ canceled: boolean; content?: string }>;
   openVpnSettings(): Promise<void>;
+  /** 权限状态快照（只读）：VPN 授权/通知/安装未知应用/电池优化。 */
+  permissions(): Promise<PlatformPermissionState>;
+  /** 主动请求 VPN 授权（前台系统确认框）。 */
+  requestVpnPermission(): Promise<{ authorized: boolean }>;
+  /** 打开某项权限的系统设置页。 */
+  openPermissionSettings(options: { kind: PlatformPermissionKind }): Promise<void>;
   openExternal(options: { url: string }): Promise<void>;
   prepareCountryRuleSet(options: {
     country: string;

@@ -429,6 +429,23 @@ export const systemApi = {
   async openExternal(url: string): Promise<void> {
     return ipcClient.invoke(IPC_CHANNELS.SHELL_OPEN_EXTERNAL, url);
   },
+  /**
+   * 权限链路（Android）：状态只读；申请/跳设置是显式动作。
+   * 桌面端不调用（UI 按 clientHost().platform 门控）。
+   */
+  permissions: {
+    async status(): Promise<import('@shared/platform-permissions').PlatformPermissionState> {
+      return ipcClient.invoke(IPC_CHANNELS.PERMISSIONS_STATUS);
+    },
+    async requestVpn(): Promise<{ authorized: boolean }> {
+      return ipcClient.invoke(IPC_CHANNELS.PERMISSIONS_REQUEST_VPN);
+    },
+    async openSettings(
+      kind: import('@shared/platform-permissions').PlatformPermissionKind
+    ): Promise<void> {
+      return ipcClient.invoke(IPC_CHANNELS.PERMISSIONS_OPEN_SETTINGS, { kind });
+    },
+  },
 };
 
 export const ipInfoApi = {

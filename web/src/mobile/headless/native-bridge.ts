@@ -4,7 +4,8 @@ export type NativeInvocation = { kind: 'call'; id: number; method: string; data?
 export type NativeReply = { kind: 'reply'; id: number; value?: unknown; error?: { code: string; message: string } };
 export type NativeEvent = { kind: 'event'; event: 'statusChanged' | 'networkChanged' | 'coreEvent'; data: unknown };
 export const nativeMethods = [
-  'capabilities','exportDocument','importDocument','openVpnSettings','openExternal',
+  'capabilities','exportDocument','importDocument','openVpnSettings','permissions',
+  'requestVpnPermission','openPermissionSettings','openExternal',
   'prepareCountryRuleSet','networkContext','status','listApplications','measureNode','cancelProbe',
   'clientInfo','closeConnections','prepareSoftwareUpdate','installSoftwareUpdate','preparedSoftwareUpdate',
   'clearLogs','coreVersion','coreEnvironment','checkConfig','start','appliedReceipt','stop',
