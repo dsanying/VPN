@@ -213,3 +213,15 @@ export const STATS_TOPIC_EVENT: Record<StatsTopic, IpcChannel> = {
   aggregate: IPC_CHANNELS.EVENT_CONNECTIONS_AGGREGATE,
   detail: IPC_CHANNELS.EVENT_CONNECTIONS_DETAIL,
 };
+
+/**
+ * 稳定的错误码派生：后端未显式给出 code 时，用通道名生成（如 subscription:updateServers →
+ * SUBSCRIPTION_UPDATE_SERVERS_FAILED）。渲染端与日志据此识别失败类别，不再只有自由文本。
+ */
+export function channelErrorCode(channel: string): string {
+  return `${channel
+    // camelCase → 分词，避免 updateServers 变成 UPDATESERVERS。
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')}_FAILED`;
+}

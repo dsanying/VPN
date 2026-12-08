@@ -100,11 +100,11 @@ export function registerRulesHandlers(configManager: ConfigManager): void {
         const rules = config.customRules || [];
         const ids = args?.orderedIds || [];
         if (ids.length !== rules.length || new Set(ids).size !== ids.length) {
-          throw new Error('orderedIds must be a permutation of existing rule ids');
+          throw new Error('Rule order must contain every existing rule exactly once');
         }
         const byId = new Map(rules.map((r) => [r.id, r]));
         if (!ids.every((id) => byId.has(id))) {
-          throw new Error('orderedIds contains unknown rule id');
+          throw new Error('Rule order must contain every existing rule exactly once');
         }
         if (rules.every((r, i) => r.id === ids[i])) {
           unchanged = true;

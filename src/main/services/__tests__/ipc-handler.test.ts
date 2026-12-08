@@ -114,7 +114,7 @@ describe('IpcHandlerRegistry 包装 handler', () => {
     expect(res.code).toBe('CUSTOM_CODE');
   });
 
-  it('handler 抛非 Error 值 → String 化为 error、无 code', async () => {
+  it('handler 抛非 Error 值 → String 化为 error，并按通道派生稳定 code', async () => {
     const reg = new IpcHandlerRegistry();
     reg.register(IPC_CHANNELS.CONFIG_GET, async () => {
       throw 'plain string'; // 非 Error
@@ -123,7 +123,8 @@ describe('IpcHandlerRegistry 包装 handler', () => {
     const res = await wrapped({}, undefined);
     expect(res.success).toBe(false);
     expect(res.error).toBe('plain string');
-    expect(res.code).toBeUndefined();
+    // 未显式声明 code 的失败也必须有稳定错误码（日志/界面可归类）。
+    expect(res.code).toBe('CONFIG_GET_FAILED');
   });
 });
 

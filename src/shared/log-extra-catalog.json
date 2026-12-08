@@ -277,13 +277,15 @@
     "id": "extra.32babf6f7d23",
     "parts": ["节点 \"", "\" 映射异常: ", ""],
     "zh": "节点 \"{0}\" 映射异常: {1}",
-    "en": "Node \"{0}\" mapping failed: {1}"
+    "en": "Node \"{0}\" mapping failed: {1}",
+    "errorSlot": 1
   },
   {
     "id": "extra.ebefe55a9e76",
     "parts": ["", " 个节点解析失败: ", ""],
     "zh": "{0} 个节点解析失败: {1}",
-    "en": "Failed to parse {0} nodes: {1}"
+    "en": "Failed to parse {0} nodes: {1}",
+    "errorSlot": 1
   },
   {
     "id": "extra.46cb1fbe3796",
@@ -373,7 +375,8 @@
     "id": "extra.fb4ad514a1e9",
     "parts": ["Compatibility node unavailable: ", ": ", ""],
     "zh": "兼容节点不可用：{0}：{1}",
-    "en": "Compatibility node unavailable: {0}: {1}"
+    "en": "Compatibility node unavailable: {0}: {1}",
+    "errorSlot": 1
   },
   {
     "id": "extra.3681a0148d9d",
@@ -718,5 +721,644 @@
     "parts": ["httpPort must be a number between 1 and 65535"],
     "zh": "配置数据损坏:HTTP 端口须在 1-65535 之间",
     "en": "httpPort must be a number between 1 and 65535"
+  },
+  {
+    "id": "extra.00f355289cc0",
+    "parts": ["无法启动VPN服务：", ""],
+    "zh": "无法启动VPN服务：{0}",
+    "en": "Failed to start the VPN service: {0}",
+    "errorSlot": 0
+  },
+  {
+    "id": "extra.e9f7a8d14d00",
+    "parts": ["无法请求VPN授权：", ""],
+    "zh": "无法请求VPN授权：{0}",
+    "en": "Could not request VPN permission: {0}",
+    "errorSlot": 0
+  },
+  {
+    "id": "extra.776302841d37",
+    "parts": ["无效内核配置：", ""],
+    "zh": "无效内核配置：{0}",
+    "en": "Invalid core configuration: {0}",
+    "errorSlot": 0
+  },
+  {
+    "id": "extra.46051b51c05b",
+    "parts": ["Invalid native state directory"],
+    "zh": "原生状态目录无效",
+    "en": "Invalid native state directory"
+  },
+  {
+    "id": "extra.179a9259cbd2",
+    "parts": ["Invalid or duplicate server identity"],
+    "zh": "节点标识无效或重复",
+    "en": "Invalid or duplicate server identity"
+  },
+  {
+    "id": "extra.ca8b3de3b983",
+    "parts": ["A valid exit must be selected"],
+    "zh": "必须选择一个有效出口节点",
+    "en": "A valid exit must be selected"
+  },
+  {
+    "id": "extra.c29c8855fc49",
+    "parts": ["Rule target does not exist"],
+    "zh": "规则目标节点不存在",
+    "en": "Rule target does not exist"
+  },
+  {
+    "id": "extra.76495ab6fc22",
+    "parts": ["Android cannot create privileged mesh system interfaces"],
+    "zh": "Android 无法创建需要提权的组网系统接口",
+    "en": "Android cannot create privileged mesh system interfaces"
+  },
+  {
+    "id": "extra.afc68fa68375",
+    "parts": ["Invalid mesh state identity"],
+    "zh": "组网状态标识无效",
+    "en": "Invalid mesh state identity"
+  },
+  {
+    "id": "extra.ef9bbe7946fe",
+    "parts": ["Android compatibility engine cannot apply this proxy chain"],
+    "zh": "Android 兼容内核无法应用此代理链",
+    "en": "Android compatibility engine cannot apply this proxy chain"
+  },
+  {
+    "id": "extra.65676a61ab2e",
+    "parts": ["Android endpoint cannot apply this proxy chain"],
+    "zh": "Android 端点节点无法应用此代理链",
+    "en": "Android endpoint cannot apply this proxy chain"
+  },
+  {
+    "id": "extra.e3b10dee0578",
+    "parts": ["Android application ownership is unavailable on this device"],
+    "zh": "此设备不支持应用归属识别，无法按应用分流",
+    "en": "Android application ownership is unavailable on this device"
+  },
+  {
+    "id": "extra.53aba1d6cdf3",
+    "parts": ["Desktop process or device rules require Android application mapping"],
+    "zh": "桌面进程或设备规则需要先映射为 Android 应用规则",
+    "en": "Desktop process or device rules require Android application mapping"
+  },
+  {
+    "id": "extra.fc2e3ffb8cd3",
+    "parts": ["Android arm64 cannot apply TLS spoofing rules"],
+    "zh": "Android arm64 无法应用 TLS 伪装规则",
+    "en": "Android arm64 cannot apply TLS spoofing rules"
+  },
+  {
+    "id": "extra.7714ee49ccca",
+    "parts": ["Unsupported rule must be mapped before starting Android VPN"],
+    "zh": "不支持的规则需要先映射为 Android 规则才能启动",
+    "en": "Unsupported rule must be mapped before starting Android VPN"
+  },
+  {
+    "id": "extra.042fe193b36f",
+    "parts": ["Desktop application matcher is unavailable on Android"],
+    "zh": "Android 不支持桌面应用匹配器",
+    "en": "Desktop application matcher is unavailable on Android"
+  },
+  {
+    "id": "extra.046af4e6f443",
+    "parts": ["Smart routing data is not ready"],
+    "zh": "智能分流数据尚未就绪",
+    "en": "Smart routing data is not ready"
+  },
+  {
+    "id": "extra.7d72bceaf96d",
+    "parts": ["Invalid configured DNS endpoint"],
+    "zh": "配置的 DNS 端点无效",
+    "en": "Invalid configured DNS endpoint"
+  },
+  {
+    "id": "extra.d8614b28bae7",
+    "parts": ["Invalid probe concurrency"],
+    "zh": "探测并发数无效",
+    "en": "Invalid probe concurrency"
+  },
+  {
+    "id": "extra.0df7ba0aa2a0",
+    "parts": ["Measurements are closed"],
+    "zh": "测量服务已关闭",
+    "en": "Measurements are closed"
+  },
+  {
+    "id": "extra.6ee6975c9ae0",
+    "parts": ["Invalid measurement scope"],
+    "zh": "测量范围无效",
+    "en": "Invalid measurement scope"
+  },
+  {
+    "id": "extra.eb30bab6904b",
+    "parts": ["Invalid native measurement"],
+    "zh": "原生测量结果无效",
+    "en": "Invalid native measurement"
+  },
+  {
+    "id": "extra.d09f5b721f5d",
+    "parts": ["Release checks are closed"],
+    "zh": "发布检查已关闭",
+    "en": "Release checks are closed"
+  },
+  {
+    "id": "extra.24afdca98afe",
+    "parts": ["No unambiguous verified Android installer"],
+    "zh": "没有唯一且已验证的 Android 安装包",
+    "en": "No unambiguous verified Android installer"
+  },
+  {
+    "id": "extra.12fb398e2f2a",
+    "parts": ["Native installer was not verified"],
+    "zh": "原生安装包未通过校验",
+    "en": "Native installer was not verified"
+  },
+  {
+    "id": "extra.af1ecb06374a",
+    "parts": ["No published engine"],
+    "zh": "没有已发布的引擎",
+    "en": "No published engine"
+  },
+  {
+    "id": "extra.dd0c1550f157",
+    "parts": ["Unsupported configuration schema"],
+    "zh": "不支持的配置结构版本",
+    "en": "Unsupported configuration schema"
+  },
+  {
+    "id": "extra.0c000bb7a9e8",
+    "parts": ["Invalid stored configuration"],
+    "zh": "已保存的配置无效",
+    "en": "Invalid stored configuration"
+  },
+  {
+    "id": "extra.64cdfca8798f",
+    "parts": ["Selected server does not exist"],
+    "zh": "选中的节点不存在",
+    "en": "Selected server does not exist"
+  },
+  {
+    "id": "extra.ba40ddcdce1c",
+    "parts": ["Invalid routing mode"],
+    "zh": "分流模式无效",
+    "en": "Invalid routing mode"
+  },
+  {
+    "id": "extra.cf4675dbe292",
+    "parts": ["Subscription proxy is unavailable"],
+    "zh": "订阅代理不可用",
+    "en": "Subscription proxy is unavailable"
+  },
+  {
+    "id": "extra.d2aa90ab4a6f",
+    "parts": ["No server selected"],
+    "zh": "未选择节点",
+    "en": "No server selected"
+  },
+  {
+    "id": "extra.d2adae8a7675",
+    "parts": ["Routing data update failed; cached data retained"],
+    "zh": "路由数据更新失败，已保留缓存",
+    "en": "Routing data update failed; cached data retained"
+  },
+  {
+    "id": "extra.ac4c22fb7aae",
+    "parts": ["Proxy must be stopped before routing data changes"],
+    "zh": "修改路由数据前需先停止代理",
+    "en": "Proxy must be stopped before routing data changes"
+  },
+  {
+    "id": "extra.ddf8845267b2",
+    "parts": ["Update preparation is busy"],
+    "zh": "更新准备正忙",
+    "en": "Update preparation is busy"
+  },
+  {
+    "id": "extra.6736f7232216",
+    "parts": ["No prepared update"],
+    "zh": "没有已准备好的更新",
+    "en": "No prepared update"
+  },
+  {
+    "id": "extra.ea1f4c1d0e9f",
+    "parts": ["No prepared software update"],
+    "zh": "没有已准备好的软件更新",
+    "en": "No prepared software update"
+  },
+  {
+    "id": "extra.4847bdf9090a",
+    "parts": ["Software update installation failed"],
+    "zh": "软件更新安装失败",
+    "en": "Software update installation failed"
+  },
+  {
+    "id": "extra.2f7ef271219c",
+    "parts": ["Invalid official update asset"],
+    "zh": "官方更新资源无效",
+    "en": "Invalid official update asset"
+  },
+  {
+    "id": "extra.2515f0e1e941",
+    "parts": ["Invalid update kind"],
+    "zh": "更新类型无效",
+    "en": "Invalid update kind"
+  },
+  {
+    "id": "extra.6c4c2a168aaa",
+    "parts": ["UpdateService not initialized"],
+    "zh": "更新服务未初始化",
+    "en": "UpdateService not initialized"
+  },
+  {
+    "id": "extra.8238fd0bc90f",
+    "parts": ["GlobalUpdateService not initialized"],
+    "zh": "全局更新服务未初始化",
+    "en": "GlobalUpdateService not initialized"
+  },
+  {
+    "id": "extra.1dca97ed2950",
+    "parts": ["Invalid subscription ID"],
+    "zh": "订阅 ID 无效",
+    "en": "Invalid subscription ID"
+  },
+  {
+    "id": "extra.e6e2ee3be866",
+    "parts": ["server required"],
+    "zh": "需要指定节点",
+    "en": "server required"
+  },
+  {
+    "id": "extra.c091ef7cfb67",
+    "parts": ["connection id required"],
+    "zh": "需要指定连接 ID",
+    "en": "connection id required"
+  },
+  {
+    "id": "extra.b871e8422fcd",
+    "parts": ["Invalid system connection list"],
+    "zh": "系统连接列表无效",
+    "en": "Invalid system connection list"
+  },
+  {
+    "id": "extra.06d54ea84761",
+    "parts": ["System connection collection unsupported"],
+    "zh": "当前系统不支持连接采集",
+    "en": "System connection collection unsupported"
+  },
+  {
+    "id": "extra.323e7043db73",
+    "parts": ["Invalid private document name"],
+    "zh": "私有文档名称无效",
+    "en": "Invalid private document name"
+  },
+  {
+    "id": "extra.0c0538c97e5c",
+    "parts": ["Core asset checksum unavailable"],
+    "zh": "内核资源校验值不可用",
+    "en": "Core asset checksum unavailable"
+  },
+  {
+    "id": "extra.76c844d294aa",
+    "parts": ["Core compatibility validation failed"],
+    "zh": "内核兼容性校验失败",
+    "en": "Core compatibility validation failed"
+  },
+  {
+    "id": "extra.37cbd6580260",
+    "parts": ["Invalid core connection snapshot"],
+    "zh": "内核连接快照无效",
+    "en": "Invalid core connection snapshot"
+  },
+  {
+    "id": "extra.0edc6fc31aa7",
+    "parts": ["Mihomo proxy groups are not ready"],
+    "zh": "Mihomo 代理组尚未就绪",
+    "en": "Mihomo proxy groups are not ready"
+  },
+  {
+    "id": "extra.7406d2897274",
+    "parts": ["Mihomo routing policy is not ready"],
+    "zh": "Mihomo 路由策略尚未就绪",
+    "en": "Mihomo routing policy is not ready"
+  },
+  {
+    "id": "extra.a77ead368fbb",
+    "parts": ["Measurement database is closed"],
+    "zh": "测量数据库已关闭",
+    "en": "Measurement database is closed"
+  },
+  {
+    "id": "extra.aee2c45431a6",
+    "parts": ["Could not allocate a distinct compatibility listener port"],
+    "zh": "无法分配独立的兼容内核监听端口",
+    "en": "Could not allocate a distinct compatibility listener port"
+  },
+  {
+    "id": "extra.032e993339dc",
+    "parts": ["Compatibility core startup superseded"],
+    "zh": "兼容内核启动已被新的启动取代",
+    "en": "Compatibility core startup superseded"
+  },
+  {
+    "id": "extra.904f94d2bc00",
+    "parts": ["Compatibility core requires a direct dial inbound"],
+    "zh": "兼容内核需要直连拨号入站",
+    "en": "Compatibility core requires a direct dial inbound"
+  },
+  {
+    "id": "extra.9434843d5c4f",
+    "parts": ["Compatibility core binary is not configured"],
+    "zh": "未配置兼容内核二进制",
+    "en": "Compatibility core binary is not configured"
+  },
+  {
+    "id": "extra.9effc3e04d04",
+    "parts": ["Dashboard assets must be regular files"],
+    "zh": "面板资源必须是普通文件",
+    "en": "Dashboard assets must be regular files"
+  },
+  {
+    "id": "extra.4401033f9327",
+    "parts": ["Dashboard assets must not contain symbolic links"],
+    "zh": "面板资源不能包含符号链接",
+    "en": "Dashboard assets must not contain symbolic links"
+  },
+  {
+    "id": "extra.f8e33a6682fe",
+    "parts": ["Dashboard index is missing"],
+    "zh": "面板入口文件缺失",
+    "en": "Dashboard index is missing"
+  },
+  {
+    "id": "extra.3d02b8353a05",
+    "parts": ["Configuration unavailable; no generated configuration"],
+    "zh": "配置不可用，未生成配置",
+    "en": "Configuration unavailable; no generated configuration"
+  },
+  {
+    "id": "extra.98f36ef8a14e",
+    "parts": ["Saved core configuration exceeds diagnostic budget"],
+    "zh": "已保存的内核配置超出诊断上限",
+    "en": "Saved core configuration exceeds diagnostic budget"
+  },
+  {
+    "id": "extra.9a718496edb9",
+    "parts": ["Invalid system route verification target"],
+    "zh": "系统路由校验目标无效",
+    "en": "Invalid system route verification target"
+  },
+  {
+    "id": "extra.f9b6aa391f4a",
+    "parts": ["Invalid system route verification expectation"],
+    "zh": "系统路由校验期望无效",
+    "en": "Invalid system route verification expectation"
+  },
+  {
+    "id": "extra.ddd7902886ae",
+    "parts": ["helper invalid result"],
+    "zh": "提权助手返回了无效结果",
+    "en": "helper invalid result"
+  },
+  {
+    "id": "extra.ab3e680cda74",
+    "parts": ["Subscription synchronizer is not ready"],
+    "zh": "订阅同步器尚未就绪",
+    "en": "Subscription synchronizer is not ready"
+  },
+  {
+    "id": "extra.a02d2ad034b6",
+    "parts": ["permission denied"],
+    "zh": "权限不足",
+    "en": "permission denied"
+  },
+  {
+    "id": "extra.f1309a4437c2",
+    "parts": ["log-path-denied"],
+    "zh": "日志路径不允许",
+    "en": "log-path-denied"
+  },
+  {
+    "id": "extra.4a788f342c25",
+    "parts": ["log-not-regular"],
+    "zh": "日志文件不是普通文件",
+    "en": "log-not-regular"
+  },
+  {
+    "id": "extra.e8cedf7165cf",
+    "parts": ["log-owner-invalid"],
+    "zh": "日志文件所有者不正确",
+    "en": "log-owner-invalid"
+  },
+  {
+    "id": "extra.92d07492d39d",
+    "parts": ["log-hardlink-denied"],
+    "zh": "日志文件是硬链接，已拒绝",
+    "en": "log-hardlink-denied"
+  },
+  {
+    "id": "extra.aa2c69ceba04",
+    "parts": ["log-file-not-owned"],
+    "zh": "日志文件不属于当前用户",
+    "en": "log-file-not-owned"
+  },
+  {
+    "id": "extra.bb06dc5948b0",
+    "parts": ["log-directory-not-owned"],
+    "zh": "日志目录不属于当前用户",
+    "en": "log-directory-not-owned"
+  },
+  {
+    "id": "extra.9d4431a13ed6",
+    "parts": ["path-denied"],
+    "zh": "路径不允许",
+    "en": "path-denied"
+  },
+  {
+    "id": "extra.457f97586ea6",
+    "parts": ["path-outside-config-directory"],
+    "zh": "路径超出配置目录",
+    "en": "path-outside-config-directory"
+  },
+  {
+    "id": "extra.c3d5d8aeeeb2",
+    "parts": ["pins path unset"],
+    "zh": "内核白名单路径未设置",
+    "en": "pins path unset"
+  },
+  {
+    "id": "extra.20d649147780",
+    "parts": ["invalid forwarding state"],
+    "zh": "转发状态无效",
+    "en": "invalid forwarding state"
+  },
+  {
+    "id": "extra.2343d48fb3d2",
+    "parts": ["invalid forwarding interface"],
+    "zh": "转发接口无效",
+    "en": "invalid forwarding interface"
+  },
+  {
+    "id": "extra.21e229e51266",
+    "parts": ["read pins: ", ""],
+    "zh": "读取内核白名单失败：{0}",
+    "en": "read pins: {0}"
+  },
+  {
+    "id": "extra.69d343d5206f",
+    "parts": ["read core: ", ""],
+    "zh": "读取内核失败：{0}",
+    "en": "read core: {0}"
+  },
+  {
+    "id": "extra.3a137ed2c66c",
+    "parts": ["parse pins: ", ""],
+    "zh": "解析内核白名单失败：{0}",
+    "en": "parse pins: {0}"
+  },
+  {
+    "id": "extra.62418e100a79",
+    "parts": ["No rules found"],
+    "zh": "没有规则",
+    "en": "No rules found"
+  },
+  {
+    "id": "extra.a80d39bb3feb",
+    "parts": ["Invalid node group id"],
+    "zh": "节点组 ID 无效",
+    "en": "Invalid node group id"
+  },
+  {
+    "id": "extra.25a69998525f",
+    "parts": ["Invalid subscription order"],
+    "zh": "订阅顺序无效",
+    "en": "Invalid subscription order"
+  },
+  {
+    "id": "extra.44e0370f4e4b",
+    "parts": ["Invalid mihomo node"],
+    "zh": "mihomo 节点配置无效",
+    "en": "Invalid mihomo node"
+  },
+  {
+    "id": "extra.ee441e826e79",
+    "parts": ["Compatibility core is not ready"],
+    "zh": "兼容内核尚未就绪",
+    "en": "Compatibility core is not ready"
+  },
+  {
+    "id": "extra.48a30aa42a54",
+    "parts": ["Core controller is closed"],
+    "zh": "内核控制器已关闭",
+    "en": "Core controller is closed"
+  },
+  {
+    "id": "extra.3fbeabe5cc47",
+    "parts": ["Download requires an HTTPS URL without credentials"],
+    "zh": "下载地址必须是 HTTPS 且不能包含凭据",
+    "en": "Download requires an HTTPS URL without credentials"
+  },
+  {
+    "id": "extra.531fb339314c",
+    "parts": ["Duplicate release asset"],
+    "zh": "重复的发布资源",
+    "en": "Duplicate release asset"
+  },
+  {
+    "id": "extra.f2675b4345be",
+    "parts": ["ENTRY_FAILED"],
+    "zh": "入口检测失败",
+    "en": "ENTRY_FAILED"
+  },
+  {
+    "id": "extra.298850731a40",
+    "parts": ["Invalid connection bound"],
+    "zh": "连接边界无效",
+    "en": "Invalid connection bound"
+  },
+  {
+    "id": "extra.cca04698115a",
+    "parts": ["Invalid log bound"],
+    "zh": "日志边界无效",
+    "en": "Invalid log bound"
+  },
+  {
+    "id": "extra.5bfdf66f0b83",
+    "parts": ["Invalid log entry"],
+    "zh": "日志条目无效",
+    "en": "Invalid log entry"
+  },
+  {
+    "id": "extra.727a8771e610",
+    "parts": ["Invalid measurement document"],
+    "zh": "测量文档无效",
+    "en": "Invalid measurement document"
+  },
+  {
+    "id": "extra.af484145e7fa",
+    "parts": ["Invalid measurement observation"],
+    "zh": "测量观测无效",
+    "en": "Invalid measurement observation"
+  },
+  {
+    "id": "extra.e63f02130e33",
+    "parts": ["Invalid official stable release fragment"],
+    "zh": "官方稳定版信息片段无效",
+    "en": "Invalid official stable release fragment"
+  },
+  {
+    "id": "extra.0ddc6026d7f0",
+    "parts": ["Invalid publisher release asset"],
+    "zh": "发布者资源无效",
+    "en": "Invalid publisher release asset"
+  },
+  {
+    "id": "extra.433d2f2f430f",
+    "parts": ["Invalid release metadata"],
+    "zh": "发布元数据无效",
+    "en": "Invalid release metadata"
+  },
+  {
+    "id": "extra.757f48003a06",
+    "parts": ["Invalid release response"],
+    "zh": "发布响应无效",
+    "en": "Invalid release response"
+  },
+  {
+    "id": "extra.6d6c845f4c69",
+    "parts": ["Invalid stored logs"],
+    "zh": "已保存的日志无效",
+    "en": "Invalid stored logs"
+  },
+  {
+    "id": "extra.221209cd0dd0",
+    "parts": ["Invalid stream topic"],
+    "zh": "流主题无效",
+    "en": "Invalid stream topic"
+  },
+  {
+    "id": "extra.3fbeb34b436b",
+    "parts": ["Official API asset digest is unavailable"],
+    "zh": "官方资源摘要不可用",
+    "en": "Official API asset digest is unavailable"
+  },
+  {
+    "id": "extra.14e174af52b7",
+    "parts": ["Official release asset has no unambiguous SHA-256"],
+    "zh": "官方发布资源没有唯一的 SHA-256",
+    "en": "Official release asset has no unambiguous SHA-256"
+  },
+  {
+    "id": "extra.01af6c8dfde9",
+    "parts": ["Official release page format is unsupported"],
+    "zh": "不支持官方发布页格式",
+    "en": "Official release page format is unsupported"
+  },
+  {
+    "id": "extra.383c20d0d246",
+    "parts": ["Official release page has no verified assets"],
+    "zh": "官方发布页没有已验证的资源",
+    "en": "Official release page has no verified assets"
   }
 ]

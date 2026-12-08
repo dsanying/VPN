@@ -1,7 +1,15 @@
 import baseCatalog from './log-catalog.json';
 import extraCatalog from './log-extra-catalog.json';
 import nativeCatalog from './log-native-catalog.json';
-const catalog = [...baseCatalog, ...extraCatalog, ...nativeCatalog];
+interface LogCatalogEntry {
+  id: string;
+  parts: string[];
+  zh: string;
+  en: string;
+  /** 占位符索引：该参数是错误文本，允许递归翻译（外层中文 + 内层英文原因）。 */
+  errorSlot?: number;
+}
+const catalog = [...baseCatalog, ...extraCatalog, ...nativeCatalog] as LogCatalogEntry[];
 import type { LogEntry, LogLevel } from './types';
 
 const english = (language: string) => language.toLowerCase().startsWith('en');
@@ -56,10 +64,9 @@ function renderLogEvent(
   if (!entry) return original;
   return (english(language) ? entry.en : entry.zh).replace(/\{(\d+)\}/g, (_, index: string) => {
     const value = args[Number(index)] ?? '';
-    // Only known error argument slots are prose; node names and identifiers stay unchanged.
-    const errorSlot =
-      (id === 'extra.32babf6f7d23' || id === 'extra.ebefe55a9e76' || id === 'extra.fb4ad514a1e9') &&
-      Number(index) === 1;
+    // Only catalog-declared error argument slots are prose; node names and identifiers stay unchanged.
+    // 目录条目用 errorSlot 声明「该占位符是错误文本」，从而支持「外层中文 + 内层英文原因」的嵌套翻译。
+    const errorSlot = entry.errorSlot === Number(index);
     if (!errorSlot || depth >= 4) return value;
     const nested = identifyLogMessage(value);
     return nested ? renderLogEvent(nested.eventId, nested.args, language, value, depth + 1) : value;

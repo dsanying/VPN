@@ -2,7 +2,7 @@ import { redactLogText } from '../../shared/log-redact';
 import { traceOperation } from '../services/OperationContext';
 import { app, ipcMain, IpcMainInvokeEvent } from 'electron';
 import { ApiResponse } from '../../shared/types';
-import { IpcChannel } from '../../shared/ipc-channels';
+import { channelErrorCode, IpcChannel } from '../../shared/ipc-channels';
 import type { LogManager } from '../services/LogManager';
 
 /** 开发环境标识（与 index.ts 一致：仅 NODE_ENV=development 暴露堆栈等调试信息） */
@@ -87,7 +87,12 @@ export class IpcHandlerRegistry {
         const rawMessage = error instanceof Error ? error.message : String(error);
         console.error(`[IPC] Error handling channel "${channel}":`, redactLogText(rawMessage));
 
-        const errorCode = (error as any)?.code;
+        const explicitCode = (error as any)?.code;
+        // 未显式声明 code 的失败也必须有稳定错误码：日志/渲染端可据此归类，避免只靠中文自由文本匹配。
+        const errorCode =
+          typeof explicitCode === 'string' && explicitCode
+            ? explicitCode
+            : channelErrorCode(channel);
         const errorStack = error instanceof Error ? error.stack : undefined;
         // Arguments are intentionally excluded: they may contain subscription credentials.
         ipcLogger?.addLog(

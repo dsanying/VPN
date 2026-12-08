@@ -43,6 +43,34 @@ describe('Bilingual log presentation', () => {
     expect(presented).toContain('xhttp');
     expect(presented).not.toMatch(/解析失败|映射异常|不支持/);
   });
+  it('translates a backend failure reason nested in the Chinese wrapper', () => {
+    const message = '无法启动VPN服务：A valid exit must be selected';
+    expect(presentLog({ ...log, message }, 'zh-CN').message).toBe(
+      '无法启动VPN服务：必须选择一个有效出口节点'
+    );
+    expect(presentLog({ ...log, message }, 'en-US').message).toBe(
+      'Failed to start the VPN service: A valid exit must be selected'
+    );
+  });
+  it('localizes the shared backend failure reasons that reach toasts', () => {
+    const cases: [string, string][] = [
+      ['A valid exit must be selected', '必须选择一个有效出口节点'],
+      ['Subscription not found', '订阅不存在或已被删除'],
+      ['Node not found', '节点不存在或已被删除'],
+      [
+        'Android cannot create privileged mesh system interfaces',
+        'Android 无法创建需要提权的组网系统接口',
+      ],
+      ['Invalid update kind', '更新类型无效'],
+      ['permission denied', '权限不足'],
+    ];
+    for (const [source, zh] of cases)
+      expect(presentLog({ ...log, message: source }, 'zh-CN').message).toBe(zh);
+  });
+  it('keeps an unknown nested reason intact', () => {
+    const message = '无法启动VPN服务：自定义原因';
+    expect(presentLog({ ...log, message }, 'zh-CN').message).toBe(message);
+  });
   it('translates compatibility errors while preserving the node identifier and raw diagnostic', () => {
     const message =
       'Compatibility node unavailable: fixture-node: Unsupported Xray transport mapping: http';

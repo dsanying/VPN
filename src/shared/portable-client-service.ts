@@ -1,4 +1,4 @@
-import { IPC_CHANNELS as C } from './ipc-channels';
+import { channelErrorCode, IPC_CHANNELS as C } from './ipc-channels';
 import type { ConfigRepository } from './config-repository';
 import type { PortableConfigOperations } from './portable-config-operations';
 import type { PortableCoreController } from './portable-core-controller';
@@ -129,9 +129,9 @@ export class PortableClientService {
         success: false,
         error: error instanceof Error ? error.message : 'Operation failed',
         code:
-          error && typeof error === 'object' && 'code' in error
+          error && typeof error === 'object' && 'code' in error && error.code
             ? String(error.code)
-            : 'CLIENT_OPERATION_FAILED',
+            : channelErrorCode(channel),
       };
     }
   }
