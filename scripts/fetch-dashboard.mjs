@@ -11,7 +11,7 @@
  * （serve 优先用覆盖版、否则回落内置），与内置 geo 规则集「下载优先、内置兜底」语义一致。
  *
  * 机制：下载 gh-pages 分支 zipball（含构建好的静态资源）→ 解压 → 把含 index.html 的目录平铺到 resources/dashboard/。
- * 拉取走 curl（CI/打包环境就绪）；解压走 unzip。原子落地：先解到临时目录、校验 index.html 存在再 rename 替换。
+ * 拉取走 curl（CI/打包环境就绪）；解压走 scripts/lib/zip.mjs（Node 内置实现，不依赖宿主 unzip）。原子落地：先解到临时目录、校验 index.html 存在再 rename 替换。
  */
 import { execFileSync } from 'child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync, renameSync } from 'fs';
@@ -19,6 +19,7 @@ import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { extractZip } from './lib/zip.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEST = join(ROOT, 'resources', 'dashboard');
@@ -47,7 +48,7 @@ try {
 
   mkdirSync(extractDir, { recursive: true });
   console.log('extracting ...');
-  execFileSync('unzip', ['-q', '-o', zipPath, '-d', extractDir], { stdio: 'inherit' });
+  extractZip(zipPath, extractDir);
 
   // zipball 解出单一顶层目录（如 sing-box-dashboard-gh-pages/）；找含 index.html 的目录作为面板根。
   const top = readdirSync(extractDir).map((n) => join(extractDir, n));

@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { extractZip } from './lib/zip.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(
@@ -59,7 +60,7 @@ for (const [engine, spec] of Object.entries(manifest)) {
       let binary;
       if (asset.name.endsWith('.gz')) binary = gunzipSync(bytes);
       else {
-        execFileSync('unzip', ['-q', archive, '-d', join(work, 'extracted')]);
+        extractZip(archive, join(work, 'extracted'));
         const files = readdirSync(join(work, 'extracted'));
         const name = files.find((f) => f === bin || (engine === 'mihomo' && f.endsWith('.exe')));
         if (!name) throw new Error(`Missing executable: ${engine}/${key}`);

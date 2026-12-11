@@ -59,6 +59,7 @@ import {
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { extractZip } from './lib/zip.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -184,9 +185,9 @@ for (const t of pending) {
     }
 
     // 只解目标文件并拍平路径（-j）：`-j` 后直接落 extractDir/<lib>；同时避免顺带解出同目录 57MB 的
-    // libcronet.a（本脚本不需要）。无匹配时 unzip 退 11 → execFileSync 抛 → 下方 catch 接住，仍 fail-closed。
+    // libcronet.a（本脚本不需要）。无匹配时 extractZip 直接 throw → 下方 catch 接住，仍 fail-closed。
     //
-    // **条目名必须写全、不能用 `*/<lib>` 通配**：Go module zip 的布局由 golang.org/x/mod/zip 规定为
+    // **条目名必须写全、不能用 `*/<lib>` 通配**（extractZip 按精确条目名取，通配不存在于实现）：Go module zip 的布局由 golang.org/x/mod/zip 规定为
     // `<module path>@<version>/<file>`（此处 module path 本身含 3 层斜杠，故条目深 4 层）。而 `*` 是否跨
     // `/` 匹配是 unzip 的**实现相关行为**——Info-ZIP 在 Linux 上默认跨，Windows 端口默认编译
     // WILD_STOP_AT_DIR（`*` 不跨 `/`）→ 同一条命令 Linux 通过、Windows runner 上 "filename not matched"
@@ -195,9 +196,7 @@ for (const t of pending) {
     const entry = `${MODULE_PATH}/${t.mod}@${CRONET_VERSION}/${t.lib}`;
     const extractDir = join(work, 'x');
     mkdirSync(extractDir, { recursive: true });
-    execFileSync('unzip', ['-q', '-o', '-j', archive, entry, '-d', extractDir], {
-      stdio: 'inherit',
-    });
+    extractZip(archive, extractDir, { entries: [entry], junkPaths: true });
     const libPath = join(extractDir, t.lib);
     if (!existsSync(libPath)) throw new Error(`解压产物未找到 ${t.lib}（上游模块结构可能变化）`);
 

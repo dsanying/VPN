@@ -219,7 +219,8 @@
           "tray-*.png"
         ]
       }
-    ]
+    ],
+    "maintainer": "dsanying <119548583@qq.com>"
   },
   "deb": {
     "recommends": [

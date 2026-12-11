@@ -21,7 +21,7 @@
  * 跨平台一致：全 4 平台核一律下载（不按当前 runner 过滤）——支持在 Linux 上 electron-builder --win/--mac
  * --dir 交叉构建（部署流程依赖）；已落地且 sha 与 coreBinarySha256 相符则跳过，**换版本无需 --force**
  * （pin 变了即对不上，自动重下）；`--force` 仅用于无条件重拉。CI fresh checkout 无旧核故每次都下载+校验。
- * 解压：tar.gz→tar、zip→unzip（与 fetch-dashboard 同，CI 全平台已证可用）。各平台
+ * 解压：tar.gz→tar、zip→scripts/lib/zip.mjs（Node 内置实现，不依赖宿主 unzip；windows runner 镜像已无 unzip）。各平台
  * 核仍是 SagerNet 官方 release（README §换核），cronet 集成因平台而异（mac-arm64 静态编入 / mac-x64 无 cronet
  * / linux+win dlopen 外部 libcronet 走 fetch:cronet），本脚本只取 sing-box 本体。
  */
@@ -41,6 +41,7 @@ import {
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { extractZip } from './lib/zip.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -151,7 +152,7 @@ for (const t of TARGETS) {
     const extractDir = join(work, 'x');
     mkdirSync(extractDir, { recursive: true });
     if (t.asset.endsWith('.zip')) {
-      execFileSync('unzip', ['-q', '-o', archive, '-d', extractDir], { stdio: 'inherit' });
+      extractZip(archive, extractDir);
     } else {
       execFileSync('tar', ['xzf', archive, '-C', extractDir], { stdio: 'inherit' });
     }
