@@ -92,14 +92,22 @@ try {
     } finally { clearTimeout(timer); pending.delete(id); }
   };
   invoke = async (channel, args) => {
-    const result = await evaluate(`window.electron.ipcRenderer.invoke(${JSON.stringify(channel)},${JSON.stringify(args) ?? 'undefined'})`);
-    assert.equal(result?.success, true, `Native IPC failed: ${channel}`);
-    return result.data;
+    // CI 的 macOS/Windows/Linux 验收环境是 VM/无 GPU/虚拟显示：渲染进程启动早期可能被重建或短时无响应，
+    // 单次 IPC 求值存在瞬时失败（实测 x64 runner 上 config:get 偶发 IPC exception，重跑即过）。
+    // 本验收的全部 invoke 在一次性档案下幂等（config:save/autoStart:set 同参重放安全，最终状态仍被严格断言），
+    // 故在 invoke 层统一有限重试——与此前只对 version:getInfo 重试相比，覆盖启动早期的全部抖动面，
+    // 且不放宽任何最终断言：连续失败 20 次（~10s）照样硬失败。
+    let lastError;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      try {
+        const result = await evaluate(`window.electron.ipcRenderer.invoke(${JSON.stringify(channel)},${JSON.stringify(args) ?? 'undefined'})`);
+        assert.equal(result?.success, true, `Native IPC failed: ${channel}`);
+        return result.data;
+      } catch (error) { lastError = error; await delay(500); }
+    }
+    throw lastError;
   };
-  let identity;
-  for (let retry = 0; retry < 40; retry++) {
-    try { identity = await invoke('version:getInfo'); break; } catch (error) { if (retry === 39) throw error; await delay(250); }
-  }
+  const identity = await invoke('version:getInfo');
   assert.equal(identity.appVersion, version);
   assert.equal(identity.buildCommit, commit, 'Installed binary must have the source commit embedded during its build');
   if (process.env.CI === 'true') assert.equal(identity.buildDirty, false, 'CI acceptance requires a clean-source binary');
