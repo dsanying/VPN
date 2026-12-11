@@ -2,7 +2,7 @@
 
 **简体中文** · [English](RELEASE.en.md)
 
-本文档描述如何发布暗影VPN新版本。发布的「单一触发点」是**推送 `v*` tag**：CI（`.github/workflows/release.yml`）随后构建各平台产物并自动创建 GitHub Release。推送 tag 前须已有对应当前提交的原生验收证据（先以 `workflow_dispatch` 运行同一工作流生成候选产物并归集 `artifacts/client-platform-evidence.json`，见 [规范/平台与发布.md](规范/平台与发布.md)）；本地全量打包仅用于验证/离线出包，不走发布路径。
+本文档描述如何发布暗影VPN新版本。发布的「单一触发点」是**推送 `v*` tag**：CI（`.github/workflows/release.yml`）随后构建各平台产物并自动创建 GitHub Release。推送 tag 前须已有对应当前提交的原生验收证据（先以 `workflow_dispatch` 运行同一工作流生成候选产物，再用 `node scripts/download-native-evidence.mjs <run-id>` 秒级归集证据（只下 KB 级证据工件，不下安装包），见 [规范/平台与发布.md](规范/平台与发布.md)）；本地全量打包仅用于验证/离线出包，不走发布路径。
 
 ## 前置要求
 

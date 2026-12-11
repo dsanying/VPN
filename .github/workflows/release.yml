@@ -197,13 +197,22 @@ jobs:
             android/app/build/outputs/apk/androidTest/release/*.apk
             android/app/libs/sing-box-android-source-*.tar.gz
             android/app/libs/libbox-build.json
-            artifacts/client-platform-evidence.json
-            artifacts/mac-arm64/**
-            artifacts/mac-x64/**
-            artifacts/windows-x64/**
-            artifacts/linux-x64/**
-            artifacts/android-arm64/**
           # rerun 同名产物不可变会留存旧尝试的残缺包；覆盖保证下游恒取最新尝试。
+          overwrite: true
+          retention-days: 5
+
+      # 证据独立小工件：windows 验收在本腿内进行，若证据捆进安装包大工件，本地发布门禁（push-release.js
+      # 前置的证据归集）就得把 ~340MB 安装包整个下载回来——慢网络下以小时计。拆成 KB 级独立工件后，
+      # 本地取证只下载证据本身。mac/linux/android 证据本就在 native-* 小工件里，不受此影响。
+      # 注意 create-release 的 collect-client-evidence 会去重，同一份证据只能存在于一个工件，故大工件不再携带。
+      - name: Upload native evidence
+        if: matrix.platform == 'win'
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: evidence-windows
+          path: |
+            artifacts/client-platform-evidence.json
+            artifacts/windows-x64/**
           overwrite: true
           retention-days: 5
 

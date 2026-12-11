@@ -154,8 +154,26 @@ test('clean CI prepares pinned native binaries before tests and uploads referenc
     cwd: path.resolve(scripts, '..'), encoding: 'utf8',
   });
   assert.equal(ignoredArchive.status, 0, 'Generated archive must not change the committed source identity during a clean build');
-  for (const platform of ['mac-arm64', 'mac-x64', 'windows-x64', 'android-arm64'])
-    assert.ok(upload.with.path.includes(`artifacts/${platform}/**`), `missing native evidence files: ${platform}`);
+  // 证据必须随某处工件上传、create-release 才能归集校验；且 windows 证据须独立于安装包大工件
+  // （本地发布门禁只下载证据小工件，下载安装包在慢网络下以小时计）。mac/linux/android 证据由
+  // native-* job 的 artifacts/** 上传覆盖；windows 验收在 release 腿内进行，证据走 evidence-windows。
+  const evidenceUpload = workflow('release.yml').jobs.release.steps.find(
+    step => step.uses?.startsWith('actions/upload-artifact@') && step.with?.name === 'evidence-windows',
+  );
+  assert.ok(evidenceUpload, 'windows native evidence must upload as its own small artifact');
+  assert.ok(
+    evidenceUpload.with.path.includes('artifacts/windows-x64/**') &&
+      evidenceUpload.with.path.includes('artifacts/client-platform-evidence.json'),
+    'evidence-windows must carry the windows report and evidence files',
+  );
+  assert.ok(
+    !upload.with.path.includes('artifacts/windows-x64'),
+    'evidence must not duplicate inside the installer artifact (collect-client-evidence rejects duplicates)',
+  );
+  for (const jobName of ['native-mac', 'native-linux', 'native-android']) {
+    const nativeUpload = workflow('release.yml').jobs[jobName].steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+    assert.ok(nativeUpload?.with?.path?.includes('artifacts/**'), `${jobName} must upload its evidence tree`);
+  }
   const smoke = workflow('package.yml').jobs.package.steps.find(step => step.name?.includes('Package smoke')).run;
   assert.ok(smoke.indexOf('npm run prepare:package') > smoke.indexOf('npm run build &&'));
   assert.ok(smoke.indexOf('npx electron-builder') > smoke.indexOf('npm run prepare:package'));
