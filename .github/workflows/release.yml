@@ -51,6 +51,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # gradle 依赖缓存：裸跑每次全量打 Maven Central，GitHub 共享出口 IP 常被 429 限流
+          # （实测 v0.4.5 发布 rerun 撞 429）。有缓存后仅首次拉取，限流面与构建时间都显著缩小。
+          cache: gradle
 
       - name: Setup Android SDK
         if: matrix.platform == 'android'
