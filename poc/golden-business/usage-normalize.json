@@ -1,0 +1,57 @@
+[
+ {
+  "name": "upload-plus-download",
+  "input": {
+   "upload": 10,
+   "download": 20,
+   "total": 100
+  },
+  "output": {
+   "upload": 10,
+   "download": 20,
+   "total": 100,
+   "used": 30,
+   "remaining": 70
+  }
+ },
+ {
+  "name": "total-minus-used",
+  "input": {
+   "total": 100,
+   "used": 30
+  },
+  "output": {
+   "total": 100,
+   "used": 30,
+   "remaining": 70
+  }
+ },
+ {
+  "name": "used-plus-remaining-derives-total",
+  "input": {
+   "used": 30,
+   "remaining": 70
+  },
+  "output": {
+   "used": 30,
+   "remaining": 70,
+   "total": 100
+  }
+ },
+ {
+  "name": "negative-remaining-clamped",
+  "input": {
+   "total": 100,
+   "used": 150
+  },
+  "output": {
+   "total": 100,
+   "used": 150,
+   "remaining": 0
+  }
+ },
+ {
+  "name": "empty-to-undefined",
+  "input": {}
+ }
+]

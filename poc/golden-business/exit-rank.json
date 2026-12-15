@@ -1,0 +1,196 @@
+[
+ {
+  "name": "same-subscription-beats-manual",
+  "input": {
+   "servers": [
+    {
+     "id": "manual",
+     "name": "manual",
+     "protocol": "trojan",
+     "address": "manual.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "peer",
+     "name": "peer",
+     "protocol": "trojan",
+     "address": "peer.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    },
+    {
+     "id": "peer-fast",
+     "name": "peer-fast",
+     "protocol": "trojan",
+     "address": "peer-fast.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    }
+   ],
+   "context": {
+    "previousSubscriptionId": "g1",
+    "latencyMap": {
+     "manual": 10,
+     "peer": 500
+    }
+   }
+  },
+  "output": [
+   "peer",
+   "peer-fast",
+   "manual"
+  ]
+ },
+ {
+  "name": "positive-latency-beats-unmeasured",
+  "input": {
+   "servers": [
+    {
+     "id": "manual",
+     "name": "manual",
+     "protocol": "trojan",
+     "address": "manual.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "peer",
+     "name": "peer",
+     "protocol": "trojan",
+     "address": "peer.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    },
+    {
+     "id": "peer-fast",
+     "name": "peer-fast",
+     "protocol": "trojan",
+     "address": "peer-fast.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    }
+   ],
+   "context": {
+    "latencyMap": {
+     "peer-fast": 20
+    }
+   }
+  },
+  "output": [
+   "peer-fast",
+   "manual",
+   "peer"
+  ]
+ },
+ {
+  "name": "empty-context-stable-order",
+  "input": {
+   "servers": [
+    {
+     "id": "manual",
+     "name": "manual",
+     "protocol": "trojan",
+     "address": "manual.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "peer",
+     "name": "peer",
+     "protocol": "trojan",
+     "address": "peer.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    },
+    {
+     "id": "peer-fast",
+     "name": "peer-fast",
+     "protocol": "trojan",
+     "address": "peer-fast.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    }
+   ],
+   "context": {}
+  },
+  "output": [
+   "manual",
+   "peer",
+   "peer-fast"
+  ]
+ },
+ {
+  "name": "fallback-picks-first-viable",
+  "input": {
+   "servers": [
+    {
+     "id": "manual",
+     "name": "manual",
+     "protocol": "trojan",
+     "address": "manual.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "peer",
+     "name": "peer",
+     "protocol": "trojan",
+     "address": "peer.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    },
+    {
+     "id": "peer-fast",
+     "name": "peer-fast",
+     "protocol": "trojan",
+     "address": "peer-fast.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "subscriptionId": "g1"
+    }
+   ],
+   "context": {}
+  },
+  "output": "manual"
+ },
+ {
+  "name": "fallback-empty-null",
+  "input": {
+   "servers": [],
+   "context": {}
+  },
+  "output": null
+ }
+]

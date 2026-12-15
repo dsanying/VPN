@@ -1,0 +1,98 @@
+[
+ {
+  "name": "basic",
+  "input": [
+   {
+    "id": "1",
+    "chains": [
+     "proxy"
+    ],
+    "rule": "",
+    "rulePayload": "",
+    "metadata": {
+     "host": "a.example.com"
+    }
+   },
+   {
+    "id": "2",
+    "chains": [
+     "proxy"
+    ],
+    "rule": "",
+    "rulePayload": "",
+    "metadata": {
+     "host": "a.example.com"
+    }
+   },
+   {
+    "id": "3",
+    "chains": [],
+    "rule": "",
+    "rulePayload": "",
+    "metadata": {
+     "destinationIP": "1.2.3.4"
+    }
+   },
+   {
+    "id": "4",
+    "chains": [
+     "direct"
+    ],
+    "rule": "rule-x",
+    "rulePayload": "",
+    "metadata": {}
+   }
+  ],
+  "output": {
+   "total": 4,
+   "hosts": [
+    {
+     "name": "a.example.com",
+     "count": 2,
+     "flows": [
+      {
+       "outbound": "proxy",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "name": "1.2.3.4",
+     "count": 1,
+     "flows": [
+      {
+       "outbound": "Direct",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "name": "rule-x",
+     "count": 1,
+     "flows": [
+      {
+       "outbound": "direct",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "outbounds": [
+    {
+     "name": "proxy",
+     "count": 2
+    },
+    {
+     "name": "Direct",
+     "count": 1
+    },
+    {
+     "name": "direct",
+     "count": 1
+    }
+   ],
+   "at": 1000
+  },
+  "signature": "{\"total\":4,\"hosts\":[{\"name\":\"1.2.3.4\",\"count\":1,\"flows\":[{\"outbound\":\"Direct\",\"count\":1}]},{\"name\":\"a.example.com\",\"count\":2,\"flows\":[{\"outbound\":\"proxy\",\"count\":2}]},{\"name\":\"rule-x\",\"count\":1,\"flows\":[{\"outbound\":\"direct\",\"count\":1}]}],\"outbounds\":[{\"name\":\"Direct\",\"count\":1},{\"name\":\"direct\",\"count\":1},{\"name\":\"proxy\",\"count\":2}]}"
+ }
+]

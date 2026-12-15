@@ -1,0 +1,34 @@
+[
+ {
+  "name": "json-message",
+  "input": "{\"code\":0,\"message\":\"账号已被停用\"}",
+  "output": {
+   "upstreamMessage": "账号已被停用",
+   "bodyPreview": "{\"code\":0,\"message\":\"账号已被停用\"}"
+  }
+ },
+ {
+  "name": "json-msg",
+  "input": "{\"msg\":\"流量用尽\"}",
+  "output": {
+   "upstreamMessage": "流量用尽",
+   "bodyPreview": "{\"msg\":\"流量用尽\"}"
+  }
+ },
+ {
+  "name": "html-title",
+  "input": "<html><head><title>502 Bad Gateway</title></head></html>",
+  "output": {
+   "upstreamMessage": "502 Bad Gateway",
+   "bodyPreview": "<html><head><title>502 Bad Gateway</title></head></html>"
+  }
+ },
+ {
+  "name": "nothing-found",
+  "input": "plain text without any signal",
+  "output": {
+   "upstreamMessage": null,
+   "bodyPreview": "plain text without any signal"
+  }
+ }
+]

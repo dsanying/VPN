@@ -1,0 +1,30 @@
+[
+ {
+  "input": "see https://user:pass@example.com/path?token=abc&x=1#frag end",
+  "output": "see https://%3Credacted%3E@example.com/%3Credacted-path%3E?token=<redacted>&x=%3Credacted%3E#%3Credacted%3E end"
+ },
+ {
+  "input": "vless://11111111-1111-4111-8111-111111111111@a.example.com:443?security=tls#A",
+  "output": "<redacted-link>"
+ },
+ {
+  "input": "password=supersecret123 and uuid: 11111111-1111-4111-8111-111111111111",
+  "output": "password=<redacted> and uuid: <redacted>"
+ },
+ {
+  "input": "authorization: Bearer abcdef.token.here",
+  "output": "authorization: <redacted>"
+ },
+ {
+  "input": "/Users/alice/Library/Logs/app.log and C:\\Users\\bob\\AppData\\x",
+  "output": "<home>/Library/Logs/app.log and <home>\\AppData\\x"
+ },
+ {
+  "input": "cookie: session=abcdef; other=1",
+  "output": "cookie: <redacted>"
+ },
+ {
+  "input": "plain text no secrets",
+  "output": "plain text no secrets"
+ }
+]

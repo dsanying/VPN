@@ -1,0 +1,38 @@
+[
+ {
+  "name": "full-fields",
+  "input": {
+   "message": "HTTP Error: 403 Forbidden",
+   "httpStatus": 403,
+   "contentType": "text/html",
+   "bodyPreview": "<title>Access denied</title>"
+  },
+  "output": {
+   "at": "NOW",
+   "message": "HTTP Error: 403 Forbidden",
+   "httpStatus": 403,
+   "contentType": "text/html",
+   "bodyPreview": "<title>Access denied</title>"
+  }
+ },
+ {
+  "name": "message-only",
+  "input": {
+   "message": "无法识别订阅格式"
+  },
+  "output": {
+   "at": "NOW",
+   "message": "无法识别订阅格式"
+  }
+ },
+ {
+  "name": "url-in-message-redacted",
+  "input": {
+   "message": "fetch https://user:pass@secret.example.com/sub?token=abcdef123456 failed"
+  },
+  "output": {
+   "at": "NOW",
+   "message": "fetch <redacted-url> failed"
+  }
+ }
+]

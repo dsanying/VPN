@@ -1,0 +1,39 @@
+[
+ {
+  "name": "quota",
+  "input": {
+   "total": 100,
+   "used": 100
+  },
+  "output": "quota-exhausted"
+ },
+ {
+  "name": "upload-download-sum",
+  "input": {
+   "upload": 60,
+   "download": 60,
+   "total": 100
+  },
+  "output": "quota-exhausted"
+ },
+ {
+  "name": "expired",
+  "input": {
+   "expire": 1000000000
+  },
+  "output": "expired"
+ },
+ {
+  "name": "suspended-no-info",
+  "input": {},
+  "output": "suspended"
+ },
+ {
+  "name": "usage-plenty",
+  "input": {
+   "total": 100,
+   "used": 10
+  },
+  "output": "suspended"
+ }
+]

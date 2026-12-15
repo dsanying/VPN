@@ -1,0 +1,22 @@
+[
+ {
+  "input": "{\"code\":0,\"data\":{\"outbounds\":[{\"type\":\"vless\"}]}}",
+  "output": "{\"outbounds\":[{\"type\":\"vless\"}]}"
+ },
+ {
+  "input": "{\"code\":0,\"data\":null}",
+  "output": null
+ },
+ {
+  "input": "{\"outbounds\":[]}",
+  "output": null
+ },
+ {
+  "input": "not json at all",
+  "output": null
+ },
+ {
+  "input": "{\"result\":{\"proxies\":[]}}",
+  "output": "{\"proxies\":[]}"
+ }
+]

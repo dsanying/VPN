@@ -1,0 +1,31 @@
+[
+ {
+  "name": "standard-header",
+  "input": "upload=100; download=200; total=1073741824; expire=1893456000",
+  "output": {
+   "upload": 100,
+   "download": 200,
+   "total": 1073741824,
+   "expire": 1893456000
+  }
+ },
+ {
+  "name": "empty-header",
+  "input": ""
+ },
+ {
+  "name": "junk-parts",
+  "input": "foo=bar; upload=10; garbage",
+  "output": {
+   "upload": 10
+  }
+ },
+ {
+  "name": "case-insensitive",
+  "input": "UPLOAD=5; Total=100",
+  "output": {
+   "upload": 5,
+   "total": 100
+  }
+ }
+]

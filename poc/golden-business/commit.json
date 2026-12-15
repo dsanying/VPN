@@ -1,0 +1,1676 @@
+[
+ {
+  "name": "unchanged-clears-retired-validators",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "fresh",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ]
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 0,
+    "updatedServers": 0,
+    "deletedServers": 0,
+    "unchanged": true
+   },
+   "restartRequired": false
+  }
+ },
+ {
+  "name": "partial-failure-merge-only-preserves-nodes",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "providerName": "healthy",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "retained",
+      "name": "retained",
+      "protocol": "trojan",
+      "address": "retained.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "providerName": "failed",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "providerName": "healthy",
+      "subscriptionId": "group"
+     }
+    ],
+    "partial": true,
+    "failedProviders": [
+     "failed"
+    ]
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "providerName": "healthy",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "retained",
+      "name": "retained",
+      "protocol": "trojan",
+      "address": "retained.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "providerName": "failed",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "new",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 1,
+    "updatedServers": 0,
+    "deletedServers": 1
+   },
+   "restartRequired": false
+  }
+ },
+ {
+  "name": "empty-servers-not-partial-rejected",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": []
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "error": "Subscription contains no usable nodes"
+  }
+ },
+ {
+  "name": "notmodified-304-keeps-validators",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "notModified": true
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 0,
+    "updatedServers": 0,
+    "deletedServers": 0,
+    "unchanged": true
+   },
+   "restartRequired": false
+  }
+ },
+ {
+  "name": "selected-reselected-same-subscription",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "manual-campus",
+      "name": "manual-campus",
+      "protocol": "trojan",
+      "address": "manual-campus.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before"
+     },
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "peer",
+      "name": "peer",
+      "protocol": "trojan",
+      "address": "peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "peer",
+      "name": "peer",
+      "protocol": "trojan",
+      "address": "peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ]
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "manual-campus",
+      "name": "manual-campus",
+      "protocol": "trojan",
+      "address": "manual-campus.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before"
+     },
+     {
+      "id": "peer",
+      "name": "peer",
+      "protocol": "trojan",
+      "address": "peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "peer",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 0,
+    "updatedServers": 1,
+    "deletedServers": 1
+   },
+   "restartRequired": true
+  }
+ },
+ {
+  "name": "region-rank-beats-latency",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "jp-peer",
+      "name": "jp-peer",
+      "protocol": "trojan",
+      "address": "jp-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "us-peer",
+      "name": "us-peer",
+      "protocol": "trojan",
+      "address": "us-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "us-peer",
+      "name": "us-peer",
+      "protocol": "trojan",
+      "address": "us-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "jp-peer",
+      "name": "jp-peer",
+      "protocol": "trojan",
+      "address": "jp-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ]
+   },
+   "measurements": {
+    "latencyMap": {
+     "us-peer": 50,
+     "jp-peer": 300
+    },
+    "regionMap": {
+     "old": {
+      "exit": {
+       "ip": "1.1.1.1",
+       "countryCode": "JP"
+      }
+     },
+     "jp-peer": {
+      "exit": {
+       "ip": "1.1.1.1",
+       "countryCode": "JP"
+      }
+     },
+     "us-peer": {
+      "exit": {
+       "ip": "1.1.1.1",
+       "countryCode": "US"
+      }
+     }
+    }
+   }
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "us-peer",
+      "name": "us-peer",
+      "protocol": "trojan",
+      "address": "us-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     },
+     {
+      "id": "jp-peer",
+      "name": "jp-peer",
+      "protocol": "trojan",
+      "address": "jp-peer.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "jp-peer",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 0,
+    "updatedServers": 2,
+    "deletedServers": 1
+   },
+   "restartRequired": true
+  }
+ },
+ {
+  "name": "empty-candidates-direct-sentinel",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "unrelated",
+      "name": "unrelated",
+      "protocol": "trojan",
+      "address": "unrelated.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ]
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "unrelated",
+      "name": "unrelated",
+      "protocol": "trojan",
+      "address": "unrelated.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "unrelated",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 1,
+    "updatedServers": 0,
+    "deletedServers": 1
+   },
+   "restartRequired": true
+  }
+ },
+ {
+  "name": "sync-error-cleared-on-success",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old",
+      "lastSyncError": {
+       "at": "before",
+       "message": "无法识别订阅格式"
+      }
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ]
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "lastUpdated": "NOW"
+     }
+    ],
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "new",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 1,
+    "updatedServers": 0,
+    "deletedServers": 1
+   },
+   "restartRequired": true
+  }
+ },
+ {
+  "name": "userinfo-and-validators-written",
+  "input": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "old"
+     }
+    ],
+    "servers": [
+     {
+      "id": "old",
+      "name": "old",
+      "protocol": "trojan",
+      "address": "old.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "old",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "userInfo": {
+     "download": 100,
+     "total": 1000
+    },
+    "etag": "newtag",
+    "lastModified": "Mon, 01 Jan 2024",
+    "hasProviders": true
+   },
+   "measurements": {}
+  },
+  "output": {
+   "config": {
+    "subscriptions": [
+     {
+      "id": "group",
+      "name": "Fixture",
+      "url": "https://example.com/subscription",
+      "autoUpdate": true,
+      "createdAt": "before",
+      "etag": "newtag",
+      "lastUpdated": "NOW",
+      "userInfo": {
+       "download": 100,
+       "total": 1000
+      },
+      "lastModified": "Mon, 01 Jan 2024",
+      "hasProviders": true
+     }
+    ],
+    "servers": [
+     {
+      "id": "new",
+      "name": "new",
+      "protocol": "trojan",
+      "address": "new.example.com",
+      "port": 443,
+      "password": "fixture",
+      "createdAt": "before",
+      "updatedAt": "before",
+      "subscriptionId": "group"
+     }
+    ],
+    "selectedServerId": "new",
+    "proxyMode": "global",
+    "proxyModeType": "tun",
+    "tunConfig": {
+     "mtu": "auto",
+     "stack": "auto",
+     "autoRoute": true,
+     "strictRoute": true
+    },
+    "tunStackMigrated": true,
+    "tunMtuMigrated": true,
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": true,
+    "autoLightweightMode": false,
+    "hardwareAcceleration": true,
+    "windowEffects": true,
+    "desktopNotifications": true,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "enableIPv6": false,
+    "autoPrivacyMode": false,
+    "dnsConfig": {
+     "domesticDns": "https://doh.pub/dns-query",
+     "foreignDns": "https://dns.google/dns-query",
+     "nodeResolverPool": [
+      "ali",
+      "dnspod"
+     ],
+     "nodeResolverSingle": "ali",
+     "nodeResolverMigrated": true
+    },
+    "customRuleSets": [],
+    "appRules": [],
+    "appRulesSeeded": true,
+    "appRoutingEnabled": false,
+    "fakeIpFilter": true,
+    "singboxDashboard": true,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "disableLogFile": false,
+    "clashApiSecret": "fixture",
+    "uiTheme": "system",
+    "language": "auto"
+   },
+   "result": {
+    "success": true,
+    "addedServers": 1,
+    "updatedServers": 0,
+    "deletedServers": 1,
+    "userInfo": {
+     "download": 100,
+     "total": 1000
+    }
+   },
+   "restartRequired": true
+  }
+ }
+]

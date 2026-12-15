@@ -1,0 +1,106 @@
+[
+ {
+  "name": "http-status-explicit",
+  "input": {
+   "httpStatus": 403,
+   "message": "HTTP Error: 403 Forbidden"
+  },
+  "output": {
+   "errorKind": "http",
+   "httpStatus": 403
+  }
+ },
+ {
+  "name": "dns-code",
+  "input": {
+   "code": "ENOTFOUND",
+   "message": "getaddrinfo ENOTFOUND x"
+  },
+  "output": {
+   "errorKind": "dns"
+  }
+ },
+ {
+  "name": "timeout-code",
+  "input": {
+   "code": "ETIMEDOUT",
+   "message": "timeout"
+  },
+  "output": {
+   "errorKind": "timeout"
+  }
+ },
+ {
+  "name": "refused-code",
+  "input": {
+   "code": "ECONNREFUSED",
+   "message": "connect ECONNREFUSED"
+  },
+  "output": {
+   "errorKind": "refused"
+  }
+ },
+ {
+  "name": "toolarge-text",
+  "input": {
+   "message": "订阅响应体积超过上限 10485760，已拒绝"
+  },
+  "output": {
+   "errorKind": "toolarge"
+  }
+ },
+ {
+  "name": "scheme-text",
+  "input": {
+   "message": "订阅地址协议不支持（仅允许 http/https）: x"
+  },
+  "output": {
+   "errorKind": "scheme"
+  }
+ },
+ {
+  "name": "empty-text",
+  "input": {
+   "message": "解析得到 0 个可用节点"
+  },
+  "output": {
+   "errorKind": "empty"
+  }
+ },
+ {
+  "name": "ssrf-text",
+  "input": {
+   "message": "重定向目标为本机/内网地址"
+  },
+  "output": {
+   "errorKind": "ssrf"
+  }
+ },
+ {
+  "name": "parse-text",
+  "input": {
+   "message": "无法识别订阅格式"
+  },
+  "output": {
+   "errorKind": "parse"
+  }
+ },
+ {
+  "name": "unknown",
+  "input": {
+   "message": "something completely different"
+  },
+  "output": {
+   "errorKind": "unknown"
+  }
+ },
+ {
+  "name": "abort-message",
+  "input": {
+   "message": "The operation was aborted"
+  },
+  "output": {
+   "errorKind": "timeout"
+  }
+ }
+]

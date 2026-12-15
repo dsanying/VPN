@@ -1,0 +1,36 @@
+[
+ {
+  "input": "ip=1.2.3.4\nloc=JP\nuag=clash",
+  "output": {
+   "ip": "1.2.3.4",
+   "countryCode": "JP"
+  }
+ },
+ {
+  "input": "ip=2400:cb00:1::1\nloc=us",
+  "output": {
+   "ip": "2400:cb00:1::1",
+   "countryCode": "US"
+  }
+ },
+ {
+  "input": "ip=not-an-ip\nloc=JP",
+  "output": null
+ },
+ {
+  "input": "garbage without fields",
+  "output": null
+ },
+ {
+  "input": "ip=1.2.3.4\nloc=XX",
+  "output": {
+   "ip": "1.2.3.4"
+  }
+ },
+ {
+  "input": "ip=1.2.3.4",
+  "output": {
+   "ip": "1.2.3.4"
+  }
+ }
+]

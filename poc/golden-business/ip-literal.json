@@ -1,0 +1,38 @@
+[
+ {
+  "input": "1.2.3.4",
+  "output": true
+ },
+ {
+  "input": "256.1.1.1",
+  "output": false
+ },
+ {
+  "input": "::1",
+  "output": true
+ },
+ {
+  "input": "fe80::1%eth0",
+  "output": true
+ },
+ {
+  "input": "2001:db8::1",
+  "output": true
+ },
+ {
+  "input": "01.2.3.4",
+  "output": false
+ },
+ {
+  "input": "::ffff:1.2.3.4",
+  "output": true
+ },
+ {
+  "input": "example.com",
+  "output": false
+ },
+ {
+  "input": "",
+  "output": false
+ }
+]

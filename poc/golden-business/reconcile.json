@@ -1,0 +1,428 @@
+[
+ {
+  "name": "unchanged-keeps-identity",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "fresh",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "added": 0,
+   "updated": 1,
+   "deleted": 0,
+   "deletedIds": [],
+   "contentChanged": false
+  }
+ },
+ {
+  "name": "rename-does-not-rekey",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "fresh",
+     "name": "renamed",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "a",
+     "name": "renamed",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "NOW"
+    }
+   ],
+   "added": 0,
+   "updated": 1,
+   "deleted": 0,
+   "deletedIds": [],
+   "contentChanged": true
+  }
+ },
+ {
+  "name": "content-change-bumps-updatedAt",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "x",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "changed",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "x",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "changed",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "added": 1,
+   "updated": 0,
+   "deleted": 1,
+   "deletedIds": [
+    "a"
+   ],
+   "contentChanged": true
+  }
+ },
+ {
+  "name": "delete-and-add",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "b",
+     "name": "b",
+     "protocol": "trojan",
+     "address": "b.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "c",
+     "name": "c",
+     "protocol": "trojan",
+     "address": "c.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "c",
+     "name": "c",
+     "protocol": "trojan",
+     "address": "c.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "added": 1,
+   "updated": 0,
+   "deleted": 2,
+   "deletedIds": [
+    "a",
+    "b"
+   ],
+   "contentChanged": true
+  }
+ },
+ {
+  "name": "same-fingerprint-buckets-pairwise",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "a2",
+     "name": "a2",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "n1",
+     "name": "n1",
+     "protocol": "trojan",
+     "address": "n1.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "n2",
+     "name": "n2",
+     "protocol": "trojan",
+     "address": "n2.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "n1",
+     "name": "n1",
+     "protocol": "trojan",
+     "address": "n1.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "n2",
+     "name": "n2",
+     "protocol": "trojan",
+     "address": "n2.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "added": 2,
+   "updated": 0,
+   "deleted": 2,
+   "deletedIds": [
+    "a",
+    "a2"
+   ],
+   "contentChanged": true
+  }
+ },
+ {
+  "name": "network-dimension-distinguishes",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "network": "tcp"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "x",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "network": "ws"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "x",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "network": "ws"
+    }
+   ],
+   "added": 1,
+   "updated": 0,
+   "deleted": 1,
+   "deletedIds": [
+    "a"
+   ],
+   "contentChanged": true
+  }
+ },
+ {
+  "name": "reorder-only-no-content-change",
+  "input": {
+   "oldServers": [
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "b",
+     "name": "b",
+     "protocol": "trojan",
+     "address": "b.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "fetchedServers": [
+    {
+     "id": "b",
+     "name": "b",
+     "protocol": "trojan",
+     "address": "b.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "now": "NOW"
+  },
+  "output": {
+   "servers": [
+    {
+     "id": "b",
+     "name": "b",
+     "protocol": "trojan",
+     "address": "b.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "a",
+     "name": "a",
+     "protocol": "trojan",
+     "address": "a.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    }
+   ],
+   "added": 0,
+   "updated": 2,
+   "deleted": 0,
+   "deletedIds": [],
+   "contentChanged": false
+  }
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "name": "quota-enriched",
+  "output": {
+   "message": "上游未下发任何节点：套餐流量已用尽，续费或等待流量重置后同步即可恢复",
+   "name": "UpstreamEmptyError",
+   "reason": "quota-exhausted"
+  }
+ },
+ {
+  "name": "suspended-keeps-original",
+  "output": {
+   "message": "解析得到 0 个可用节点。上游未下发任何节点：请确认套餐状态（流量、有效期、账户是否正常）",
+   "name": "UpstreamEmptyError",
+   "reason": "suspended"
+  }
+ }
+]

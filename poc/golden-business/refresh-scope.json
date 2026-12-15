@@ -1,0 +1,420 @@
+[
+ {
+  "name": "no-change-empty",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [],
+   "syncGroupIds": [],
+   "nodeIds": [],
+   "subscriptionIds": []
+  }
+ },
+ {
+  "name": "node-added",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     },
+     "n2": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n2.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [],
+   "nodeIds": [
+    "n2"
+   ],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "node-transport-edit",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"changed\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [],
+   "syncGroupIds": [],
+   "nodeIds": [
+    "n1"
+   ],
+   "subscriptionIds": []
+  }
+ },
+ {
+  "name": "node-group-move",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [],
+   "nodeIds": [
+    "n1"
+   ],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "subscription-renamed",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"Renamed\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [
+    "g1"
+   ],
+   "nodeIds": [],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "subscription-url-changed",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/b\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [
+    "g1"
+   ],
+   "nodeIds": [],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "subscription-updated-timestamp",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "updated": "NOW",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [],
+   "nodeIds": [],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "node-removed",
+  "input": {
+   "before": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     },
+     "n1": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"n1.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}",
+      "group": "g1"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   },
+   "after": {
+    "target": "https://www.gstatic.com/generate_204",
+    "nodes": {
+     "manual": {
+      "fingerprint": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"manual.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+     }
+    },
+    "subscriptions": {
+     "g1": {
+      "fingerprint": "[\"https://example.com/a\",\"clash.meta\"]",
+      "source": "[\"G1\"]"
+     }
+    }
+   }
+  },
+  "output": {
+   "all": false,
+   "groupIds": [
+    "g1"
+   ],
+   "syncGroupIds": [],
+   "nodeIds": [],
+   "subscriptionIds": [
+    "g1"
+   ]
+  }
+ }
+]

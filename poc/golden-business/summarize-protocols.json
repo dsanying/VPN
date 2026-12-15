@@ -1,0 +1,25 @@
+[
+ {
+  "input": [
+   {
+    "protocol": "vless"
+   },
+   {
+    "protocol": "trojan"
+   },
+   {
+    "protocol": "vless"
+   }
+  ],
+  "output": [
+   {
+    "protocol": "trojan",
+    "count": 1
+   },
+   {
+    "protocol": "vless",
+    "count": 2
+   }
+  ]
+ }
+]

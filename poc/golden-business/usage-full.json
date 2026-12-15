@@ -1,0 +1,78 @@
+[
+ {
+  "name": "notice-remaining",
+  "input": {
+   "name": "notice-remaining",
+   "notices": [
+    "剩余流量: 50 GB"
+   ]
+  },
+  "output": {
+   "remaining": 50000000000
+  }
+ },
+ {
+  "name": "notice-expiry-date",
+  "input": {
+   "name": "notice-expiry-date",
+   "notices": [
+    "套餐到期: 2027-01-31"
+   ]
+  },
+  "output": {
+   "expire": 1801324800
+  }
+ },
+ {
+  "name": "notice-balance",
+  "input": {
+   "name": "notice-balance",
+   "notices": [
+    "账户余额: 25.5 CNY"
+   ]
+  },
+  "output": {
+   "balance": 25.5,
+   "currency": "CNY"
+  }
+ },
+ {
+  "name": "structured-envelope",
+  "input": {
+   "name": "structured-envelope",
+   "header": {
+    "upload": 10,
+    "download": 20
+   },
+   "notices": [],
+   "structured": {
+    "userinfo": {
+     "total": 1000,
+     "used": 300
+    }
+   }
+  },
+  "output": {
+   "upload": 10,
+   "download": 20,
+   "total": 1000,
+   "used": 30,
+   "remaining": 970
+  }
+ },
+ {
+  "name": "header-overrides-body",
+  "input": {
+   "name": "header-overrides-body",
+   "header": {
+    "total": 500
+   },
+   "notices": [
+    "总流量: 1 GB"
+   ]
+  },
+  "output": {
+   "total": 500
+  }
+ }
+]

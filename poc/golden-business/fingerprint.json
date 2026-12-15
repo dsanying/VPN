@@ -1,0 +1,78 @@
+[
+ {
+  "name": "basic-trojan",
+  "input": {
+   "id": "a",
+   "name": "a",
+   "protocol": "trojan",
+   "address": "a.example.com",
+   "port": 443,
+   "password": "fixture",
+   "createdAt": "before",
+   "updatedAt": "before"
+  },
+  "output": "trojan|a.example.com|443|fixture|tcp"
+ },
+ {
+  "name": "name-excluded",
+  "input": {
+   "id": "a",
+   "name": "different",
+   "protocol": "trojan",
+   "address": "a.example.com",
+   "port": 443,
+   "password": "fixture",
+   "createdAt": "before",
+   "updatedAt": "before"
+  },
+  "output": "trojan|a.example.com|443|fixture|tcp"
+ },
+ {
+  "name": "network-dimension",
+  "input": {
+   "id": "a",
+   "name": "a",
+   "protocol": "trojan",
+   "address": "a.example.com",
+   "port": 443,
+   "password": "fixture",
+   "createdAt": "before",
+   "updatedAt": "before",
+   "network": "ws"
+  },
+  "output": "trojan|a.example.com|443|fixture|ws"
+ },
+ {
+  "name": "ss-credential-nested",
+  "input": {
+   "id": "s",
+   "name": "s",
+   "protocol": "shadowsocks",
+   "address": "x.example.com",
+   "port": 8388,
+   "shadowsocksSettings": {
+    "method": "aes-256-gcm",
+    "password": "pw"
+   }
+  },
+  "output": "shadowsocks|x.example.com|8388|pw|tcp"
+ },
+ {
+  "name": "wireguard-peer-key",
+  "input": {
+   "id": "w",
+   "name": "w",
+   "protocol": "wireguard",
+   "address": "x.example.com",
+   "port": 51820,
+   "wireguardSettings": {
+    "privateKey": "a",
+    "peerPublicKey": "pk",
+    "localAddress": [
+     "10.0.0.1/32"
+    ]
+   }
+  },
+  "output": "wireguard|x.example.com|51820|pk|tcp"
+ }
+]

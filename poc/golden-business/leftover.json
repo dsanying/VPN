@@ -1,0 +1,358 @@
+[
+ {
+  "name": "failed-provider-kept",
+  "input": {
+   "oldServers": [
+    {
+     "id": "healthy",
+     "name": "healthy",
+     "protocol": "trojan",
+     "address": "healthy.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "healthy"
+    },
+    {
+     "id": "failed",
+     "name": "failed",
+     "protocol": "trojan",
+     "address": "failed.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "failed"
+    },
+    {
+     "id": "orphan",
+     "name": "orphan",
+     "protocol": "trojan",
+     "address": "orphan.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "other",
+     "name": "other",
+     "protocol": "trojan",
+     "address": "other.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "other"
+    }
+   ],
+   "deletedIds": [
+    "healthy",
+    "failed",
+    "orphan",
+    "other"
+   ],
+   "failedProviders": [
+    "failed"
+   ]
+  },
+  "output": [
+   {
+    "id": "failed",
+    "name": "failed",
+    "protocol": "trojan",
+    "address": "failed.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "failed"
+   },
+   {
+    "id": "orphan",
+    "name": "orphan",
+    "protocol": "trojan",
+    "address": "orphan.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   }
+  ]
+ },
+ {
+  "name": "unknown-failure-keeps-all",
+  "input": {
+   "oldServers": [
+    {
+     "id": "healthy",
+     "name": "healthy",
+     "protocol": "trojan",
+     "address": "healthy.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "healthy"
+    },
+    {
+     "id": "failed",
+     "name": "failed",
+     "protocol": "trojan",
+     "address": "failed.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "failed"
+    },
+    {
+     "id": "orphan",
+     "name": "orphan",
+     "protocol": "trojan",
+     "address": "orphan.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "other",
+     "name": "other",
+     "protocol": "trojan",
+     "address": "other.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "other"
+    }
+   ],
+   "deletedIds": [
+    "healthy",
+    "failed",
+    "orphan",
+    "other"
+   ]
+  },
+  "output": [
+   {
+    "id": "healthy",
+    "name": "healthy",
+    "protocol": "trojan",
+    "address": "healthy.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "healthy"
+   },
+   {
+    "id": "failed",
+    "name": "failed",
+    "protocol": "trojan",
+    "address": "failed.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "failed"
+   },
+   {
+    "id": "orphan",
+    "name": "orphan",
+    "protocol": "trojan",
+    "address": "orphan.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   },
+   {
+    "id": "other",
+    "name": "other",
+    "protocol": "trojan",
+    "address": "other.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "other"
+   }
+  ]
+ },
+ {
+  "name": "empty-failure-keeps-all",
+  "input": {
+   "oldServers": [
+    {
+     "id": "healthy",
+     "name": "healthy",
+     "protocol": "trojan",
+     "address": "healthy.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "healthy"
+    },
+    {
+     "id": "failed",
+     "name": "failed",
+     "protocol": "trojan",
+     "address": "failed.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "failed"
+    },
+    {
+     "id": "orphan",
+     "name": "orphan",
+     "protocol": "trojan",
+     "address": "orphan.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "other",
+     "name": "other",
+     "protocol": "trojan",
+     "address": "other.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "other"
+    }
+   ],
+   "deletedIds": [
+    "healthy",
+    "failed",
+    "orphan",
+    "other"
+   ],
+   "failedProviders": []
+  },
+  "output": [
+   {
+    "id": "healthy",
+    "name": "healthy",
+    "protocol": "trojan",
+    "address": "healthy.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "healthy"
+   },
+   {
+    "id": "failed",
+    "name": "failed",
+    "protocol": "trojan",
+    "address": "failed.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "failed"
+   },
+   {
+    "id": "orphan",
+    "name": "orphan",
+    "protocol": "trojan",
+    "address": "orphan.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   },
+   {
+    "id": "other",
+    "name": "other",
+    "protocol": "trojan",
+    "address": "other.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before",
+    "providerName": "other"
+   }
+  ]
+ },
+ {
+  "name": "no-match-keeps-none",
+  "input": {
+   "oldServers": [
+    {
+     "id": "healthy",
+     "name": "healthy",
+     "protocol": "trojan",
+     "address": "healthy.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "healthy"
+    },
+    {
+     "id": "failed",
+     "name": "failed",
+     "protocol": "trojan",
+     "address": "failed.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "failed"
+    },
+    {
+     "id": "orphan",
+     "name": "orphan",
+     "protocol": "trojan",
+     "address": "orphan.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before"
+    },
+    {
+     "id": "other",
+     "name": "other",
+     "protocol": "trojan",
+     "address": "other.example.com",
+     "port": 443,
+     "password": "fixture",
+     "createdAt": "before",
+     "updatedAt": "before",
+     "providerName": "other"
+    }
+   ],
+   "deletedIds": [
+    "healthy",
+    "failed",
+    "orphan",
+    "other"
+   ],
+   "failedProviders": [
+    "nonexistent"
+   ]
+  },
+  "output": [
+   {
+    "id": "orphan",
+    "name": "orphan",
+    "protocol": "trojan",
+    "address": "orphan.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   }
+  ]
+ }
+]

@@ -1,0 +1,64 @@
+[
+ {
+  "name": "node-with-target",
+  "input": {
+   "node": {
+    "id": "a",
+    "name": "a",
+    "protocol": "trojan",
+    "address": "a.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   },
+   "target": "https://www.gstatic.com/generate_204"
+  },
+  "output": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"a.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+ },
+ {
+  "name": "node-no-target",
+  "input": {
+   "node": {
+    "id": "a",
+    "name": "a",
+    "protocol": "trojan",
+    "address": "a.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   },
+   "target": null
+  },
+  "output": "{\"transport\":{\"address\":\"a.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+ },
+ {
+  "name": "node-rename-stable",
+  "input": {
+   "node": {
+    "id": "a",
+    "name": "renamed",
+    "protocol": "trojan",
+    "address": "a.example.com",
+    "port": 443,
+    "password": "fixture",
+    "createdAt": "before",
+    "updatedAt": "before"
+   },
+   "target": "https://www.gstatic.com/generate_204"
+  },
+  "output": "{\"target\":\"https://www.gstatic.com/generate_204\",\"transport\":{\"address\":\"a.example.com\",\"password\":\"fixture\",\"port\":443,\"protocol\":\"trojan\"}}"
+ },
+ {
+  "name": "subscription",
+  "input": {
+   "subscription": {
+    "id": "g",
+    "url": "https://example.com/sub",
+    "name": "G"
+   }
+  },
+  "output": "[\"https://example.com/sub\",\"clash.meta\"]"
+ }
+]

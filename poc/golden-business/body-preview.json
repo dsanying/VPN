@@ -1,0 +1,17 @@
+[
+ {
+  "name": "url-and-token-redacted",
+  "input": "{\"code\":0,\"data\":\"https://user:pass@secret.example.com/sub?token=abcdef\"} see vless://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@x.example.com:443",
+  "output": "<redacted-url> see <redacted-url>"
+ },
+ {
+  "name": "whitespace-collapsed",
+  "input": "line1\n\n   line2\t\ttab",
+  "output": "line1 line2 tab"
+ },
+ {
+  "name": "empty",
+  "input": "",
+  "output": ""
+ }
+]
