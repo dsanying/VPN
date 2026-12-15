@@ -28,7 +28,11 @@ type ParseLog struct {
 	Entries []LogEntry
 }
 
+// add：nil receiver 安全（no-op）——调用方不传日志面时解析不因此而 panic。
 func (l *ParseLog) add(level, message, source string) {
+	if l == nil {
+		return
+	}
 	l.Entries = append(l.Entries, LogEntry{level, message, source})
 }
 
@@ -65,7 +69,7 @@ func mapGetArr(m map[string]any, key string) []any {
 // ParseSingboxOutbounds：忠实移植。log 收集三类聚合 warn + snell/per-node warn。
 func ParseSingboxOutbounds(outbounds []any, subscriptionID string, log *ParseLog) []*ServerConfig {
 	var servers []*ServerConfig
-	now := "NOW"
+	now := nowISO()
 
 	skipByType := map[string]int{}
 	missingFields := 0
@@ -130,7 +134,7 @@ func ParseSingboxOutbounds(outbounds []any, subscriptionID string, log *ParseLog
 				name = fmt.Sprintf("%s:%s", server, formatJSNumber(effectivePort))
 			}
 			base := &ServerConfig{
-				ID: "UUID", Name: name, Address: server, Port: effectivePort,
+				ID: newUUIDv4(), Name: name, Address: server, Port: effectivePort,
 				SubscriptionID: new(subscriptionID),
 				CreatedAt:      new(now), UpdatedAt: new(now),
 			}

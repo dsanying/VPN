@@ -431,7 +431,7 @@ func buildBase(p map[string]any, protocol, subscriptionID, now string) *ServerCo
 		name = fmt.Sprintf("%s:%s", server, formatJSNumber(port))
 	}
 	return &ServerConfig{
-		ID: "UUID", Name: name, Protocol: protocol,
+		ID: newUUIDv4(), Name: name, Protocol: protocol,
 		Address: server, Port: port,
 		SubscriptionID: new(subscriptionID),
 		CreatedAt:      new(now), UpdatedAt: new(now),

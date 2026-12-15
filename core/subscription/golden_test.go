@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -153,6 +154,44 @@ func stringsOrEmpty(v []string) []string {
 	return v
 }
 
+// assertRealIdentities：归一化豁免的反噬护栏——对比仍走归一化（噪声字段），但解析输出的
+// 原始身份必须真实：id 非字面 "UUID"/非空且场景内两两唯一；createdAt/updatedAt 非字面 "NOW"
+// 且为合法 ISO8601 毫秒时间戳（TS crypto.randomUUID + Date.toISOString 语义）。
+var isoMillisRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
+var uuidV4Re = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+func assertRealIdentities(t *testing.T, label string, servers []*ServerConfig) {
+	t.Helper()
+	seen := map[string]string{}
+	for i, s := range servers {
+		at := fmt.Sprintf("%s[%d]", label, i)
+		if s.ID == "" || s.ID == "UUID" {
+			t.Errorf("%s: id 为空或字面占位 %q", at, s.ID)
+		} else {
+			if !uuidV4Re.MatchString(s.ID) {
+				t.Errorf("%s: id 非 UUID v4 形态: %q", at, s.ID)
+			}
+			if prev, dup := seen[s.ID]; dup {
+				t.Errorf("%s: id 与 %s 重复（%s）——同批节点身份碰撞", at, prev, s.ID)
+			}
+			seen[s.ID] = at
+		}
+		for _, ts := range []struct {
+			key string
+			val *string
+		}{{"createdAt", s.CreatedAt}, {"updatedAt", s.UpdatedAt}} {
+			if ts.val == nil {
+				continue
+			}
+			if *ts.val == "NOW" {
+				t.Errorf("%s.%s: 字面占位 NOW", at, ts.key)
+			} else if !isoMillisRe.MatchString(*ts.val) {
+				t.Errorf("%s.%s: 非 ISO8601 毫秒时间戳: %q", at, ts.key, *ts.val)
+			}
+		}
+	}
+}
+
 func rawJSON(v any) json.RawMessage {
 	data, _ := json.Marshal(v)
 	return data
@@ -176,6 +215,7 @@ func TestGoldenShareLinks(t *testing.T) {
 			if err != nil {
 				t.Fatalf("期望成功，实际错误: %s", err.Error())
 			}
+			assertRealIdentities(t, name, []*ServerConfig{server})
 			compareJSON(t, name, rawJSON(c["server"]), marshalNormalizedServers([]*ServerConfig{server})[0])
 		})
 	}
@@ -193,6 +233,7 @@ func TestGoldenSingbox(t *testing.T) {
 			arr, _ := input.([]any)
 			log := &ParseLog{}
 			servers := ParseSingboxOutbounds(arr, "SUB", log)
+			assertRealIdentities(t, name, servers)
 			compareJSON(t, name+".servers", rawJSON(c["servers"]), marshalNormalizedServers(servers))
 			compareJSON(t, name+".logs", rawJSON(c["logs"]), entriesOrEmpty(log))
 		})
@@ -205,7 +246,8 @@ func TestGoldenClash(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			inputRaw := rawJSON(c["input"])
 			input, _ := tryParseJSON(string(inputRaw))
-			result := ParseClashProxies(input, "SUB", "NOW")
+			result := ParseClashProxies(input, "SUB", nowISO())
+			assertRealIdentities(t, name, result.Servers)
 			compareJSON(t, name+".servers", rawJSON(c["servers"]), marshalNormalizedServers(result.Servers))
 			if n := c["skipped"].(float64); float64(result.Skipped) != n {
 				t.Errorf("skipped %d != %v", result.Skipped, n)
@@ -243,7 +285,8 @@ func TestGoldenClashYAML(t *testing.T) {
 				t.Fatalf("期望成功，实际错误: %s", err.Error())
 			}
 			docMap, _ := objOf(doc)
-			result := ParseClashProxies(docMap["proxies"], "SUB", "NOW")
+			result := ParseClashProxies(docMap["proxies"], "SUB", nowISO())
+			assertRealIdentities(t, name, result.Servers)
 			compareJSON(t, name+".servers", rawJSON(c["servers"]), marshalNormalizedServers(result.Servers))
 			if n := c["skipped"].(float64); float64(result.Skipped) != n {
 				t.Errorf("skipped %d != %v", result.Skipped, n)
@@ -301,6 +344,7 @@ func TestGoldenContent(t *testing.T) {
 				if err != nil {
 					t.Fatalf("期望成功，实际错误: %s", err.Error())
 				}
+				assertRealIdentities(t, name, result.Servers)
 				compareJSON(t, name+".servers", rawJSON(c["servers"]), marshalNormalizedServers(result.Servers))
 				if pv, ok := c["partial"]; ok {
 					if result.HasPartial != pv.(bool) {

@@ -170,7 +170,7 @@ func mapXrayOutbound(o map[string]any, proto, now string) *ServerConfig {
 			name = fmt.Sprintf("%s:%s", address, formatJSNumber(port))
 		}
 		return &ServerConfig{
-			ID: "UUID", Name: name, Protocol: proto,
+			ID: newUUIDv4(), Name: name, Protocol: proto,
 			Address: address, Port: port,
 			CreatedAt: new(now), UpdatedAt: new(now),
 		}

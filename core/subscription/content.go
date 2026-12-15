@@ -69,7 +69,7 @@ func (p *Parser) parseInner(trimmed, subscriptionID string, allowProviders, thro
 					}
 				}
 				if looksXray {
-					result := ParseXrayOutbounds(outbounds, "NOW")
+					result := ParseXrayOutbounds(outbounds, nowISO())
 					for _, s := range result.Servers {
 						s.SubscriptionID = new(subscriptionID)
 					}
@@ -138,7 +138,7 @@ func (p *Parser) parseInner(trimmed, subscriptionID string, allowProviders, thro
 		}
 	}
 	var servers []*ServerConfig
-	now := "NOW"
+	now := nowISO()
 	failedLines := 0
 	unsupportedSchemes := map[string]int{}
 	var schemeOrder []string
@@ -206,7 +206,7 @@ func (p *Parser) parseInner(trimmed, subscriptionID string, allowProviders, thro
 // handleClashDoc：内联 proxies + provider 编排 + 合并去重。
 func (p *Parser) handleClashDoc(docAny any, subscriptionID string, allowProviders, throwOnEmpty bool) (*ContentResult, error) {
 	doc, _ := objOf(docAny)
-	now := "NOW"
+	now := nowISO()
 	inline := ParseClashProxies(doc["proxies"], subscriptionID, now)
 	for _, w := range inline.Warnings {
 		p.logWarn(w)

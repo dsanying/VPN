@@ -196,7 +196,7 @@ func parseVlessURL(u *jsURL) (*ServerConfig, error) {
 		return nil, fmt.Errorf("VLESS URL 缺少 UUID")
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "vless",
+		ID: newUUIDv4(), Name: base.name, Protocol: "vless",
 		Address: base.address, Port: base.port,
 		UUID:       new(uuid),
 		Encryption: new(paramOr(base.params, "encryption", "none")),
@@ -234,7 +234,7 @@ func parseTrojanURL(u *jsURL) (*ServerConfig, error) {
 		return nil, err
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "trojan",
+		ID: newUUIDv4(), Name: base.name, Protocol: "trojan",
 		Address: base.address, Port: base.port, Password: new(password),
 	}
 	if network, ok := base.params.get("type"); ok && network != "" {
@@ -269,7 +269,7 @@ func parseHysteria2URL(u *jsURL, warn WarnSink) (*ServerConfig, error) {
 		return nil, fmt.Errorf("Hysteria2 URL 缺少密码")
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "hysteria2",
+		ID: newUUIDv4(), Name: base.name, Protocol: "hysteria2",
 		Address: base.address, Port: base.port,
 		Password: new(password), Security: new("tls"),
 	}
@@ -369,7 +369,7 @@ func parseTuicURL(u *jsURL) (*ServerConfig, error) {
 		port = float64(jsParseInt(u.port))
 	}
 	config := &ServerConfig{
-		ID: "UUID", Protocol: "tuic",
+		ID: newUUIDv4(), Protocol: "tuic",
 		Address: stripIpv6Brackets(u.hostname), Port: port,
 		UUID: new(uuid), Password: new(password),
 		Network: new("tcp"), Security: new("tls"),
@@ -421,7 +421,7 @@ func parseAnyTlsURL(u *jsURL) (*ServerConfig, error) {
 		return nil, fmt.Errorf("AnyTLS URL 缺少密码")
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "anytls",
+		ID: newUUIDv4(), Name: base.name, Protocol: "anytls",
 		Address: base.address, Port: base.port, Password: new(password),
 	}
 	at := &AnyTLSSettings{}
@@ -522,7 +522,7 @@ func parseSnellURL(u *jsURL) (*ServerConfig, error) {
 		snell.Userkey = new(userkey)
 	}
 	return &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "snell",
+		ID: newUUIDv4(), Name: base.name, Protocol: "snell",
 		Address: base.address, Port: base.port,
 		Password: new(psk), SnellSettings: snell,
 	}, nil
@@ -541,7 +541,7 @@ func parseShadowsocksURL(u *jsURL) (*ServerConfig, error) {
 		name = "Shadowsocks"
 	}
 	config := &ServerConfig{
-		ID: "UUID", Protocol: "shadowsocks", Name: name,
+		ID: newUUIDv4(), Protocol: "shadowsocks", Name: name,
 		Address:             stripIpv6Brackets(u.hostname),
 		Port:                float64(jsParseInt(u.port)),
 		ShadowsocksSettings: &ShadowsocksSettings{},
@@ -689,7 +689,7 @@ func parseNaiveURL(u *jsURL) (*ServerConfig, error) {
 		return nil, fmt.Errorf("NaiveProxy URL 缺少用户名或密码")
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "naive",
+		ID: newUUIDv4(), Name: base.name, Protocol: "naive",
 		Address: base.address, Port: base.port,
 		Username: new(username), Password: new(password),
 	}
@@ -743,7 +743,7 @@ func parseVmessInner(url string) (*ServerConfig, error) {
 		scy = s
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: name, Protocol: "vmess",
+		ID: newUUIDv4(), Name: name, Protocol: "vmess",
 		Address: address, Port: float64(port),
 		UUID: new(uuid), AlterID: new(float64(alterID)),
 		VmessSecurity: new(scy),
@@ -875,7 +875,7 @@ func parseSocksURL(u *jsURL) (*ServerConfig, error) {
 		return nil, err
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "socks",
+		ID: newUUIDv4(), Name: base.name, Protocol: "socks",
 		Address: base.address, Port: base.port,
 		Network: new("tcp"), Security: new("none"),
 	}
@@ -907,7 +907,7 @@ func parseHttpURL(u *jsURL) (*ServerConfig, error) {
 		return nil, err
 	}
 	config := &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "http",
+		ID: newUUIDv4(), Name: base.name, Protocol: "http",
 		Address: base.address, Port: base.port,
 		Network: new("tcp"),
 	}
@@ -1109,7 +1109,7 @@ func parseHysteria1(u *jsURL) (*ServerConfig, error) {
 		}
 	}
 	return &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "custom",
+		ID: newUUIDv4(), Name: base.name, Protocol: "custom",
 		Address: base.address, Port: base.port,
 		CompatibilitySettings: &CompatibilitySettings{Engine: "mihomo", Outbound: outbound},
 	}, nil
@@ -1199,7 +1199,7 @@ func parseWireguard(u *jsURL) (*ServerConfig, error) {
 		wg.PersistentKeepalive = new(n)
 	}
 	return &ServerConfig{
-		ID: "UUID", Name: base.name, Protocol: "wireguard",
+		ID: newUUIDv4(), Name: base.name, Protocol: "wireguard",
 		Address: base.address, Port: base.port,
 		WireGuardSettings: wg,
 	}, nil
@@ -1266,12 +1266,13 @@ func parseSsr(url string) (*ServerConfig, error) {
 			outbound[field] = d
 		}
 	}
+	ssrNow := nowISO() // TS: const now = new Date().toISOString() 单点取值
 	return &ServerConfig{
-		ID: "UUID", Name: name, Protocol: "custom",
+		ID: newUUIDv4(), Name: name, Protocol: "custom",
 		Address: address, Port: port,
 		CompatibilitySettings: &CompatibilitySettings{Engine: "mihomo", Outbound: outbound},
-		CreatedAt:             new("NOW"),
-		UpdatedAt:             new("NOW"),
+		CreatedAt:             new(ssrNow),
+		UpdatedAt:             new(ssrNow),
 	}, nil
 }
 
