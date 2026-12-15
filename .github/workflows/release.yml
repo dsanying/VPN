@@ -121,6 +121,21 @@ jobs:
         env:
           SHADOW_ANDROID_KEYSTORE_BASE64: ${{ secrets.SHADOW_ANDROID_KEYSTORE_BASE64 }}
 
+      # libbox.aar 是确定性编译（build-android-core.mjs 以 manifest+overlay+脚本算 fingerprint 短路），
+      # 但冷 runner 上每次从零：gomobile 安装 ~1-2min + bind 交叉编译 3-5min + Go module 全量下载。
+      # 缓存 toolchain 目录（克隆源/gomobile/宿主工具链）、Go module 缓存与产物本身——命中后整个
+      # 内核构建降为秒级指纹校验。key 覆盖全部指纹输入，内容漂移即自动失效重编。
+      - name: Cache Android engine build
+        if: matrix.platform == 'android'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/shadowvpn-toolchains
+            ~/go/pkg/mod
+            android/app/libs
+          key: android-engine-${{ hashFiles('src/shared/android-core-manifest.json', 'android/core-overlay/**', 'scripts/build-android-core.mjs', 'scripts/android-host-toolchain.mjs') }}
+          restore-keys: android-engine-
+
       - name: Package application
         run: npm run package:${{ matrix.platform }}
         env:
