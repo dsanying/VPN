@@ -68,11 +68,22 @@ type ServerConfig struct {
 	XHTTPSettings       map[string]any       `json:"xhttpSettings"`
 
 	CompatibilitySettings *CompatibilitySettings `json:"compatibilitySettings"`
+
+	// enterpriseSettings：企业节点凭据元数据（桌面链 DNS 侧 dnsPort 消费；安卓不消费）。
+	EnterpriseSettings *EnterpriseSettings `json:"enterpriseSettings"`
 }
 
 type CompatibilitySettings struct {
 	Engine   string         `json:"engine"` // xray | mihomo
 	Outbound map[string]any `json:"outbound"`
+}
+
+// EnterpriseSettings：shared/types.ts enterpriseSettings 的直译（client 协议枚举用字符串）。
+type EnterpriseSettings struct {
+	ProfileID string `json:"profileId"`
+	Gateway   string `json:"gateway"`
+	Client    string `json:"client"`
+	DNSPort   int    `json:"dnsPort"`
 }
 
 type TLSSettings struct {

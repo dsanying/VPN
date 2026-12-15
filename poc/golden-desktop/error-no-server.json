@@ -1,0 +1,61 @@
+{
+  "input": {
+    "config": {
+      "subscriptions": [],
+      "servers": [],
+      "selectedServerId": "s1",
+      "proxyMode": "smart",
+      "proxyModeType": "systemProxy",
+      "tunConfig": {
+        "mtu": "auto",
+        "stack": "auto",
+        "autoRoute": true,
+        "strictRoute": true
+      },
+      "customRules": [],
+      "appRules": [],
+      "customAppPresets": [],
+      "autoStart": false,
+      "silentStart": false,
+      "autoConnect": false,
+      "minimizeToTray": false,
+      "socksPort": 1080,
+      "httpPort": 1087,
+      "mixedPort": 7890,
+      "logLevel": "info",
+      "clashApiSecret": "testsecret"
+    },
+    "platform": "linux",
+    "arch": "arm64",
+    "coreVersion": "1.13.0",
+    "host": {
+      "lanResolverForDns": null,
+      "raceServerPort": 0,
+      "raceUpstreamIps": [],
+      "probeDirectPort": null,
+      "probeProxyPort": null,
+      "probePoolPorts": [],
+      "updateInPort": null,
+      "tailscaleApiPort": 0,
+      "customRuleFilesPresent": [],
+      "customRulesDir": "/tmp/golden-desktop-corpus/custom-rules",
+      "ownLanCidrs": [
+        "fe80::c7d:cae:21ef:a527/64",
+        "10.31.13.76/21",
+        "fe80::ec59:cff:fe3f:7a9c/64",
+        "fe80::4d5c:3fcb:a5f0:1073/64",
+        "fe80::d76c:5f33:318:3714/64",
+        "fe80::5861:231b:5e62:23b8/64",
+        "fe80::ce81:b1c:bd2c:69e/64",
+        "192.168.139.3/23",
+        "fe80::a09a:8eff:fe68:3464/64",
+        "fd07:b51a:cc66:0:a617:db5e:ab7:e9f1/64",
+        "192.168.117.0/24",
+        "fe80::a09a:8eff:fe68:3465/64"
+      ],
+      "hasCronetLib": false
+    }
+  },
+  "output": null,
+  "error": "Selected server not found"
+}
