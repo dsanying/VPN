@@ -1,6 +1,6 @@
 {
   "name": "shadow-vpn",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "packageManager": "pnpm@12.8.1",
   "description": "暗影VPN — 跨平台代理/VPN 客户端",
   "desktopName": "shadow-vpn",
@@ -27,7 +27,7 @@
     "test": "npm run test:types && jest --passWithNoTests",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:core-gate:jest": "jest --runInBand --testPathIgnorePatterns=/node_modules/ --runTestsByPath src/main/services/__tests__/singbox-check-gate.test.ts src/shared/__tests__/core-manifest-invariants.test.ts src/main/services/__tests__/compatibility-core-gate.test.ts",
+    "test:core-gate:jest": "jest --runInBand --testPathIgnorePatterns=/node_modules/ --runTestsByPath src/main/services/__tests__/singbox-check-gate.test.ts src/shared/__tests__/core-manifest-invariants.test.ts src/main/services/__tests__/compatibility-core-gate.test.ts src/shared/__tests__/android-core-boot-gate.test.ts",
     "test:core-gate": "npm run test:core-gate:jest || npm run test:core-gate:jest",
     "lint": "oxlint --config .oxlintrc.json src && eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",

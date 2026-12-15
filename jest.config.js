@@ -17,6 +17,7 @@ module.exports = {
     '/node_modules/',
     '<rootDir>/src/main/services/__tests__/compatibility-core-gate\\.test\\.ts$',
     '<rootDir>/src/main/services/__tests__/singbox-check-gate\\.test\\.ts$',
+    '<rootDir>/src/shared/__tests__/android-core-boot-gate\\.test\\.ts$',
   ],
   moduleNameMapper: { '^@shared/(.*)$':'<rootDir>/src/shared/$1', '^@/(.*)$':'<rootDir>/web/src/$1', '^plist$': '<rootDir>/node_modules/plist/dist/index.js' },
   transformIgnorePatterns: ['/node_modules/(?![.]pnpm/(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)@|(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)/)'],

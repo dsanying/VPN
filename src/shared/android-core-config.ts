@@ -224,7 +224,9 @@ export function buildAndroidCoreConfig(config: UserConfig, host: AndroidCoreHost
       server_port: parsed.port,
       ...(parsed.path ? { path: parsed.path } : {}),
       ...(parsed.isDomain ? { domain_resolver: 'dns-native' } : {}),
-      detour,
+      // detour 指向空 direct 出站被 sing-box 拒绝（"detour to an empty direct outbound
+      // makes no sense"）；省略 detour 时 DNS 默认直连拨号，语义等价。
+      ...(detour === 'direct' ? {} : { detour }),
     };
   };
   const dnsFinal = final === 'direct' ? 'dns-direct' : 'dns-proxy';
