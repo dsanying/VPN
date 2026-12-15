@@ -1,0 +1,1577 @@
+[
+  {
+    "name": "share-00",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.example.com:443?encryption=none&type=ws&path=%2Fws&host=cdn.example.com&security=tls&sni=cdn.example.com&alpn=h2&fp=chrome#vless-ws",
+    "server": {
+      "id": "ID",
+      "name": "vless-ws",
+      "protocol": "vless",
+      "address": "a.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "ws",
+      "wsSettings": {
+        "path": "/ws",
+        "headers": {
+          "Host": "cdn.example.com"
+        }
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "cdn.example.com",
+        "alpn": [
+          "h2"
+        ],
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "name": "share-01",
+    "input": "vless://11111111-2222-4333-8444-555555555555@b.example.com:443?encryption=none&flow=xtls-rprx-vision&type=tcp&security=reality&sni=apple.com&fp=chrome&pbk=PUBKEYxyz&sid=abcd#vless-reality",
+    "server": {
+      "id": "ID",
+      "name": "vless-reality",
+      "protocol": "vless",
+      "address": "b.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "flow": "xtls-rprx-vision",
+      "network": "tcp",
+      "security": "reality",
+      "tlsSettings": {
+        "serverName": "apple.com",
+        "fingerprint": "chrome"
+      },
+      "realitySettings": {
+        "publicKey": "PUBKEYxyz",
+        "shortId": "abcd"
+      }
+    }
+  },
+  {
+    "name": "share-02",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?encryption=none#a.com%3A443",
+    "server": {
+      "id": "ID",
+      "name": "a.com:443",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none"
+    }
+  },
+  {
+    "name": "share-03",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=grpc&serviceName=svc&mode=multi#G",
+    "server": {
+      "id": "ID",
+      "name": "G",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "grpc",
+      "grpcSettings": {
+        "serviceName": "svc",
+        "multiMode": true
+      }
+    }
+  },
+  {
+    "name": "share-04",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=http&host=x.com%2Cy.com&path=%2Fhp&method=GET#H",
+    "server": {
+      "id": "ID",
+      "name": "H",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "http",
+      "httpSettings": {
+        "host": [
+          "x.com",
+          "y.com"
+        ],
+        "path": "/hp",
+        "method": "GET"
+      }
+    }
+  },
+  {
+    "name": "share-05",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=ws&path=%2Fp&host=hh&maxEarlyData=2048&earlyDataHeaderName=X-ED#W",
+    "server": {
+      "id": "ID",
+      "name": "W",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "ws",
+      "wsSettings": {
+        "path": "/p",
+        "headers": {
+          "Host": "hh"
+        },
+        "maxEarlyData": 2048,
+        "earlyDataHeaderName": "X-ED"
+      }
+    }
+  },
+  {
+    "name": "share-06",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=RAW#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "tcp"
+    }
+  },
+  {
+    "name": "share-07",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=WS&path=%2Fp#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "ws",
+      "wsSettings": {
+        "path": "/p"
+      }
+    }
+  },
+  {
+    "name": "share-08",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=kcp#n",
+    "error": "URL 解析失败: 不支持的传输层类型: kcp"
+  },
+  {
+    "name": "share-09",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?type=none#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "tcp"
+    }
+  },
+  {
+    "name": "share-10",
+    "input": "vless://11111111-2222-4333-8444-555555555555@example.com:443?type=xhttp#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "xhttp",
+      "xhttpSettings": {}
+    }
+  },
+  {
+    "name": "share-11",
+    "input": "vless://11111111-2222-4333-8444-555555555555@example.com:443?type=xhttp&host=xh.example.com&path=%2Fxh&mode=stream-one#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "xhttp",
+      "xhttpSettings": {
+        "host": "xh.example.com",
+        "path": "/xh",
+        "mode": "stream-one"
+      }
+    }
+  },
+  {
+    "name": "share-12",
+    "input": "vless://11111111-2222-4333-8444-555555555555@2001:db8::1:443?encryption=none#v6",
+    "server": {
+      "id": "ID",
+      "name": "v6",
+      "protocol": "vless",
+      "address": "2001:db8::1",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none"
+    }
+  },
+  {
+    "name": "share-13",
+    "input": "vless://11111111-2222-4333-8444-555555555555@2001:db8::1?encryption=none#v6np",
+    "server": {
+      "id": "ID",
+      "name": "v6np",
+      "protocol": "vless",
+      "address": "2001:db8::1",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none"
+    }
+  },
+  {
+    "name": "share-14",
+    "input": "vless://uuid-v6@[2001:db8::1]:443?security=tls&sni=x#v6",
+    "server": {
+      "id": "ID",
+      "name": "v6",
+      "protocol": "vless",
+      "address": "2001:db8::1",
+      "port": 443,
+      "uuid": "uuid-v6",
+      "encryption": "none",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "x"
+      }
+    }
+  },
+  {
+    "name": "share-15",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?encryption=none&type=h2&path=%2Fh2&host=h.example.com#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "http",
+      "httpSettings": {
+        "host": [
+          "h.example.com"
+        ],
+        "path": "/h2"
+      }
+    }
+  },
+  {
+    "name": "share-16",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443?encryption=none&type=httpupgrade&path=%2Fup&host=cdn.example.com&security=tls&sni=a.com&fp=chrome#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none",
+      "network": "httpupgrade",
+      "wsSettings": {
+        "path": "/up",
+        "headers": {
+          "Host": "cdn.example.com"
+        }
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "a.com",
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "name": "share-17",
+    "input": "vless://@h.example.com:443",
+    "error": "URL 解析失败: VLESS URL 缺少 UUID"
+  },
+  {
+    "name": "share-18",
+    "input": "vless://u@a.com:443?security=reality&sid=ab#n",
+    "error": "URL 解析失败: Reality 节点缺少 pbk（public key）参数"
+  },
+  {
+    "name": "share-19",
+    "input": "vless://11111111-2222-4333-8444-555555555555@a.com:443",
+    "server": {
+      "id": "ID",
+      "name": "a.com:443",
+      "protocol": "vless",
+      "address": "a.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "encryption": "none"
+    }
+  },
+  {
+    "name": "share-20",
+    "input": "trojan://P2@b.com:443?security=tls&sni=t.com#N2",
+    "server": {
+      "id": "ID",
+      "name": "N2",
+      "protocol": "trojan",
+      "address": "b.com",
+      "port": 443,
+      "password": "P2",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "t.com"
+      }
+    }
+  },
+  {
+    "name": "share-21",
+    "input": "trojan://pw@2001:db8::2:8443#t6",
+    "server": {
+      "id": "ID",
+      "name": "t6",
+      "protocol": "trojan",
+      "address": "2001:db8::2",
+      "port": 8443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-22",
+    "input": "trojan://pw@a.com:443?security=reality#n",
+    "error": "URL 解析失败: Reality 节点缺少 pbk（public key）参数"
+  },
+  {
+    "name": "share-23",
+    "input": "trojan://pw@c.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "trojan",
+      "address": "c.example.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-24",
+    "input": "trojan://trojanpass@c.example.com:443?security=tls&sni=t.example.com&alpn=h2&fp=chrome&type=ws&path=%2Ftj&host=t.example.com#trojan-1",
+    "server": {
+      "id": "ID",
+      "name": "trojan-1",
+      "protocol": "trojan",
+      "address": "c.example.com",
+      "port": 443,
+      "password": "trojanpass",
+      "network": "ws",
+      "wsSettings": {
+        "path": "/tj",
+        "headers": {
+          "Host": "t.example.com"
+        }
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "t.example.com",
+        "alpn": [
+          "h2"
+        ],
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "name": "share-25",
+    "input": "trojan://pw@example.com:443?type=splithttp#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "trojan",
+      "address": "example.com",
+      "port": 443,
+      "password": "pw",
+      "network": "xhttp",
+      "xhttpSettings": {},
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-26",
+    "input": "trojan://p%40ss@a.com:443#enc",
+    "server": {
+      "id": "ID",
+      "name": "enc",
+      "protocol": "trojan",
+      "address": "a.com",
+      "port": 443,
+      "password": "p@ss",
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-27",
+    "input": "hysteria2://P3@c.com:443?up_mbps=100&down_mbps=500&obfs=salamander&obfs-password=op&network=udp&sni=h.com&insecure=1&alpn=h3#N3",
+    "server": {
+      "id": "ID",
+      "name": "N3",
+      "protocol": "hysteria2",
+      "address": "c.com",
+      "port": 443,
+      "password": "P3",
+      "security": "tls",
+      "hysteria2Settings": {
+        "upMbps": 100,
+        "downMbps": 500,
+        "obfs": {
+          "type": "salamander",
+          "password": "op"
+        },
+        "network": "udp"
+      },
+      "tlsSettings": {
+        "serverName": "h.com",
+        "allowInsecure": true,
+        "alpn": [
+          "h3"
+        ]
+      }
+    }
+  },
+  {
+    "name": "share-28",
+    "input": "hysteria2://hy2pass@d.example.com:8443?up_mbps=100&down_mbps=500&obfs=salamander&obfs-password=obfspw&sni=h.example.com&insecure=1&alpn=h3#hy2-1",
+    "server": {
+      "id": "ID",
+      "name": "hy2-1",
+      "protocol": "hysteria2",
+      "address": "d.example.com",
+      "port": 8443,
+      "password": "hy2pass",
+      "security": "tls",
+      "hysteria2Settings": {
+        "upMbps": 100,
+        "downMbps": 500,
+        "obfs": {
+          "type": "salamander",
+          "password": "obfspw"
+        }
+      },
+      "tlsSettings": {
+        "serverName": "h.example.com",
+        "allowInsecure": true,
+        "alpn": [
+          "h3"
+        ]
+      }
+    }
+  },
+  {
+    "name": "share-29",
+    "input": "hysteria2://pw@a.com:443?obfs=faketype&obfs-password=x#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "hysteria2",
+      "address": "a.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "a.com"
+      }
+    }
+  },
+  {
+    "name": "share-30",
+    "input": "hysteria2://pw@a.com:443?obfs=salamander#n",
+    "error": "URL 解析失败: Hysteria2 obfs=salamander 缺少 obfs-password"
+  },
+  {
+    "name": "share-31",
+    "input": "hysteria2://pw@d.example.com:8443?sni=h.com&insecure=0#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "hysteria2",
+      "address": "d.example.com",
+      "port": 8443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "h.com",
+        "allowInsecure": false
+      }
+    }
+  },
+  {
+    "name": "share-32",
+    "input": "hy2://pw@d.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "hysteria2",
+      "address": "d.example.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "d.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-33",
+    "input": "hysteria2://@d.example.com:443",
+    "error": "URL 解析失败: Hysteria2 URL 缺少密码"
+  },
+  {
+    "name": "share-34",
+    "input": "hysteria2://pw@a.com:443?up=50&down=60#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "hysteria2",
+      "address": "a.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "hysteria2Settings": {
+        "upMbps": 50,
+        "downMbps": 60
+      },
+      "tlsSettings": {
+        "serverName": "a.com"
+      }
+    }
+  },
+  {
+    "name": "share-35",
+    "input": "ss://YWVzLTI1Ni1nY206c3NwYXNz@e.example.com:8388#ss-b64",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-b64",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "sspass"
+      }
+    }
+  },
+  {
+    "name": "share-36",
+    "input": "ss://aes-256-gcm:sspass@e.example.com:8388#ss-sip002",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-sip002",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "sspass"
+      }
+    }
+  },
+  {
+    "name": "share-37",
+    "input": "ss://YWVzLTI1Ni1nY206cEBzczp3MHJk@2001:db8::1:8388/?plugin=obfs-local%3Bobfs%3Dhttp#ss-v6-plugin",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-v6-plugin",
+      "address": "2001:db8::1",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "p@ss:w0rd",
+        "plugin": "obfs-local",
+        "pluginOptions": "obfs=http"
+      }
+    }
+  },
+  {
+    "name": "share-38",
+    "input": "ss://aes-256-gcm:sspass@e.example.com:8388?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Btls%3Bhost%3Dh.com%3Bpath%3D%2Fp#ss-plug",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-plug",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "sspass",
+        "plugin": "v2ray-plugin",
+        "pluginOptions": "mode=websocket;tls;host=h.com;path=/p"
+      }
+    }
+  },
+  {
+    "name": "share-39",
+    "input": "ss://aes-256-gcm:sspass@e.example.com:8388?shadow-tls-password=stpw&shadow-tls-sni=st.com&shadow-tls-port=2443#ss-st",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-st",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "sspass"
+      },
+      "shadowTlsSettings": {
+        "password": "stpw",
+        "sni": "st.com",
+        "fingerprint": "chrome",
+        "port": 2443
+      }
+    }
+  },
+  {
+    "name": "share-40",
+    "input": "ss://aes-256-gcm:sspass@e.example.com:8388?plugin=shadow-tls%3Bv1&shadow-tls-password=stpw&shadow-tls-sni=st.com#ss-stp",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-stp",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "aes-256-gcm",
+        "password": "sspass",
+        "plugin": "shadow-tls",
+        "pluginOptions": "v1"
+      },
+      "shadowTlsSettings": {
+        "password": "stpw",
+        "sni": "st.com",
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "name": "share-41",
+    "input": "ss://@e.example.com:8388",
+    "error": "URL 解析失败: Shadowsocks URL 缺少加密信息"
+  },
+  {
+    "name": "share-42",
+    "input": "ss://x",
+    "error": "URL 解析失败: Shadowsocks URL 缺少加密信息"
+  },
+  {
+    "name": "share-43",
+    "input": "ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwdw==@e.example.com:8388?plugin=shadow-tls%3Bv1&shadow-tls=eyJwYXNzd29yZCI6ImpwdyIsImhvc3QiOiJqLmNvbSIsInBvcnQiOiI0NDMiLCJ2ZXJzaW9uIjozfQ%3D%3D#ss-stj",
+    "server": {
+      "id": "ID",
+      "protocol": "shadowsocks",
+      "name": "ss-stj",
+      "address": "e.example.com",
+      "port": 8388,
+      "shadowsocksSettings": {
+        "method": "chacha20-ietf-poly1305",
+        "password": "pw",
+        "plugin": "shadow-tls",
+        "pluginOptions": "v1"
+      },
+      "shadowTlsSettings": {
+        "password": "jpw",
+        "sni": "j.com",
+        "fingerprint": "chrome",
+        "port": 443
+      }
+    }
+  },
+  {
+    "name": "share-44",
+    "input": "ssr://ZXhhbXBsZS5jb206NDQzOmF1dGhfY2hhaW5fYTphZXMtMjU2LWNmYjp0bHMxLjJfdGlja2V0X2F1dGg6Y0hjPS8_cmVtYXJrcz1jM055Ym05a1pRPT0mb2Jmc3BhcmFtPWIySncmcHJvdG9wYXJhbT1jSEp3",
+    "server": {
+      "id": "ID",
+      "name": "ssrnode",
+      "protocol": "custom",
+      "address": "example.com",
+      "port": 443,
+      "compatibilitySettings": {
+        "engine": "mihomo",
+        "outbound": {
+          "name": "ssrnode",
+          "type": "ssr",
+          "server": "example.com",
+          "port": 443,
+          "password": "pw",
+          "cipher": "aes-256-cfb",
+          "protocol": "auth_chain_a",
+          "obfs": "tls1.2_ticket_auth",
+          "obfs-param": "obp",
+          "protocol-param": "prp"
+        }
+      },
+      "createdAt": "NOW",
+      "updatedAt": "NOW"
+    }
+  },
+  {
+    "name": "share-45",
+    "input": "anytls://P4@d.com:443?security=tls&sni=a.com&idle_session_check_interval=5s&idle_session_timeout=30s&min_idle_session=2#N4",
+    "server": {
+      "id": "ID",
+      "name": "N4",
+      "protocol": "anytls",
+      "address": "d.com",
+      "port": 443,
+      "password": "P4",
+      "anyTlsSettings": {
+        "idleSessionCheckInterval": "5s",
+        "idleSessionTimeout": "30s",
+        "minIdleSession": 2
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "a.com"
+      }
+    }
+  },
+  {
+    "name": "share-46",
+    "input": "anytls://pw@f.example.com:443?security=tls&idle_session_check_interval=30000&idle_session_timeout=5000&min_idle_session=3#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "anytls",
+      "address": "f.example.com",
+      "port": 443,
+      "password": "pw",
+      "anyTlsSettings": {
+        "idleSessionCheckInterval": "30000ms",
+        "idleSessionTimeout": "5000ms",
+        "minIdleSession": 3
+      },
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-47",
+    "input": "anytls://pw@f.example.com:443?security=tls&min_idle_session=0#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "anytls",
+      "address": "f.example.com",
+      "port": 443,
+      "password": "pw",
+      "anyTlsSettings": {
+        "minIdleSession": 0
+      },
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-48",
+    "input": "anytls://pw@f.example.com:443?security=tls&min_idle_session=abc#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "anytls",
+      "address": "f.example.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-49",
+    "input": "anytls://pw@f.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "anytls",
+      "address": "f.example.com",
+      "port": 443,
+      "password": "pw",
+      "security": "tls",
+      "tlsSettings": {}
+    }
+  },
+  {
+    "name": "share-50",
+    "input": "anytls://@f.example.com:443",
+    "error": "URL 解析失败: AnyTLS URL 缺少密码"
+  },
+  {
+    "name": "share-51",
+    "input": "snell://psk-secret@s.example.com:443?version=4&obfs=http&obfs-host=bing.com&reuse=1#snell-4",
+    "server": {
+      "id": "ID",
+      "name": "snell-4",
+      "protocol": "snell",
+      "address": "s.example.com",
+      "port": 443,
+      "password": "psk-secret",
+      "snellSettings": {
+        "version": 4,
+        "obfsMode": "http",
+        "obfsHost": "bing.com",
+        "reuse": true
+      }
+    }
+  },
+  {
+    "name": "share-52",
+    "input": "snell://pw@s.example.com:443?version=6&mode=unsafe-raw&network=tcp&userkey=uk#snell-6",
+    "server": {
+      "id": "ID",
+      "name": "snell-6",
+      "protocol": "snell",
+      "address": "s.example.com",
+      "port": 443,
+      "password": "pw",
+      "snellSettings": {
+        "version": 6,
+        "mode": "unsafe-raw",
+        "network": "tcp",
+        "userkey": "uk"
+      }
+    }
+  },
+  {
+    "name": "share-53",
+    "input": "snell://part1:part2@s.example.com:443?version=4#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "snell",
+      "address": "s.example.com",
+      "port": 443,
+      "password": "part1:part2",
+      "snellSettings": {
+        "version": 4
+      }
+    }
+  },
+  {
+    "name": "share-54",
+    "input": "snell://%20@s.example.com:443?version=4#n",
+    "error": "URL 解析失败: Snell URL 缺少 psk"
+  },
+  {
+    "name": "share-55",
+    "input": "snell://@s.example.com:443?version=4",
+    "error": "URL 解析失败: Snell URL 缺少 psk"
+  },
+  {
+    "name": "share-56",
+    "input": "snell://pw@s.example.com:443?version=3",
+    "error": "URL 解析失败: Snell 版本不受支持（sing-box 仅支持 4/6）: 3"
+  },
+  {
+    "name": "share-57",
+    "input": "snell://pw@s.example.com:443?version=4&obfs=tls",
+    "error": "URL 解析失败: Snell obfs 不受支持: tls"
+  },
+  {
+    "name": "share-58",
+    "input": "snell://pw@s.example.com:443?version=6&obfs=http#n",
+    "error": "URL 解析失败: Snell obfs 不受支持: http"
+  },
+  {
+    "name": "share-59",
+    "input": "snell://pw@s.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "snell",
+      "address": "s.example.com",
+      "port": 443,
+      "password": "pw",
+      "snellSettings": {
+        "version": 4
+      }
+    }
+  },
+  {
+    "name": "share-60",
+    "input": "tuic://uuid-tuic:tuicpass@g.example.com:443?congestion_control=bbr&udp_relay_mode=native&alpn=h3&sni=tu.example.com&allow_insecure=1#tuic-1",
+    "server": {
+      "id": "ID",
+      "name": "tuic-1",
+      "protocol": "tuic",
+      "address": "g.example.com",
+      "port": 443,
+      "uuid": "uuid-tuic",
+      "password": "tuicpass",
+      "network": "tcp",
+      "security": "tls",
+      "tuicSettings": {
+        "congestionControl": "bbr",
+        "udpRelayMode": "native"
+      },
+      "tlsSettings": {
+        "serverName": "tu.example.com",
+        "allowInsecure": true,
+        "alpn": [
+          "h3"
+        ]
+      }
+    }
+  },
+  {
+    "name": "share-61",
+    "input": "tuic://uuid-tuic:tuicpass@g.example.com:443?congestion_control=bbr&zero_rtt_handshake=1&sni=t.example.com#zrtt",
+    "server": {
+      "id": "ID",
+      "name": "zrtt",
+      "protocol": "tuic",
+      "address": "g.example.com",
+      "port": 443,
+      "uuid": "uuid-tuic",
+      "password": "tuicpass",
+      "network": "tcp",
+      "security": "tls",
+      "tuicSettings": {
+        "congestionControl": "bbr",
+        "zeroRttHandshake": true
+      },
+      "tlsSettings": {
+        "serverName": "t.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-62",
+    "input": "tuic://uuid-tuic:tuicpass@g.example.com:443?congestion_control=bbr&zero_rtt_handshake=0&sni=t.example.com#zrtt0",
+    "server": {
+      "id": "ID",
+      "name": "zrtt0",
+      "protocol": "tuic",
+      "address": "g.example.com",
+      "port": 443,
+      "uuid": "uuid-tuic",
+      "password": "tuicpass",
+      "network": "tcp",
+      "security": "tls",
+      "tuicSettings": {
+        "congestionControl": "bbr",
+        "zeroRttHandshake": false
+      },
+      "tlsSettings": {
+        "serverName": "t.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-63",
+    "input": "tuic://uuid-tuic:tuicpass@g.example.com:443?heartbeat=10000&sni=t.com#hb",
+    "server": {
+      "id": "ID",
+      "name": "hb",
+      "protocol": "tuic",
+      "address": "g.example.com",
+      "port": 443,
+      "uuid": "uuid-tuic",
+      "password": "tuicpass",
+      "network": "tcp",
+      "security": "tls",
+      "tuicSettings": {
+        "heartbeat": "10000ms"
+      },
+      "tlsSettings": {
+        "serverName": "t.com"
+      }
+    }
+  },
+  {
+    "name": "share-64",
+    "input": "tuic://uuid-x%3Apw-x@g.example.com:443?sni=t.com#enc",
+    "server": {
+      "id": "ID",
+      "name": "enc",
+      "protocol": "tuic",
+      "address": "g.example.com",
+      "port": 443,
+      "uuid": "uuid-x",
+      "password": "pw-x",
+      "network": "tcp",
+      "security": "tls",
+      "tuicSettings": {},
+      "tlsSettings": {
+        "serverName": "t.com"
+      }
+    }
+  },
+  {
+    "name": "share-65",
+    "input": "tuic://onlyuuid@g.example.com:443",
+    "error": "URL 解析失败: TUIC 协议缺少 uuid 或 password"
+  },
+  {
+    "name": "share-66",
+    "input": "http2://U5:P5@e.com:443#N5",
+    "server": {
+      "id": "ID",
+      "name": "N5",
+      "protocol": "naive",
+      "address": "e.com",
+      "port": 443,
+      "username": "U5",
+      "password": "P5",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "e.com"
+      }
+    }
+  },
+  {
+    "name": "share-67",
+    "input": "naive://u:p@h.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "naive",
+      "address": "h.example.com",
+      "port": 443,
+      "username": "u",
+      "password": "p",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "h.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-68",
+    "input": "https://u:p@h.example.com:443#naive",
+    "server": {
+      "id": "ID",
+      "name": "naive",
+      "protocol": "naive",
+      "address": "h.example.com",
+      "port": 443,
+      "username": "u",
+      "password": "p",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "h.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-69",
+    "input": "naive+https://u:p@h.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "naive",
+      "address": "h.example.com",
+      "port": 443,
+      "username": "u",
+      "password": "p",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "h.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-70",
+    "input": "https://u:p@h.example.com:443#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "http",
+      "address": "h.example.com",
+      "port": 443,
+      "username": "u",
+      "password": "p",
+      "network": "tcp",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "h.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-71",
+    "input": "http2://x",
+    "error": "URL 解析失败: NaiveProxy URL 缺少用户名或密码"
+  },
+  {
+    "name": "share-72",
+    "input": "socks5://U7:P7@g.com:1080#N7",
+    "server": {
+      "id": "ID",
+      "name": "N7",
+      "protocol": "socks",
+      "address": "g.com",
+      "port": 1080,
+      "username": "U7",
+      "password": "P7",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-73",
+    "input": "socks5://g.com:1080#My%20Node",
+    "server": {
+      "id": "ID",
+      "name": "My Node",
+      "protocol": "socks",
+      "address": "g.com",
+      "port": 1080,
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-74",
+    "input": "socks5://u:p@j.example.com#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "socks",
+      "address": "j.example.com",
+      "port": 1080,
+      "username": "u",
+      "password": "p",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-75",
+    "input": "socks://u:p@j.example.com:1080#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "socks",
+      "address": "j.example.com",
+      "port": 1080,
+      "username": "u",
+      "password": "p",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-76",
+    "input": "s5://u:p@j.example.com:1080#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "socks",
+      "address": "j.example.com",
+      "port": 1080,
+      "username": "u",
+      "password": "p",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-77",
+    "input": "http://U9:P9@h.com:8080#N9",
+    "server": {
+      "id": "ID",
+      "name": "N9",
+      "protocol": "http",
+      "address": "h.com",
+      "port": 8080,
+      "username": "U9",
+      "password": "P9",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-78",
+    "input": "http://h.com#plain",
+    "server": {
+      "id": "ID",
+      "name": "plain",
+      "protocol": "http",
+      "address": "h.com",
+      "port": 80,
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-79",
+    "input": "https://huser:hpass@l.example.com:443#https-1",
+    "server": {
+      "id": "ID",
+      "name": "https-1",
+      "protocol": "http",
+      "address": "l.example.com",
+      "port": 443,
+      "username": "huser",
+      "password": "hpass",
+      "network": "tcp",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "l.example.com"
+      }
+    }
+  },
+  {
+    "name": "share-80",
+    "input": "https://i.com:443#N10",
+    "server": {
+      "id": "ID",
+      "name": "N10",
+      "protocol": "http",
+      "address": "i.com",
+      "port": 443,
+      "network": "tcp",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "i.com"
+      }
+    }
+  },
+  {
+    "name": "share-81",
+    "input": "hysteria://e.example.com:443?auth=secret&peer=e.example.com&insecure=1&upmbps=100&downmbps=200&alpn=h3,h2&obfs=x&protocol=udp&mport=443,5000-6000#h1",
+    "server": {
+      "id": "ID",
+      "name": "h1",
+      "protocol": "custom",
+      "address": "e.example.com",
+      "port": 443,
+      "compatibilitySettings": {
+        "engine": "mihomo",
+        "outbound": {
+          "name": "h1",
+          "type": "hysteria",
+          "server": "e.example.com",
+          "port": 443,
+          "auth-str": "secret",
+          "sni": "e.example.com",
+          "skip-cert-verify": true,
+          "up": 100,
+          "down": 200,
+          "obfs": "x",
+          "protocol": "udp",
+          "ports": "443,5000-6000",
+          "alpn": [
+            "h3",
+            "h2"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "share-82",
+    "input": "hysteria://e.example.com:443?auth=secret&peer=e.example.com&upmbps=100#h1",
+    "server": {
+      "id": "ID",
+      "name": "h1",
+      "protocol": "custom",
+      "address": "e.example.com",
+      "port": 443,
+      "compatibilitySettings": {
+        "engine": "mihomo",
+        "outbound": {
+          "name": "h1",
+          "type": "hysteria",
+          "server": "e.example.com",
+          "port": 443,
+          "auth-str": "secret",
+          "sni": "e.example.com",
+          "up": 100
+        }
+      }
+    }
+  },
+  {
+    "name": "share-83",
+    "input": "hysteria://e.example.com:443#h1",
+    "error": "URL 解析失败: Hysteria URL 缺少 auth"
+  },
+  {
+    "name": "share-84",
+    "input": "hysteria://e.example.com:443?auth=secret&upmbps=abc#h1",
+    "error": "URL 解析失败: Hysteria upmbps 无效"
+  },
+  {
+    "name": "share-85",
+    "input": "wireguard://cHJpdg%3D%3D@wg.example.com:51820?publickey=cHVi%3D&address=10.0.0.2%2F32%2Cfd00%3A%3A2%2F128&presharedkey=cHNr&mtu=1420&reserved=1%2C2%2C3&keepalive=25&allowedips=10.9.0.0%2F24#wg",
+    "server": {
+      "id": "ID",
+      "name": "wg",
+      "protocol": "wireguard",
+      "address": "wg.example.com",
+      "port": 51820,
+      "wireguardSettings": {
+        "privateKey": "cHJpdg==",
+        "localAddress": [
+          "10.0.0.2/32",
+          "fd00::2/128"
+        ],
+        "peerPublicKey": "cHVi=",
+        "preSharedKey": "cHNr",
+        "allowedIPs": [
+          "10.9.0.0/24"
+        ],
+        "reserved": [
+          1,
+          2,
+          3
+        ],
+        "mtu": 1420,
+        "persistentKeepalive": 25
+      }
+    }
+  },
+  {
+    "name": "share-86",
+    "input": "wireguard://key@wg.example.com?address=10.0.0.2/32",
+    "error": "URL 解析失败: WireGuard URL 缺少私钥或对端公钥"
+  },
+  {
+    "name": "share-87",
+    "input": "wireguard://k@wg.example.com?publickey=x",
+    "error": "URL 解析失败: WireGuard URL 缺少 address 本地隧道地址"
+  },
+  {
+    "name": "share-88",
+    "input": "wireguard://k@wg.example.com?publickey=x&address=10.0.0.1/32&mtu=abc",
+    "error": "URL 解析失败: WireGuard mtu 无效"
+  },
+  {
+    "name": "share-89",
+    "input": "wireguard://k@wg.example.com?publickey=x&address=10.0.0.1/32&reserved=1,2",
+    "error": "URL 解析失败: WireGuard reserved 须为三个 0-255 字节"
+  },
+  {
+    "name": "share-90",
+    "input": "wg://k@wg.example.com:51820?publickey=x&address=10.0.0.1/32&mtu=1000#n",
+    "server": {
+      "id": "ID",
+      "name": "n",
+      "protocol": "wireguard",
+      "address": "wg.example.com",
+      "port": 51820,
+      "wireguardSettings": {
+        "privateKey": "k",
+        "localAddress": [
+          "10.0.0.1/32"
+        ],
+        "peerPublicKey": "x",
+        "mtu": 1000
+      }
+    }
+  },
+  {
+    "name": "share-91",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3Mtd3MiLCJhZGQiOiJ2LmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiJub25lIiwiaG9zdCI6ImNkbi5leGFtcGxlLmNvbSIsInBhdGgiOiIvdm1lc3MiLCJ0bHMiOiJ0bHMiLCJzbmkiOiJzbmkuZXhhbXBsZS5jb20iLCJmcCI6ImNocm9tZSIsImFscG4iOiJoMixodHRwLzEuMSJ9",
+    "server": {
+      "id": "ID",
+      "name": "vmess-ws",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "ws",
+      "wsSettings": {
+        "path": "/vmess",
+        "headers": {
+          "Host": "cdn.example.com"
+        }
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "sni.example.com",
+        "allowInsecure": false,
+        "fingerprint": "chrome",
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "share-92",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoiIiwiYWRkIjoidi5leGFtcGxlLmNvbSIsInBvcnQiOjQ0MywiaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhaWQiOjIsIm5ldCI6InRjcCIsImhvc3QiOiIiLCJwYXRoIjoiIiwidGxzIjoiIn0=",
+    "server": {
+      "id": "ID",
+      "name": "v.example.com:443",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 2,
+      "vmessSecurity": "auto",
+      "network": "tcp",
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-93",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MtZ3JwYyIsImFkZCI6InYuZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhaWQiOiIwIiwibmV0IjoiZ3JwYyIsInBhdGgiOiJzdmNuYW1lIiwidGxzIjoiIn0=",
+    "server": {
+      "id": "ID",
+      "name": "vmess-grpc",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "grpc",
+      "grpcSettings": {
+        "serviceName": "svcname"
+      },
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-94",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MtaDIiLCJhZGQiOiJ2LmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwiYWlkIjoiMCIsIm5ldCI6ImgyIiwiaG9zdCI6ImEuY29tLGIuY29tIiwicGF0aCI6Ii9oMnAiLCJ0bHMiOiJ0bHMifQ==",
+    "server": {
+      "id": "ID",
+      "name": "vmess-h2",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "http",
+      "httpSettings": {
+        "path": "/h2p",
+        "host": [
+          "a.com",
+          "b.com"
+        ]
+      },
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "a.com,b.com",
+        "allowInsecure": false,
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "name": "share-95",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MtaHR0cHVwZ3JhZGUiLCJhZGQiOiJ2LmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwiYWlkIjoiMCIsIm5ldCI6Imh0dHB1cGdyYWRlIiwiaG9zdCI6Imh1LmV4YW1wbGUuY29tIiwicGF0aCI6Ii91cCIsInRscyI6IiJ9",
+    "server": {
+      "id": "ID",
+      "name": "vmess-httpupgrade",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "httpupgrade",
+      "wsSettings": {
+        "path": "/up",
+        "headers": {
+          "Host": "hu.example.com"
+        }
+      },
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-96",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MteGh0dHAiLCJhZGQiOiJ2LmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwiYWlkIjoiMCIsIm5ldCI6InhodHRwIiwiaG9zdCI6InhoLmV4YW1wbGUuY29tIiwicGF0aCI6Ii94IiwibW9kZSI6InBhY2tldC11cCIsInRscyI6IiJ9",
+    "server": {
+      "id": "ID",
+      "name": "vmess-xhttp",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "xhttp",
+      "xhttpSettings": {
+        "host": "xh.example.com",
+        "path": "/x",
+        "mode": "packet-up"
+      },
+      "security": "none"
+    }
+  },
+  {
+    "name": "share-97",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3Mta2NwIiwiYWRkIjoidi5leGFtcGxlLmNvbSIsInBvcnQiOiI0NDMiLCJpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImFpZCI6IjAiLCJuZXQiOiJrY3AiLCJ0bHMiOiIifQ==",
+    "error": "URL 解析失败: VMess URL 解析失败: 不支持的传输层类型: kcp"
+  },
+  {
+    "name": "share-98",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MtYWxwbi1hcnIiLCJhZGQiOiJ2LmV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwiYWlkIjoiMCIsIm5ldCI6InRjcCIsInRscyI6InRscyIsImFscG4iOlsiaDIiLCIgaHR0cC8xLjEiXSwiaW5zZWN1cmUiOjF9",
+    "server": {
+      "id": "ID",
+      "name": "vmess-alpn-arr",
+      "protocol": "vmess",
+      "address": "v.example.com",
+      "port": 443,
+      "uuid": "11111111-2222-4333-8444-555555555555",
+      "alterId": 0,
+      "vmessSecurity": "auto",
+      "network": "tcp",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "v.example.com",
+        "allowInsecure": true,
+        "fingerprint": "chrome",
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ]
+      }
+    }
+  },
+  {
+    "name": "share-99",
+    "input": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MtaW5jb21wbGV0ZSIsImFkZCI6IiIsInBvcnQiOiIiLCJpZCI6IiJ9",
+    "error": "URL 解析失败: VMess URL 解析失败: VMess 配置信息不完整"
+  },
+  {
+    "name": "share-100",
+    "input": "vmess://x",
+    "error": "URL 解析失败: VMess URL 解析失败: Unexpected end of JSON input"
+  },
+  {
+    "name": "share-101",
+    "input": "vless://x",
+    "error": "URL 解析失败: VLESS URL 缺少 UUID"
+  },
+  {
+    "name": "share-102",
+    "input": "not-a-url",
+    "error": "不支持的协议: not-a-url"
+  }
+]

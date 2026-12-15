@@ -1,0 +1,1407 @@
+[
+  {
+    "name": "vless-reality-ws-cdn",
+    "input": [
+      {
+        "name": "vl-reality",
+        "type": "vless",
+        "server": "1.2.3.4",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "flow": "xtls-rprx-vision",
+        "network": "tcp",
+        "tls": true,
+        "servername": "apple.com",
+        "client-fingerprint": "chrome",
+        "reality-opts": {
+          "public-key": "PK",
+          "short-id": "sid"
+        }
+      },
+      {
+        "name": "vl-cdn",
+        "type": "vless",
+        "server": "1.2.3.4",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "tls": true,
+        "servername": "cdn.example.com",
+        "ws-opts": {
+          "path": "/ws",
+          "headers": {
+            "Host": "cdn.example.com",
+            "X-Extra": "v"
+          },
+          "max-early-data": 2048,
+          "early-data-header-name": "X-ED"
+        },
+        "packet-encoding": "xudp"
+      },
+      {
+        "name": "vl-sni-fallback",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "ws",
+        "tls": true,
+        "ws-opts": {
+          "headers": {
+            "Host": "fb.com"
+          }
+        }
+      },
+      {
+        "name": "vl-nouuid",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443
+      },
+      {
+        "name": "vl-reality-nopbk",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "tls": true,
+        "reality-opts": {}
+      },
+      {
+        "name": "vl-upgrade",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "ws",
+        "ws-opts": {
+          "path": "/up",
+          "v2ray-http-upgrade": true
+        }
+      },
+      {
+        "name": "vl-unknown-net",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "quic"
+      },
+      {
+        "name": "vl-xhttp",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "xhttp",
+        "xhttp-opts": {
+          "host": "x.com",
+          "path": "/x",
+          "mode": "stream-one"
+        }
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "vl-reality",
+        "protocol": "vless",
+        "address": "1.2.3.4",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "flow": "xtls-rprx-vision",
+        "security": "reality",
+        "tlsSettings": {
+          "serverName": "apple.com",
+          "fingerprint": "chrome"
+        },
+        "realitySettings": {
+          "publicKey": "PK",
+          "shortId": "sid"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-cdn",
+        "protocol": "vless",
+        "address": "1.2.3.4",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "packetEncoding": "xudp",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/ws",
+          "headers": {
+            "X-Extra": "v",
+            "Host": "cdn.example.com"
+          },
+          "maxEarlyData": 2048,
+          "earlyDataHeaderName": "X-ED"
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "cdn.example.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-sni-fallback",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "headers": {
+            "Host": "fb.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "fb.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-upgrade",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "httpupgrade",
+        "wsSettings": {
+          "path": "/up"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-xhttp",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "xhttp",
+        "xhttpSettings": {
+          "host": "x.com",
+          "path": "/x",
+          "mode": "stream-one"
+        }
+      }
+    ],
+    "skipped": 0,
+    "failed": 3,
+    "warnings": [
+      "3 个节点解析失败: vless 节点 \"vl-nouuid\" 缺 uuid; 节点 \"vl-reality-nopbk\" 映射异常: reality-opts 缺少 public-key; 节点 \"vl-unknown-net\" 映射异常: 不支持的传输层类型: quic"
+    ]
+  },
+  {
+    "name": "vmess-matrix",
+    "input": [
+      {
+        "name": "vm-ws",
+        "type": "vmess",
+        "server": "v.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "cipher": "auto",
+        "network": "ws",
+        "ws-opts": {
+          "path": "/p",
+          "headers": {
+            "host": "h.com"
+          }
+        },
+        "tls": true,
+        "sni": "s.com"
+      },
+      {
+        "name": "vm-http-opts",
+        "type": "vmess",
+        "server": "v.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "http",
+        "http-opts": {
+          "path": [
+            "/a",
+            "/b"
+          ],
+          "method": "GET",
+          "headers": {
+            "Host": "x.com",
+            "X-H": [
+              "v1",
+              "v2"
+            ]
+          }
+        }
+      },
+      {
+        "name": "vm-h2",
+        "type": "vmess",
+        "server": "v.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "h2",
+        "h2-opts": {
+          "path": "/h2",
+          "host": [
+            "h1.com",
+            "h2.com"
+          ]
+        }
+      },
+      {
+        "name": "vm-grpc",
+        "type": "vmess",
+        "server": "v.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "grpc",
+        "grpc-opts": {
+          "grpc-service-name": "svc"
+        }
+      },
+      {
+        "name": "vm-notls",
+        "type": "vmess",
+        "server": "v.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "tls": false
+      },
+      {
+        "name": "vm-strnum",
+        "type": "vmess",
+        "server": "v.com",
+        "port": "443",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": "2",
+        "cipher": "zero"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "vm-ws",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/p",
+          "headers": {
+            "Host": "h.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vm-http-opts",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto",
+        "network": "http",
+        "httpSettings": {
+          "path": "/a",
+          "host": [
+            "x.com"
+          ],
+          "method": "GET",
+          "headers": {
+            "X-H": [
+              "v1",
+              "v2"
+            ]
+          }
+        },
+        "compatibilitySettings": {
+          "engine": "mihomo",
+          "outbound": {
+            "name": "vm-http-opts",
+            "type": "vmess",
+            "server": "v.com",
+            "port": 443,
+            "uuid": "11111111-2222-4333-8444-555555555555",
+            "network": "http",
+            "http-opts": {
+              "path": [
+                "/a",
+                "/b"
+              ],
+              "method": "GET",
+              "headers": {
+                "Host": "x.com",
+                "X-H": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vm-h2",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto",
+        "network": "http",
+        "httpSettings": {
+          "path": "/h2",
+          "host": [
+            "h1.com",
+            "h2.com"
+          ]
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vm-grpc",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto",
+        "network": "grpc",
+        "grpcSettings": {
+          "serviceName": "svc"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vm-notls",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto"
+      },
+      {
+        "id": "ID",
+        "name": "vm-strnum",
+        "protocol": "vmess",
+        "address": "v.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 2,
+        "vmessSecurity": "zero"
+      }
+    ],
+    "skipped": 0,
+    "failed": 0,
+    "warnings": []
+  },
+  {
+    "name": "trojan-ss",
+    "input": [
+      {
+        "name": "tj",
+        "type": "trojan",
+        "server": "t.com",
+        "port": 443,
+        "password": "pw",
+        "sni": "s.com",
+        "alpn": "h2, http/1.1"
+      },
+      {
+        "name": "tj-nopw",
+        "type": "trojan",
+        "server": "t.com",
+        "port": 443
+      },
+      {
+        "name": "tj-arr-alpn",
+        "type": "trojan",
+        "server": "t.com",
+        "port": 443,
+        "password": "pw",
+        "alpn": [
+          "h2",
+          " http/1.1",
+          "h2"
+        ]
+      },
+      {
+        "name": "ss-plain",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": 123456
+      },
+      {
+        "name": "ss-obfs",
+        "type": "shadowsocks",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": "pw",
+        "plugin": "obfs",
+        "plugin-opts": {
+          "mode": "http",
+          "host": "h.com"
+        }
+      },
+      {
+        "name": "ss-v2ray",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": "pw",
+        "plugin": "v2ray-plugin",
+        "plugin-opts": {
+          "mode": "websocket",
+          "tls": true,
+          "host": "h.com",
+          "path": "/p"
+        }
+      },
+      {
+        "name": "ss-shadowtls",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": "pw",
+        "plugin": "shadow-tls",
+        "plugin-opts": {
+          "password": "stpw",
+          "host": "st.com",
+          "port": 2443
+        }
+      },
+      {
+        "name": "ss-shadowtls-nopw",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": "pw",
+        "plugin": "shadow-tls",
+        "plugin-opts": {}
+      },
+      {
+        "name": "ss-restls",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm",
+        "password": "pw",
+        "plugin": "restls",
+        "plugin-opts": {}
+      },
+      {
+        "name": "ss-nopw",
+        "type": "ss",
+        "server": "s.com",
+        "port": 8388,
+        "cipher": "aes-256-gcm"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "tj",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com",
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ]
+        }
+      },
+      {
+        "id": "ID",
+        "name": "tj-arr-alpn",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ]
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ss-plain",
+        "protocol": "shadowsocks",
+        "address": "s.com",
+        "port": 8388,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "shadowsocksSettings": {
+          "method": "aes-256-gcm",
+          "password": "123456"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ss-obfs",
+        "protocol": "shadowsocks",
+        "address": "s.com",
+        "port": 8388,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "shadowsocksSettings": {
+          "method": "aes-256-gcm",
+          "password": "pw",
+          "plugin": "obfs-local",
+          "pluginOptions": "obfs=http;obfs-host=h.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ss-v2ray",
+        "protocol": "shadowsocks",
+        "address": "s.com",
+        "port": 8388,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "shadowsocksSettings": {
+          "method": "aes-256-gcm",
+          "password": "pw",
+          "plugin": "v2ray-plugin",
+          "pluginOptions": "mode=websocket;tls;host=h.com;path=/p"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ss-shadowtls",
+        "protocol": "shadowsocks",
+        "address": "s.com",
+        "port": 8388,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "shadowTlsSettings": {
+          "password": "stpw",
+          "sni": "st.com",
+          "fingerprint": "chrome",
+          "port": 2443
+        },
+        "shadowsocksSettings": {
+          "method": "aes-256-gcm",
+          "password": "pw"
+        }
+      }
+    ],
+    "skipped": 2,
+    "failed": 2,
+    "warnings": [
+      "跳过 2 个不支持/未知 plugin 节点: ss-plugin:shadow-tls(1), ss-plugin:restls(1)",
+      "2 个节点解析失败: trojan 节点 \"tj-nopw\" 缺 password; ss 节点 \"ss-nopw\" 缺 password"
+    ]
+  },
+  {
+    "name": "hy2-matrix",
+    "input": [
+      {
+        "name": "hy2-full",
+        "type": "hy2",
+        "server": "h.com",
+        "port": 443,
+        "password": "pw",
+        "obfs": "salamander",
+        "obfs-password": "op",
+        "up": 100,
+        "down": 500,
+        "ports": "20000-30000,40000-40000",
+        "hop-interval": 30,
+        "sni": "s.com",
+        "skip-cert-verify": true,
+        "alpn": [
+          "h3"
+        ],
+        "client-fingerprint": "chrome"
+      },
+      {
+        "name": "hy2-singleport",
+        "type": "hysteria2",
+        "server": "h.com",
+        "port": 443,
+        "password": "pw",
+        "ports": "1000"
+      },
+      {
+        "name": "hy2-min",
+        "type": "hysteria2",
+        "server": "h.com",
+        "port": 443,
+        "password": "pw"
+      },
+      {
+        "name": "hy2-nopw",
+        "type": "hysteria2",
+        "server": "h.com",
+        "port": 443
+      },
+      {
+        "name": "hy2-obfs-nopw",
+        "type": "hysteria2",
+        "server": "h.com",
+        "port": 443,
+        "password": "pw",
+        "obfs": "salamander"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "hy2-full",
+        "protocol": "hysteria2",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com",
+          "allowInsecure": true,
+          "alpn": [
+            "h3"
+          ],
+          "fingerprint": "chrome"
+        },
+        "hysteria2Settings": {
+          "obfs": {
+            "type": "salamander",
+            "password": "op"
+          },
+          "upMbps": 100,
+          "downMbps": 500,
+          "serverPorts": "20000:30000,40000:40000",
+          "hopInterval": "30s"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "hy2-singleport",
+        "protocol": "hysteria2",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "hysteria2Settings": {
+          "serverPorts": "1000:1000"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "hy2-min",
+        "protocol": "hysteria2",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      },
+      {
+        "id": "ID",
+        "name": "hy2-obfs-nopw",
+        "protocol": "hysteria2",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ],
+    "skipped": 0,
+    "failed": 1,
+    "warnings": [
+      "1 个节点解析失败: hy2 节点 \"hy2-nopw\" 缺 password"
+    ]
+  },
+  {
+    "name": "tuic-anytls-matrix",
+    "input": [
+      {
+        "name": "tuic",
+        "type": "tuic",
+        "server": "t.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "password": "pw",
+        "congestion-controller": "bbr",
+        "udp-relay-mode": "native",
+        "reduce-rtt": true,
+        "heartbeat-interval": 10000,
+        "sni": "s.com",
+        "skip-cert-verify": true
+      },
+      {
+        "name": "tuic2",
+        "type": "tuic",
+        "server": "t.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "password": "pw",
+        "congestion_control": "cubic",
+        "udp_relay_mode": "quic",
+        "zero-rtt-handshake": false,
+        "heartbeat": "5s"
+      },
+      {
+        "name": "tuic-nouuid",
+        "type": "tuic",
+        "server": "t.com",
+        "port": 443,
+        "password": "pw"
+      },
+      {
+        "name": "at",
+        "type": "anytls",
+        "server": "a.com",
+        "port": 443,
+        "password": "pw",
+        "idle-session-check-interval": 30000,
+        "idle-session-timeout": "5s",
+        "min-idle-session": 2,
+        "sni": "s.com"
+      },
+      {
+        "name": "at2",
+        "type": "anytls",
+        "server": "a.com",
+        "port": 443,
+        "password": "pw"
+      },
+      {
+        "name": "at-nopw",
+        "type": "anytls",
+        "server": "a.com",
+        "port": 443
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "tuic",
+        "protocol": "tuic",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "password": "pw",
+        "security": "tls",
+        "tuicSettings": {
+          "congestionControl": "bbr",
+          "udpRelayMode": "native",
+          "zeroRttHandshake": true,
+          "heartbeat": "10000ms"
+        },
+        "tlsSettings": {
+          "serverName": "s.com",
+          "allowInsecure": true
+        }
+      },
+      {
+        "id": "ID",
+        "name": "tuic2",
+        "protocol": "tuic",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "password": "pw",
+        "security": "tls",
+        "tuicSettings": {
+          "congestionControl": "cubic",
+          "udpRelayMode": "quic",
+          "zeroRttHandshake": false,
+          "heartbeat": "5s"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "at",
+        "protocol": "anytls",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "anyTlsSettings": {
+          "idleSessionCheckInterval": "30000ms",
+          "idleSessionTimeout": "5s",
+          "minIdleSession": 2
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "at2",
+        "protocol": "anytls",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ],
+    "skipped": 0,
+    "failed": 2,
+    "warnings": [
+      "2 个节点解析失败: tuic 节点 \"tuic-nouuid\" 缺 uuid/password; anytls 节点 \"at-nopw\" 缺 password"
+    ]
+  },
+  {
+    "name": "snell-matrix",
+    "input": [
+      {
+        "name": "sn4",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": 4,
+        "obfs-opts": {
+          "mode": "http",
+          "host": "bing.com"
+        }
+      },
+      {
+        "name": "sn6",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": 6
+      },
+      {
+        "name": "sn1",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk"
+      },
+      {
+        "name": "sn3",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": 3
+      },
+      {
+        "name": "sn-abc",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": "abc"
+      },
+      {
+        "name": "sn4-tls",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": 4,
+        "obfs-opts": {
+          "mode": "tls"
+        }
+      },
+      {
+        "name": "sn6-obfs",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "psk",
+        "version": 6,
+        "obfs-opts": {
+          "mode": "http"
+        }
+      },
+      {
+        "name": "sn-nopsk",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "version": 4
+      },
+      {
+        "name": "sn-blankpsk",
+        "type": "snell",
+        "server": "s.com",
+        "port": 443,
+        "psk": "  ",
+        "version": 4
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "sn4",
+        "protocol": "snell",
+        "address": "s.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "psk",
+        "snellSettings": {
+          "version": 4,
+          "obfsMode": "http",
+          "obfsHost": "bing.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "sn6",
+        "protocol": "snell",
+        "address": "s.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "psk",
+        "snellSettings": {
+          "version": 6
+        }
+      }
+    ],
+    "skipped": 5,
+    "failed": 2,
+    "warnings": [
+      "跳过 5 个不支持/未知 plugin 节点: snell-v1(1), snell-v3(1), snell-vabc(1), snell-obfs:tls(1), snell-obfs:http(1)",
+      "2 个节点解析失败: snell 节点 \"sn-nopsk\" 缺 psk; snell 节点 \"sn-blankpsk\" 缺 psk"
+    ]
+  },
+  {
+    "name": "socks-http-ssh-mihomo",
+    "input": [
+      {
+        "name": "socks",
+        "type": "socks5",
+        "server": "s.com",
+        "port": 1080,
+        "username": "u",
+        "password": "p"
+      },
+      {
+        "name": "socks-noauth",
+        "type": "socks",
+        "server": "s.com",
+        "port": 1080
+      },
+      {
+        "name": "http",
+        "type": "http",
+        "server": "h.com",
+        "port": 8080,
+        "username": "u",
+        "password": "p"
+      },
+      {
+        "name": "https",
+        "type": "http",
+        "server": "h.com",
+        "port": 443,
+        "tls": true,
+        "sni": "s.com",
+        "skip-cert-verify": true
+      },
+      {
+        "name": "https-nosni",
+        "type": "https",
+        "server": "h.com",
+        "port": 443,
+        "tls": true
+      },
+      {
+        "name": "ssh",
+        "type": "ssh",
+        "server": "ssh.com",
+        "port": 22,
+        "username": "root",
+        "password": "pw",
+        "private-key": "PK",
+        "host-key": [
+          "hk"
+        ],
+        "host-key-algorithms": [
+          "hka"
+        ],
+        "client-version": "SSH-2.0-x"
+      },
+      {
+        "name": "ssr-node",
+        "type": "ssr",
+        "server": "r.com",
+        "port": 443,
+        "password": "pw",
+        "cipher": "aes-256-cfb",
+        "protocol": "auth_chain_a",
+        "obfs": "tls1.2_ticket_auth",
+        "obfs-param": "obp",
+        "protocol-param": "prp"
+      },
+      {
+        "name": "ssr-incomplete",
+        "type": "ssr",
+        "server": "r.com",
+        "port": 443,
+        "password": "pw"
+      },
+      {
+        "name": "hy1",
+        "type": "hysteria",
+        "server": "h.com",
+        "port": 443,
+        "auth-str": "auth"
+      },
+      {
+        "name": "wg-unsupported",
+        "type": "wireguard",
+        "server": "w.com",
+        "port": 51820
+      },
+      {
+        "name": "unknown-type",
+        "type": "mysterious",
+        "server": "m.com",
+        "port": 1
+      },
+      {
+        "type": "vless",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555"
+      },
+      "not-an-object"
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "socks",
+        "protocol": "socks",
+        "address": "s.com",
+        "port": 1080,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "username": "u",
+        "password": "p",
+        "network": "tcp",
+        "security": "none"
+      },
+      {
+        "id": "ID",
+        "name": "socks-noauth",
+        "protocol": "socks",
+        "address": "s.com",
+        "port": 1080,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "network": "tcp",
+        "security": "none"
+      },
+      {
+        "id": "ID",
+        "name": "http",
+        "protocol": "http",
+        "address": "h.com",
+        "port": 8080,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "username": "u",
+        "password": "p",
+        "network": "tcp",
+        "security": "none"
+      },
+      {
+        "id": "ID",
+        "name": "https",
+        "protocol": "http",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com",
+          "allowInsecure": true
+        }
+      },
+      {
+        "id": "ID",
+        "name": "https-nosni",
+        "protocol": "http",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "h.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ssh",
+        "protocol": "ssh",
+        "address": "ssh.com",
+        "port": 22,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "network": "tcp",
+        "security": "none",
+        "sshSettings": {
+          "user": "root",
+          "password": "pw",
+          "privateKey": "PK",
+          "hostKey": [
+            "hk"
+          ],
+          "hostKeyAlgorithms": [
+            "hka"
+          ],
+          "clientVersion": "SSH-2.0-x"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "ssr-node",
+        "protocol": "custom",
+        "address": "r.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "compatibilitySettings": {
+          "engine": "mihomo",
+          "outbound": {
+            "name": "ssr-node",
+            "type": "ssr",
+            "server": "r.com",
+            "port": 443,
+            "password": "pw",
+            "cipher": "aes-256-cfb",
+            "protocol": "auth_chain_a",
+            "obfs": "tls1.2_ticket_auth",
+            "obfs-param": "obp",
+            "protocol-param": "prp"
+          }
+        }
+      },
+      {
+        "id": "ID",
+        "name": "hy1",
+        "protocol": "custom",
+        "address": "h.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "compatibilitySettings": {
+          "engine": "mihomo",
+          "outbound": {
+            "name": "hy1",
+            "type": "hysteria",
+            "server": "h.com",
+            "port": 443,
+            "auth-str": "auth"
+          }
+        }
+      }
+    ],
+    "skipped": 2,
+    "failed": 3,
+    "warnings": [
+      "跳过 2 个不支持/未知 plugin 节点: wireguard(1), mysterious(1)",
+      "3 个节点解析失败: 节点 \"ssr-incomplete\" 缺 SSR 凭据或混淆参数; 节点 \"(未命名)\" 缺 server/port; 节点非对象"
+    ]
+  },
+  {
+    "name": "smux-override-transport",
+    "input": [
+      {
+        "name": "vl-smux",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "smux": {
+          "enabled": true,
+          "protocol": "yamux",
+          "max-connections": 8,
+          "min-streams": 2,
+          "padding": true
+        }
+      },
+      {
+        "name": "vl-smux-badproto",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "smux": {
+          "enabled": true,
+          "protocol": "weird"
+        }
+      },
+      {
+        "name": "vl-nonet",
+        "type": "vless",
+        "server": "a.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "network": "tcp"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "vl-smux",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "multiplexSettings": {
+          "enabled": true,
+          "protocol": "yamux",
+          "maxConnections": 8,
+          "minStreams": 2,
+          "padding": true
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-smux-badproto",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "multiplexSettings": {
+          "enabled": true,
+          "protocol": "h2mux"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "vl-nonet",
+        "protocol": "vless",
+        "address": "a.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none"
+      }
+    ],
+    "skipped": 0,
+    "failed": 0,
+    "warnings": []
+  }
+]

@@ -1,0 +1,140 @@
+[
+  {
+    "name": "basic",
+    "input": "proxies:\n  - name: y1\n    type: vless\n    server: y.com\n    port: 443\n    uuid: 11111111-2222-4333-8444-555555555555\n    network: ws\n    tls: true\n    servername: s.com\n    ws-opts:\n      path: /p\n      headers:\n        Host: h.com\n  - {name: y2, type: trojan, server: t.com, port: 443, password: pw}\n",
+    "skipped": 0,
+    "failed": 0,
+    "warnings": [],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "y1",
+        "protocol": "vless",
+        "address": "y.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/p",
+          "headers": {
+            "Host": "h.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "y2",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ]
+  },
+  {
+    "name": "merge-anchor",
+    "input": "base: &base\n  type: vless\n  server: m.com\n  port: 443\n  uuid: 11111111-2222-4333-8444-555555555555\n  tls: true\n  servername: s.com\nproxies:\n  - <<: *base\n    name: merged\n  - <<: *base\n    name: merged2\n    servername: other.com\n",
+    "skipped": 0,
+    "failed": 0,
+    "warnings": [],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "merged",
+        "protocol": "vless",
+        "address": "m.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "merged2",
+        "protocol": "vless",
+        "address": "m.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "other.com"
+        }
+      }
+    ]
+  },
+  {
+    "name": "dup-key",
+    "input": "proxies:\n  - name: a\n    name: b\n    type: trojan\n    server: t.com\n    port: 443\n    password: pw\n",
+    "skipped": 0,
+    "failed": 0,
+    "warnings": [],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "b",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ]
+  },
+  {
+    "name": "types",
+    "input": "proxies:\n  - name: t\n    type: trojan\n    server: t.com\n    port: \"443\"\n    password: 12345\n    tls: true\n    skip-cert-verify: false\n    alpn: h2, http/1.1\n",
+    "skipped": 0,
+    "failed": 0,
+    "warnings": [],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "t",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "12345",
+        "security": "tls",
+        "tlsSettings": {
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "invalid",
+    "input": "proxies:\n  - [unclosed",
+    "error": "Clash YAML 解析失败: unexpected end of the stream within a flow collection (2:14)\n\n 1 | proxies:\n 2 |   - [unclosed\n------------------^"
+  }
+]

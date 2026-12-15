@@ -1,0 +1,928 @@
+[
+  {
+    "name": "base64-urllist",
+    "input": "dmxlc3M6Ly8xMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTVAZXhhbXBsZS5jb206NDQzP3NlY3VyaXR5PXRscyZ0eXBlPXdzJnBhdGg9JTJGZml4dHVyZSNmaXh0dXJlCnRyb2phbjovL3B3QHQuZXhhbXBsZS5jb206NDQzP3NuaT10LmNvbSN0ago=",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "成功从订阅解析了 2 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "fixture",
+        "protocol": "vless",
+        "address": "example.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/fixture"
+        },
+        "security": "tls",
+        "tlsSettings": {},
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW"
+      },
+      {
+        "id": "ID",
+        "name": "tj",
+        "protocol": "trojan",
+        "address": "t.example.com",
+        "port": 443,
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "t.com"
+        },
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW"
+      }
+    ]
+  },
+  {
+    "name": "plain-urllist",
+    "input": "vless://11111111-2222-4333-8444-555555555555@example.com:443?security=tls&type=ws&path=%2Ffixture#fixture\n  trojan://pw@t.example.com:443?sni=t.com#tj\nvless://x\nunknown://foo\n\n",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "warn",
+        "message": "解析订阅中的节点失败: URL 解析失败: VLESS URL 缺少 UUID",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "跳过不支持的协议链接: unknown(1)",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "成功从订阅解析了 2 个节点（另有 2 条被跳过/失败，详见上方告警）",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "fixture",
+        "protocol": "vless",
+        "address": "example.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/fixture"
+        },
+        "security": "tls",
+        "tlsSettings": {},
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW"
+      },
+      {
+        "id": "ID",
+        "name": "tj",
+        "protocol": "trojan",
+        "address": "t.example.com",
+        "port": 443,
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "t.com"
+        },
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW"
+      }
+    ]
+  },
+  {
+    "name": "clash-yaml",
+    "input": "proxies:\n  - name: y1\n    type: vless\n    server: y.com\n    port: 443\n    uuid: 11111111-2222-4333-8444-555555555555\n    network: ws\n    tls: true\n    servername: s.com\n    ws-opts:\n      path: /p\n      headers:\n        Host: h.com\n  - {name: y2, type: trojan, server: t.com, port: 443, password: pw}\n",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 Clash YAML 格式，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 2 + provider 0 → 去重后 2 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "y1",
+        "protocol": "vless",
+        "address": "y.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/p",
+          "headers": {
+            "Host": "h.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "y2",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ]
+  },
+  {
+    "name": "clash-yaml-merge",
+    "input": "base: &base\n  type: vless\n  server: m.com\n  port: 443\n  uuid: 11111111-2222-4333-8444-555555555555\n  tls: true\n  servername: s.com\nproxies:\n  - <<: *base\n    name: merged\n  - <<: *base\n    name: merged2\n    servername: other.com\n",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 Clash YAML 格式，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 2 + provider 0 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "merged",
+        "protocol": "vless",
+        "address": "m.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      }
+    ]
+  },
+  {
+    "name": "clash-yaml-crlf-bom",
+    "input": "﻿proxies:\r\n  - name: y1\r\n    type: vless\r\n    server: y.com\r\n    port: 443\r\n    uuid: 11111111-2222-4333-8444-555555555555\r\n    network: ws\r\n    tls: true\r\n    servername: s.com\r\n    ws-opts:\r\n      path: /p\r\n      headers:\r\n        Host: h.com\r\n  - {name: y2, type: trojan, server: t.com, port: 443, password: pw}\r\n",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 Clash YAML 格式，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 2 + provider 0 → 去重后 2 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "y1",
+        "protocol": "vless",
+        "address": "y.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/p",
+          "headers": {
+            "Host": "h.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com"
+        }
+      },
+      {
+        "id": "ID",
+        "name": "y2",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ]
+  },
+  {
+    "name": "clash-yaml-invalid",
+    "input": "proxies:\n  - [unclosed",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 Clash YAML 格式，解析 proxies...",
+        "source": "Subscription"
+      }
+    ],
+    "error": "Clash YAML 解析失败: unexpected end of the stream within a flow collection (2:14)\n\n 1 | proxies:\n 2 |   - [unclosed\n------------------^"
+  },
+  {
+    "name": "clash-yaml-noproxies",
+    "input": "proxies: 5",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 Clash YAML 格式，解析 proxies...",
+        "source": "Subscription"
+      }
+    ],
+    "error": "检测到 Clash 订阅特征，但 proxies/proxy-providers 结构异常"
+  },
+  {
+    "name": "clash-json",
+    "input": "{\"proxies\":[{\"name\":\"cj\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"}]}",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 1 + provider 0 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "cj",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      }
+    ]
+  },
+  {
+    "name": "singbox-json",
+    "input": "{\"outbounds\":[{\"type\":\"vless\",\"tag\":\"j1\",\"server\":\"j.com\",\"server_port\":443,\"uuid\":\"11111111-2222-4333-8444-555555555555\"},{\"type\":\"direct\",\"tag\":\"d\"}]}",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 sing-box JSON 格式，解析 outbounds...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "成功从 sing-box 订阅解析了 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "j1",
+        "address": "j.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "protocol": "vless",
+        "uuid": "11111111-2222-4333-8444-555555555555"
+      }
+    ]
+  },
+  {
+    "name": "xray-json",
+    "input": "{\"outbounds\":[{\"tag\":\"x1\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"x.com\",\"port\":443,\"users\":[{\"id\":\"11111111-2222-4333-8444-555555555555\",\"flow\":\"xtls-rprx-vision\",\"encryption\":\"none\"}]}]},\"streamSettings\":{\"network\":\"ws\",\"security\":\"tls\",\"tlsSettings\":{\"serverName\":\"s.com\",\"alpn\":[\"h2\"],\"fingerprint\":\"chrome\"},\"wsSettings\":{\"path\":\"/p\",\"headers\":{\"Host\":\"h.com\"}}}},{\"tag\":\"x2\",\"protocol\":\"vmess\",\"settings\":{\"vnext\":[{\"address\":\"x.com\",\"port\":443,\"users\":[{\"id\":\"11111111-2222-4333-8444-555555555555\",\"alterId\":0,\"security\":\"auto\"}]}]},\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"s.com\",\"publicKey\":\"PK\",\"shortId\":\"sid\",\"fingerprint\":\"chrome\"},\"grpcSettings\":{\"serviceName\":\"svc\"}}},{\"tag\":\"x3\",\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\"x.com\",\"port\":443,\"password\":\"pw\"}]},\"streamSettings\":{\"network\":\"xhttp\",\"security\":\"none\",\"xhttpSettings\":{\"host\":\"xh.com\",\"path\":\"/x\",\"mode\":\"stream-one\"}}},{\"tag\":\"x4\",\"protocol\":\"shadowsocks\",\"settings\":{\"servers\":[{\"address\":\"x.com\",\"port\":8388,\"method\":\"aes-256-gcm\",\"password\":\"pw\"}]},\"streamSettings\":{\"network\":\"httpupgrade\",\"security\":\"none\",\"httpupgradeSettings\":{\"host\":\"hu.com\",\"path\":\"/up\"}}},{\"tag\":\"x5\",\"protocol\":\"freedom\"},{\"tag\":\"x6\",\"protocol\":\"wireguard\"},{\"tag\":\"x7\",\"protocol\":\"vless\",\"settings\":{}}]}",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "warn",
+        "message": "跳过 1 个不支持的 Xray 协议: wireguard(1)",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "x1",
+        "protocol": "vless",
+        "address": "x.com",
+        "port": 443,
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "flow": "xtls-rprx-vision",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/p",
+          "headers": {
+            "Host": "h.com"
+          }
+        },
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "s.com",
+          "allowInsecure": false,
+          "alpn": [
+            "h2"
+          ],
+          "fingerprint": "chrome"
+        },
+        "compatibilitySettings": {
+          "engine": "xray",
+          "outbound": {
+            "tag": "x1",
+            "protocol": "vless",
+            "settings": {
+              "vnext": [
+                {
+                  "address": "x.com",
+                  "port": 443,
+                  "users": [
+                    {
+                      "id": "11111111-2222-4333-8444-555555555555",
+                      "flow": "xtls-rprx-vision",
+                      "encryption": "none"
+                    }
+                  ]
+                }
+              ]
+            },
+            "streamSettings": {
+              "network": "ws",
+              "security": "tls",
+              "tlsSettings": {
+                "serverName": "s.com",
+                "alpn": [
+                  "h2"
+                ],
+                "fingerprint": "chrome"
+              },
+              "wsSettings": {
+                "path": "/p",
+                "headers": {
+                  "Host": "h.com"
+                }
+              }
+            }
+          }
+        },
+        "subscriptionId": "SUB"
+      },
+      {
+        "id": "ID",
+        "name": "x2",
+        "protocol": "vmess",
+        "address": "x.com",
+        "port": 443,
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "alterId": 0,
+        "vmessSecurity": "auto",
+        "network": "grpc",
+        "grpcSettings": {
+          "serviceName": "svc"
+        },
+        "security": "reality",
+        "tlsSettings": {
+          "serverName": "s.com",
+          "fingerprint": "chrome"
+        },
+        "realitySettings": {
+          "publicKey": "PK",
+          "shortId": "sid"
+        },
+        "compatibilitySettings": {
+          "engine": "xray",
+          "outbound": {
+            "tag": "x2",
+            "protocol": "vmess",
+            "settings": {
+              "vnext": [
+                {
+                  "address": "x.com",
+                  "port": 443,
+                  "users": [
+                    {
+                      "id": "11111111-2222-4333-8444-555555555555",
+                      "alterId": 0,
+                      "security": "auto"
+                    }
+                  ]
+                }
+              ]
+            },
+            "streamSettings": {
+              "network": "grpc",
+              "security": "reality",
+              "realitySettings": {
+                "serverName": "s.com",
+                "publicKey": "PK",
+                "shortId": "sid",
+                "fingerprint": "chrome"
+              },
+              "grpcSettings": {
+                "serviceName": "svc"
+              }
+            }
+          }
+        },
+        "subscriptionId": "SUB"
+      },
+      {
+        "id": "ID",
+        "name": "x3",
+        "protocol": "trojan",
+        "address": "x.com",
+        "port": 443,
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "network": "xhttp",
+        "xhttpSettings": {
+          "host": "xh.com",
+          "path": "/x",
+          "mode": "stream-one"
+        },
+        "security": "none",
+        "compatibilitySettings": {
+          "engine": "xray",
+          "outbound": {
+            "tag": "x3",
+            "protocol": "trojan",
+            "settings": {
+              "servers": [
+                {
+                  "address": "x.com",
+                  "port": 443,
+                  "password": "pw"
+                }
+              ]
+            },
+            "streamSettings": {
+              "network": "xhttp",
+              "security": "none",
+              "xhttpSettings": {
+                "host": "xh.com",
+                "path": "/x",
+                "mode": "stream-one"
+              }
+            }
+          }
+        },
+        "subscriptionId": "SUB"
+      },
+      {
+        "id": "ID",
+        "name": "x4",
+        "protocol": "shadowsocks",
+        "address": "x.com",
+        "port": 8388,
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "shadowsocksSettings": {
+          "method": "aes-256-gcm",
+          "password": "pw"
+        },
+        "network": "httpupgrade",
+        "wsSettings": {
+          "path": "/up",
+          "headers": {
+            "Host": "hu.com"
+          }
+        },
+        "security": "none",
+        "compatibilitySettings": {
+          "engine": "xray",
+          "outbound": {
+            "tag": "x4",
+            "protocol": "shadowsocks",
+            "settings": {
+              "servers": [
+                {
+                  "address": "x.com",
+                  "port": 8388,
+                  "method": "aes-256-gcm",
+                  "password": "pw"
+                }
+              ]
+            },
+            "streamSettings": {
+              "network": "httpupgrade",
+              "security": "none",
+              "httpupgradeSettings": {
+                "host": "hu.com",
+                "path": "/up"
+              }
+            }
+          }
+        },
+        "subscriptionId": "SUB"
+      }
+    ],
+    "partial": true
+  },
+  {
+    "name": "singbox-json-empty",
+    "input": "{\"outbounds\":[{\"type\":\"direct\",\"tag\":\"d\"}]}",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 sing-box JSON 格式，解析 outbounds...",
+        "source": "Subscription"
+      }
+    ],
+    "error": "sing-box 订阅解析得到 0 个可用节点"
+  },
+  {
+    "name": "clash-empty-proxies",
+    "input": "{\"proxies\":[]}",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      }
+    ],
+    "error": "Clash 订阅解析得到 0 个可用节点（跳过 0、失败 0）"
+  },
+  {
+    "name": "junk",
+    "input": "this is not a subscription",
+    "allowProviders": false,
+    "logs": [],
+    "error": "无法识别订阅格式：既非 sing-box JSON，也未发现可解析的节点 URL（可能 Base64 解码失败或格式不受支持）"
+  },
+  {
+    "name": "junk-with-urls",
+    "input": "hello vless://x world",
+    "allowProviders": false,
+    "logs": [
+      {
+        "level": "warn",
+        "message": "跳过不支持的协议链接: hello vless(1)",
+        "source": "Subscription"
+      }
+    ],
+    "error": "订阅中的节点 URL 均无法解析（协议不支持或格式错误），解析得到 0 个可用节点"
+  },
+  {
+    "name": "base64-garbage",
+    "input": "Z2FyYmFnZSBjb250ZW50IG5vIHVybHM=",
+    "allowProviders": false,
+    "logs": [],
+    "error": "无法识别订阅格式：既非 sing-box JSON，也未发现可解析的节点 URL（可能 Base64 解码失败或格式不受支持）"
+  },
+  {
+    "name": "providers-mixed",
+    "input": "{\"proxies\":[{\"name\":\"inline\",\"type\":\"trojan\",\"server\":\"i.com\",\"port\":443,\"password\":\"pw\"}],\"proxy-providers\":{\"good\":{\"type\":\"http\",\"url\":\"https://example.com/good\"},\"bad\":{\"type\":\"http\",\"url\":\"https://example.com/bad\"},\"file\":{\"type\":\"file\",\"path\":\"/x\"},\"nourl\":{\"type\":\"http\"}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/good": "vless://11111111-2222-4333-8444-555555555555@example.com:443?security=tls&type=ws&path=%2Ffixture#fixture\ntrojan://pw@t.example.com:443?sni=t.com#tj",
+      "https://example.com/bad": {
+        "error": "timeout"
+      }
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "成功从订阅解析了 2 个节点",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "proxy-providers 1/4 成功，失败: bad(timeout), file(type:file 不支持（安全面，忽略）), nourl(缺 url)",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 1 + provider 2 → 去重后 3 个节点（部分 provider 失败，本次将 merge-only 防穿仓）",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "inline",
+        "protocol": "trojan",
+        "address": "i.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls"
+      },
+      {
+        "id": "ID",
+        "name": "fixture",
+        "protocol": "vless",
+        "address": "example.com",
+        "port": 443,
+        "uuid": "11111111-2222-4333-8444-555555555555",
+        "encryption": "none",
+        "network": "ws",
+        "wsSettings": {
+          "path": "/fixture"
+        },
+        "security": "tls",
+        "tlsSettings": {},
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "providerName": "good"
+      },
+      {
+        "id": "ID",
+        "name": "tj",
+        "protocol": "trojan",
+        "address": "t.example.com",
+        "port": 443,
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "serverName": "t.com"
+        },
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "providerName": "good"
+      }
+    ],
+    "partial": true,
+    "failedProviders": [
+      "bad"
+    ]
+  },
+  {
+    "name": "provider-nested",
+    "input": "{\"proxy-providers\":{\"p\":{\"type\":\"http\",\"url\":\"https://example.com/p\"}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/p": "{\"proxies\":[{\"name\":\"pn\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"}],\"proxy-providers\":{\"nested\":{\"type\":\"http\",\"url\":\"https://example.com/nested\"}}}"
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "provider 内容再嵌套 proxy-providers，已忽略（不递归，深度封顶 2 层）",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 1 + provider 0 → 去重后 1 个节点",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 0 + provider 1 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "pn",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "providerName": "p"
+      }
+    ]
+  },
+  {
+    "name": "provider-filter-override",
+    "input": "{\"proxy-providers\":{\"f\":{\"type\":\"http\",\"url\":\"https://example.com/f\",\"filter\":\"HK\",\"exclude-filter\":\"HK-Bad\",\"override\":{\"skip-cert-verify\":true,\"up\":100,\"down\":200}}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/f": "{\"proxies\":[{\"name\":\"HK-1\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"},{\"name\":\"HK-Bad-2\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"},{\"name\":\"JP-3\",\"type\":\"hysteria2\",\"server\":\"h.com\",\"port\":443,\"password\":\"pw\"}]}"
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 3 + provider 0 → 去重后 2 个节点",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 0 + provider 1 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "HK-1",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "tlsSettings": {
+          "allowInsecure": true
+        },
+        "providerName": "f"
+      }
+    ]
+  },
+  {
+    "name": "provider-badfilter",
+    "input": "{\"proxy-providers\":{\"f\":{\"type\":\"http\",\"url\":\"https://example.com/f\",\"filter\":\"([\"}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/f": "{\"proxies\":[{\"name\":\"n1\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"}]}"
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 1 + provider 0 → 去重后 1 个节点",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "[f] provider [f] filter 非法或超长正则，已忽略该过滤: ([",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 0 + provider 1 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "n1",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "providerName": "f"
+      }
+    ]
+  },
+  {
+    "name": "provider-zero-nodes",
+    "input": "{\"proxy-providers\":{\"z\":{\"type\":\"http\",\"url\":\"https://example.com/z\"}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/z": "bm8gdXJscyBhdCBhbGw="
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "proxy-providers 0/1 成功，失败: z(0 节点)",
+        "source": "Subscription"
+      }
+    ],
+    "error": "Clash 订阅解析得到 0 个可用节点（跳过 0、失败 0）"
+  },
+  {
+    "name": "provider-redos-guard",
+    "input": "{\"proxy-providers\":{\"f\":{\"type\":\"http\",\"url\":\"https://example.com/f\",\"filter\":\"(a+)+$\"}}}",
+    "allowProviders": true,
+    "fetcher": {
+      "https://example.com/f": "{\"proxies\":[{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"type\":\"trojan\",\"server\":\"t.com\",\"port\":443,\"password\":\"pw\"}]}"
+    },
+    "logs": [
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "检测到 JSON 编码的 Clash 配置，解析 proxies...",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 1 + provider 0 → 去重后 1 个节点",
+        "source": "Subscription"
+      },
+      {
+        "level": "warn",
+        "message": "[f] provider [f] filter 非法或超长正则，已忽略该过滤: (a+)+$",
+        "source": "Subscription"
+      },
+      {
+        "level": "info",
+        "message": "Clash 订阅解析完成：内联 0 + provider 1 → 去重后 1 个节点",
+        "source": "Subscription"
+      }
+    ],
+    "servers": [
+      {
+        "id": "ID",
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "protocol": "trojan",
+        "address": "t.com",
+        "port": 443,
+        "subscriptionId": "SUB",
+        "createdAt": "NOW",
+        "updatedAt": "NOW",
+        "password": "pw",
+        "security": "tls",
+        "providerName": "f"
+      }
+    ]
+  }
+]
