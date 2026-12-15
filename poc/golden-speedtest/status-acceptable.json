@@ -1,0 +1,42 @@
+[
+ {
+  "input": 199,
+  "output": false
+ },
+ {
+  "input": 200,
+  "output": true
+ },
+ {
+  "input": 204,
+  "output": true
+ },
+ {
+  "input": 299,
+  "output": true
+ },
+ {
+  "input": 300,
+  "output": false
+ },
+ {
+  "input": 301,
+  "output": false
+ },
+ {
+  "input": 403,
+  "output": false
+ },
+ {
+  "input": 502,
+  "output": false
+ },
+ {
+  "input": 100,
+  "output": false
+ },
+ {
+  "input": 101,
+  "output": false
+ }
+]

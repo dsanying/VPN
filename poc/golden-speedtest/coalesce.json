@@ -1,0 +1,391 @@
+[
+ {
+  "name": "subset-covered-reuse",
+  "requests": [
+   {
+    "ids": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   {
+    "ids": [
+     "b"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a",
+     "b",
+     "c"
+    ]
+   ],
+   "refIndex": [
+    0,
+    0
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ],
+     [
+      "c",
+      102
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ],
+     [
+      "c",
+      102
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "different-groups-serial",
+  "requests": [
+   {
+    "ids": [
+     "a1",
+     "a2"
+    ]
+   },
+   {
+    "ids": [
+     "b1"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a1",
+     "a2"
+    ],
+    [
+     "b1"
+    ]
+   ],
+   "refIndex": [
+    0,
+    1
+   ],
+   "results": [
+    [
+     [
+      "a1",
+      100
+     ],
+     [
+      "a2",
+      101
+     ]
+    ],
+    [
+     [
+      "b1",
+      100
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "subset-then-full-serial",
+  "requests": [
+   {
+    "ids": [
+     "a"
+    ]
+   },
+   {
+    "ids": [
+     "a",
+     "b",
+     "c"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a"
+    ],
+    [
+     "a",
+     "b",
+     "c"
+    ]
+   ],
+   "refIndex": [
+    0,
+    1
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ],
+     [
+      "c",
+      102
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "same-subset-same-fingerprint-reuse",
+  "requests": [
+   {
+    "ids": [
+     "a",
+     "b"
+    ]
+   },
+   {
+    "ids": [
+     "a",
+     "b"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a",
+     "b"
+    ]
+   ],
+   "refIndex": [
+    0,
+    0
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "target-changed-new-measurement",
+  "requests": [
+   {
+    "ids": [
+     "a"
+    ],
+    "testUrl": "https://example.com/check"
+   },
+   {
+    "ids": [
+     "a"
+    ],
+    "testUrl": "https://example.com/other"
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a"
+    ],
+    [
+     "a"
+    ]
+   ],
+   "refIndex": [
+    0,
+    1
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "transport-changed-new-measurement",
+  "requests": [
+   {
+    "ids": [
+     "a"
+    ]
+   },
+   {
+    "ids": [
+     "a"
+    ],
+    "port": 8443
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a"
+    ],
+    [
+     "a"
+    ]
+   ],
+   "refIndex": [
+    0,
+    1
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "three-way-mixed",
+  "requests": [
+   {
+    "ids": [
+     "a",
+     "b"
+    ]
+   },
+   {
+    "ids": [
+     "a"
+    ]
+   },
+   {
+    "ids": [
+     "c"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "c"
+    ]
+   ],
+   "refIndex": [
+    0,
+    0,
+    1
+   ],
+   "results": [
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ]
+    ],
+    [
+     [
+      "a",
+      100
+     ],
+     [
+      "b",
+      101
+     ]
+    ],
+    [
+     [
+      "c",
+      100
+     ]
+    ]
+   ]
+  }
+ },
+ {
+  "name": "all-untestable-immediate",
+  "requests": [
+   {
+    "ids": [
+     "ce"
+    ]
+   }
+  ],
+  "trace": {
+   "starts": [],
+   "refIndex": [
+    0
+   ],
+   "results": [
+    []
+   ],
+   "outcome": "completed"
+  }
+ }
+]

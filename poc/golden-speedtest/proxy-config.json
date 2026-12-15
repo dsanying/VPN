@@ -1,0 +1,632 @@
+[
+ {
+  "name": "vless-only",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-vlessn01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "vless",
+     "tag": "out-vlessn01",
+     "uuid": "x"
+    },
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-vlessn01"
+      ],
+      "action": "route",
+      "outbound": "out-vlessn01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   }
+  }
+ },
+ {
+  "name": "wg-v4-only",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-wgnode01",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgnode01"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "query_type": [
+       "AAAA"
+      ],
+      "action": "predefined",
+      "rcode": "NOERROR"
+     },
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgnode01",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-wgnode01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "outbound": "out-wgnode01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "wireguard",
+     "tag": "out-wgnode01"
+    }
+   ]
+  }
+ },
+ {
+  "name": "wg-dual-stack",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-wgnodv61",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgnodv61"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnodv61"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgnodv61",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-wgnodv61",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnodv61"
+      ],
+      "action": "route",
+      "outbound": "out-wgnodv61"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "wireguard",
+     "tag": "out-wgnodv61"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two-endpoints-mixed-v6",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-wgnode01",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgnode01"
+     },
+     {
+      "tag": "dns-exit-wgnodv61",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgnodv61"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "query_type": [
+       "AAAA"
+      ],
+      "action": "predefined",
+      "rcode": "NOERROR"
+     },
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgnode01",
+      "disable_cache": true
+     },
+     {
+      "inbound": [
+       "http-in-wgnodv61"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgnodv61",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-wgnode01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    },
+    {
+     "type": "http",
+     "tag": "http-in-wgnodv61",
+     "listen": "127.0.0.1",
+     "listen_port": 21003
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "outbound": "out-wgnode01"
+     },
+     {
+      "inbound": [
+       "http-in-wgnodv61"
+      ],
+      "action": "route",
+      "outbound": "out-wgnodv61"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "wireguard",
+     "tag": "out-wgnode01"
+    },
+    {
+     "type": "wireguard",
+     "tag": "out-wgnodv61"
+    }
+   ]
+  }
+ },
+ {
+  "name": "mixed-proxy-endpoint",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-wgnode01",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgnode01"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "query_type": [
+       "AAAA"
+      ],
+      "action": "predefined",
+      "rcode": "NOERROR"
+     },
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgnode01",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-vlessn01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    },
+    {
+     "type": "http",
+     "tag": "http-in-wgnode01",
+     "listen": "127.0.0.1",
+     "listen_port": 21003
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "vless",
+     "tag": "out-vlessn01",
+     "uuid": "x"
+    },
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-vlessn01"
+      ],
+      "action": "route",
+      "outbound": "out-vlessn01"
+     },
+     {
+      "inbound": [
+       "http-in-wgnode01"
+      ],
+      "action": "route",
+      "outbound": "out-wgnode01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "wireguard",
+     "tag": "out-wgnode01"
+    }
+   ]
+  }
+ },
+ {
+  "name": "tailscale-endpoint",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-tsnode01",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-tsnode01"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-tsnode01"
+      ],
+      "query_type": [
+       "AAAA"
+      ],
+      "action": "predefined",
+      "rcode": "NOERROR"
+     },
+     {
+      "inbound": [
+       "http-in-tsnode01"
+      ],
+      "action": "route",
+      "server": "dns-exit-tsnode01",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-tsnode01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-tsnode01"
+      ],
+      "action": "route",
+      "outbound": "out-tsnode01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "tailscale",
+     "tag": "out-tsnode01"
+    }
+   ]
+  }
+ },
+ {
+  "name": "loglevel-debug",
+  "output": {
+   "log": {
+    "level": "debug"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-vlessn01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "vless",
+     "tag": "out-vlessn01",
+     "uuid": "x"
+    },
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-vlessn01"
+      ],
+      "action": "route",
+      "outbound": "out-vlessn01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   }
+  }
+ },
+ {
+  "name": "missing-port-skips-node",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-vlessn01",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "vless",
+     "tag": "out-vlessn01",
+     "uuid": "x"
+    },
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-vlessn01"
+      ],
+      "action": "route",
+      "outbound": "out-vlessn01"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   }
+  }
+ },
+ {
+  "name": "v6-only-local-address",
+  "output": {
+   "log": {
+    "level": "warn"
+   },
+   "dns": {
+    "servers": [
+     {
+      "tag": "dns-direct",
+      "type": "local"
+     },
+     {
+      "tag": "dns-exit-wgv6only",
+      "type": "udp",
+      "server": "223.5.5.5",
+      "server_port": 53,
+      "detour": "out-wgv6only"
+     }
+    ],
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgv6only"
+      ],
+      "action": "route",
+      "server": "dns-exit-wgv6only",
+      "disable_cache": true
+     }
+    ]
+   },
+   "inbounds": [
+    {
+     "type": "http",
+     "tag": "http-in-wgv6only",
+     "listen": "127.0.0.1",
+     "listen_port": 21001
+    }
+   ],
+   "outbounds": [
+    {
+     "type": "direct",
+     "tag": "direct"
+    }
+   ],
+   "route": {
+    "rules": [
+     {
+      "inbound": [
+       "http-in-wgv6only"
+      ],
+      "action": "route",
+      "outbound": "out-wgv6only"
+     }
+    ],
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-direct"
+   },
+   "endpoints": [
+    {
+     "type": "wireguard",
+     "tag": "out-wgv6only"
+    }
+   ]
+  }
+ }
+]

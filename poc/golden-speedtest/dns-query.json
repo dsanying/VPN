@@ -1,0 +1,37 @@
+[
+ {
+  "hostname": "www.gstatic.com",
+  "qtype": 1,
+  "frameHex": "00217fff0100000100000000000003777777076773746174696303636f6d0000010001"
+ },
+ {
+  "hostname": "a.b",
+  "qtype": 1,
+  "frameHex": "00157fff01000001000000000000016101620000010001"
+ },
+ {
+  "hostname": "www..com",
+  "qtype": 1,
+  "frameHex": "00197fff010000010000000000000377777703636f6d0000010001"
+ },
+ {
+  "hostname": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.com",
+  "qtype": 1,
+  "frameHex": "00557fff010000010000000000003f78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787803636f6d0000010001"
+ },
+ {
+  "hostname": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.com",
+  "qtype": 1,
+  "error": "invalid-dns-label"
+ },
+ {
+  "hostname": "café.fr",
+  "qtype": 1,
+  "frameHex": "00197fff0100000100000000000004636166e90266720000010001"
+ },
+ {
+  "hostname": "a",
+  "qtype": 1,
+  "frameHex": "00137fff0100000100000000000001610000010001"
+ }
+]

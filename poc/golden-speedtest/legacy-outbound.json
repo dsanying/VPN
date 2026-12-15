@@ -1,0 +1,286 @@
+[
+ {
+  "name": "hy2-minimal",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "hysteria2",
+   "password": "pw"
+  },
+  "output": {
+   "type": "hysteria2",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "password": "pw",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "hy2-full",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "hysteria2",
+   "password": "pw",
+   "hysteria2Settings": {
+    "upMbps": 100,
+    "downMbps": 200,
+    "obfs": {
+     "type": "salamander",
+     "password": "obfspw"
+    },
+    "network": "udp"
+   },
+   "tlsSettings": {
+    "serverName": "sni.example",
+    "allowInsecure": true,
+    "alpn": [
+     "h3"
+    ]
+   }
+  },
+  "output": {
+   "type": "hysteria2",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "password": "pw",
+   "up_mbps": 100,
+   "down_mbps": 200,
+   "obfs": {
+    "type": "salamander",
+    "password": "obfspw"
+   },
+   "network": "udp",
+   "tls": {
+    "enabled": true,
+    "server_name": "sni.example",
+    "insecure": true,
+    "alpn": [
+     "h3"
+    ]
+   }
+  }
+ },
+ {
+  "name": "hy2-obfs-type-only",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "hysteria2",
+   "hysteria2Settings": {
+    "obfs": {
+     "type": "salamander"
+    }
+   }
+  },
+  "output": {
+   "type": "hysteria2",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "tuic-minimal",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "tuic",
+   "uuid": "u",
+   "password": "p"
+  },
+  "output": {
+   "type": "tuic",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "uuid": "u",
+   "password": "p",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "tuic-full",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "tuic",
+   "uuid": "u",
+   "password": "p",
+   "tuicSettings": {
+    "congestionControl": "bbr",
+    "udpRelayMode": "native",
+    "zeroRttHandshake": true,
+    "heartbeat": "10s"
+   }
+  },
+  "output": {
+   "type": "tuic",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "uuid": "u",
+   "password": "p",
+   "congestion_control": "bbr",
+   "udp_relay_mode": "native",
+   "zero_rtt_handshake": true,
+   "heartbeat": "10s",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "tuic-heartbeat-number",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "tuic",
+   "uuid": "u",
+   "tuicSettings": {
+    "heartbeat": 10000
+   }
+  },
+  "output": {
+   "type": "tuic",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "uuid": "u",
+   "heartbeat": "10000ms",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "tuic-heartbeat-bare-digit-string",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "tuic",
+   "uuid": "u",
+   "tuicSettings": {
+    "heartbeat": "3000"
+   }
+  },
+  "output": {
+   "type": "tuic",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "uuid": "u",
+   "heartbeat": "3000ms",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "tuic-heartbeat-empty",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "tuic",
+   "uuid": "u",
+   "tuicSettings": {
+    "heartbeat": ""
+   }
+  },
+  "output": {
+   "type": "tuic",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "uuid": "u",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ },
+ {
+  "name": "vless-null",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "vless"
+  },
+  "output": null
+ },
+ {
+  "name": "wireguard-null",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "wireguard"
+  },
+  "output": null
+ },
+ {
+  "name": "hy2-tls-defaults",
+  "server": {
+   "id": "n1",
+   "name": "n1",
+   "address": "example.com",
+   "port": 443,
+   "protocol": "hysteria2",
+   "password": "pw",
+   "tlsSettings": {}
+  },
+  "output": {
+   "type": "hysteria2",
+   "tag": "out-n1",
+   "server": "example.com",
+   "server_port": 443,
+   "password": "pw",
+   "tls": {
+    "enabled": true,
+    "server_name": "example.com",
+    "insecure": false
+   }
+  }
+ }
+]

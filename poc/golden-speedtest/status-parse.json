@@ -1,0 +1,70 @@
+[
+ {
+  "input": "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n",
+  "output": 204
+ },
+ {
+  "input": "HTTP/1.1 200 OK\r\n\r\n",
+  "output": 200
+ },
+ {
+  "input": "HTTP/1.1 403 Forbidden\r\n\r\n",
+  "output": 403
+ },
+ {
+  "input": "HTTP/2 502 Bad Gateway\r\n",
+  "output": 502
+ },
+ {
+  "input": "",
+  "output": null
+ },
+ {
+  "input": "X-Leftover: stray\r\n",
+  "output": null
+ },
+ {
+  "input": "HTTP/1.1 99 Bad\r\n",
+  "output": null
+ },
+ {
+  "input": "HTTP/1.1 6xx\r\n",
+  "output": null
+ },
+ {
+  "input": "http/1.1 200 ok\r\n",
+  "output": 200
+ },
+ {
+  "input": "HTTP/1.1 2000\r\n",
+  "output": null
+ },
+ {
+  "input": "HTTP/1.1 100 Continue\r\n",
+  "output": 100
+ },
+ {
+  "input": "HTTP/1.1 599 X\r\n",
+  "output": 599
+ },
+ {
+  "input": "HTTP/1.1 600 X\r\n",
+  "output": null
+ },
+ {
+  "input": "HTTP/1.1 200\r\n",
+  "output": 200
+ },
+ {
+  "input": "HTTP/1.1  200 OK\r\n",
+  "output": 200
+ },
+ {
+  "input": "HTTP/3 204\r\n",
+  "output": 204
+ },
+ {
+  "input": " HTTP/1.1 200 OK\r\n",
+  "output": null
+ }
+]

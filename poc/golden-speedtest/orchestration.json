@@ -1,0 +1,642 @@
+[
+ {
+  "name": "two-nodes-success",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s2",
+     "name": "S2",
+     "protocol": "vless",
+     "address": "s2.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    },
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     42
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     42
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     2,
+     1,
+     2
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100",
+    "sel-0-tag-s2",
+    "meas-100",
+    "meas-100"
+   ],
+   "measureCalls": 3
+  }
+ },
+ {
+  "name": "not-in-pool-skipped",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s2",
+     "name": "S2",
+     "protocol": "vless",
+     "address": "s2.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [
+     "s2"
+    ],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [
+     "s2"
+    ],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100"
+   ],
+   "measureCalls": 1
+  }
+ },
+ {
+  "name": "ts-not-ready-skipped",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "ts1",
+     "name": "TS1",
+     "protocol": "tailscale",
+     "tailscaleSettings": {
+      "exitNode": "100.64.0.1"
+     }
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": false,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": [
+     "ts1"
+    ]
+   },
+   "reports": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100"
+   ],
+   "measureCalls": 1
+  }
+ },
+ {
+  "name": "dirty-skipped",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s2",
+     "name": "S2",
+     "protocol": "vless",
+     "address": "s2.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [
+     "s2"
+    ],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100"
+   ],
+   "measureCalls": 1
+  }
+ },
+ {
+  "name": "select-failed-records-null",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": true,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     1
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1"
+   ],
+   "measureCalls": 0
+  }
+ },
+ {
+  "name": "real-failure-null-kept",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ],
+   "genSequence": [
+    5
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     1
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100",
+    "meas-100"
+   ],
+   "measureCalls": 2
+  }
+ },
+ {
+  "name": "supersede-wave-boundary",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s2",
+     "name": "S2",
+     "protocol": "vless",
+     "address": "s2.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s3",
+     "name": "S3",
+     "protocol": "vless",
+     "address": "s3.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 42
+    }
+   ],
+   "genSequence": [
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "outcome": "interrupted",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     42
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     3
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100"
+   ],
+   "measureCalls": 1
+  }
+ },
+ {
+  "name": "supersede-mid-measure",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 30
+    }
+   ],
+   "genSequence": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": false
+   }
+  },
+  "output": {
+   "results": [],
+   "outcome": "interrupted",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [],
+   "progress": [],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100"
+   ],
+   "measureCalls": 1
+  }
+ },
+ {
+  "name": "crash-mid-run",
+  "input": {
+   "nodes": [
+    {
+     "id": "s1",
+     "name": "S1",
+     "protocol": "vless",
+     "address": "s1.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s2",
+     "name": "S2",
+     "protocol": "vless",
+     "address": "s2.ex.com",
+     "port": 443,
+     "uuid": "u"
+    },
+    {
+     "id": "s3",
+     "name": "S3",
+     "protocol": "vless",
+     "address": "s3.ex.com",
+     "port": 443,
+     "uuid": "u"
+    }
+   ],
+   "measureScript": [
+    {
+     "latency": 20
+    },
+    {
+     "latency": null,
+     "reason": "connect-error",
+     "crashAfter": true
+    }
+   ],
+   "genSequence": [
+    0
+   ],
+   "probe": {
+    "hasTagFalseFor": [],
+    "tsNodeReady": true,
+    "isDirtyTrueFor": [],
+    "selectThrow": false,
+    "crashOnSecondMeasure": true
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     20
+    ]
+   ],
+   "outcome": "interrupted",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     20
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     3
+    ]
+   ],
+   "events": [
+    "sel-0-tag-s1",
+    "meas-100",
+    "sel-0-tag-s2",
+    "meas-100"
+   ],
+   "measureCalls": 2
+  }
+ }
+]

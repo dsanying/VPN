@@ -34,6 +34,8 @@ type ServerConfig struct {
 
 	Detour *string `json:"detour"`
 
+	SubscriptionID *string `json:"subscriptionId"`
+
 	UUID           *string `json:"uuid"`
 	Encryption     *string `json:"encryption"`
 	Flow           *string `json:"flow"`

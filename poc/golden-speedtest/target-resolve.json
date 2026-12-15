@@ -1,0 +1,67 @@
+[
+ {
+  "output": {
+   "https": true,
+   "host": "www.gstatic.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "www.gstatic.com",
+   "absoluteUri": "http://www.gstatic.com/generate_204"
+  }
+ },
+ {
+  "input": null,
+  "output": {
+   "https": true,
+   "host": "www.gstatic.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "www.gstatic.com",
+   "absoluteUri": "http://www.gstatic.com/generate_204"
+  }
+ },
+ {
+  "input": "",
+  "output": {
+   "https": true,
+   "host": "www.gstatic.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "www.gstatic.com",
+   "absoluteUri": "http://www.gstatic.com/generate_204"
+  }
+ },
+ {
+  "input": "garbage",
+  "output": {
+   "https": true,
+   "host": "www.gstatic.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "www.gstatic.com",
+   "absoluteUri": "http://www.gstatic.com/generate_204"
+  }
+ },
+ {
+  "input": "https://example.com/generate_204",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/generate_204"
+  }
+ },
+ {
+  "input": "http://x.y/z",
+  "output": {
+   "https": false,
+   "host": "x.y",
+   "port": 80,
+   "path": "/z",
+   "hostHeader": "x.y",
+   "absoluteUri": "http://x.y/z"
+  }
+ }
+]

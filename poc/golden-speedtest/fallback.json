@@ -1,0 +1,215 @@
+[
+ {
+  "name": "primary-success-no-fallback",
+  "input": {
+   "script": [
+    {
+     "latency": 42
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": false,
+    "latency": 42,
+    "reason": null
+   },
+   "measuredTarget": {
+    "target": "https://www.gstatic.com/generate_204"
+   }
+  }
+ },
+ {
+  "name": "default-target-fail-fallback-success",
+  "input": {
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    },
+    {
+     "latency": 42
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com/generate_204",
+    "https://cp.cloudflare.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": false,
+    "latency": 42,
+    "reason": null
+   },
+   "measuredTarget": {
+    "target": "https://cp.cloudflare.com/generate_204"
+   }
+  }
+ },
+ {
+  "name": "both-fail-merged-reason",
+  "input": {
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    },
+    {
+     "latency": null,
+     "reason": "http-403"
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com/generate_204",
+    "https://cp.cloudflare.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout; fallback:http-403"
+   },
+   "measuredTarget": {
+    "target": "https://cp.cloudflare.com/generate_204",
+    "reason": "timeout; fallback:http-403"
+   }
+  }
+ },
+ {
+  "name": "custom-target-no-fallback",
+  "input": {
+   "testUrl": "https://example.com/generate_204",
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://example.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout"
+   },
+   "measuredTarget": {
+    "target": "https://example.com/generate_204",
+    "reason": "timeout"
+   }
+  }
+ },
+ {
+  "name": "custom-path-no-fallback",
+  "input": {
+   "testUrl": "https://www.gstatic.com/other",
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com/other"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout"
+   },
+   "measuredTarget": {
+    "target": "https://www.gstatic.com/other",
+    "reason": "timeout"
+   }
+  }
+ },
+ {
+  "name": "nonstandard-port-no-fallback",
+  "input": {
+   "testUrl": "https://www.gstatic.com:8443/generate_204",
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com:8443/generate_204"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout"
+   },
+   "measuredTarget": {
+    "target": "https://www.gstatic.com:8443/generate_204",
+    "reason": "timeout"
+   }
+  }
+ },
+ {
+  "name": "http-gstatic-no-fallback",
+  "input": {
+   "testUrl": "http://www.gstatic.com/generate_204",
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ]
+  },
+  "output": {
+   "calls": [
+    "http://www.gstatic.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout"
+   },
+   "measuredTarget": {
+    "target": "http://www.gstatic.com/generate_204",
+    "reason": "timeout"
+   }
+  }
+ },
+ {
+  "name": "not-current-no-fallback",
+  "input": {
+   "script": [
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ],
+   "isCurrent": [
+    false
+   ]
+  },
+  "output": {
+   "calls": [
+    "https://www.gstatic.com/generate_204"
+   ],
+   "result": {
+    "latencyNull": true,
+    "latency": null,
+    "reason": "timeout"
+   },
+   "measuredTarget": {
+    "target": "https://www.gstatic.com/generate_204",
+    "reason": "timeout"
+   }
+  }
+ }
+]

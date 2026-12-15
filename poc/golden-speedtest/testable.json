@@ -1,0 +1,193 @@
+[
+ {
+  "name": "vless",
+  "server": {
+   "protocol": "vless",
+   "name": "HK"
+  },
+  "output": true
+ },
+ {
+  "name": "enterprise",
+  "server": {
+   "protocol": "enterprise",
+   "name": "corp"
+  },
+  "output": false
+ },
+ {
+  "name": "ts-exit-caps-pool",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {
+    "exitNode": "100.64.0.1"
+   }
+  },
+  "caps": {
+   "mainCorePool": true
+  },
+  "output": true
+ },
+ {
+  "name": "ts-exit-no-caps",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {
+    "exitNode": "100.64.0.1"
+   }
+  },
+  "output": false
+ },
+ {
+  "name": "ts-mesh-only-caps-pool",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {}
+  },
+  "caps": {
+   "mainCorePool": true
+  },
+  "output": false
+ },
+ {
+  "name": "ts-reversemesh-caps-pool",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {
+    "exitNode": "100.64.0.1",
+    "reverseMesh": true
+   }
+  },
+  "caps": {
+   "mainCorePool": true
+  },
+  "output": false
+ },
+ {
+  "name": "wg-normal",
+  "server": {
+   "protocol": "wireguard",
+   "name": "wg",
+   "address": "wg.example.com",
+   "wireguardSettings": {
+    "localAddress": [
+     "10.0.0.2/32"
+    ]
+   }
+  },
+  "output": true
+ },
+ {
+  "name": "wg-reversemesh",
+  "server": {
+   "protocol": "wireguard",
+   "name": "wg",
+   "address": "wg.example.com",
+   "wireguardSettings": {
+    "reverseMesh": true
+   }
+  },
+  "output": false
+ },
+ {
+  "name": "warp-reversemesh-still-testable",
+  "server": {
+   "protocol": "wireguard",
+   "name": "warp",
+   "address": "engage.cloudflareclient.com",
+   "wireguardSettings": {
+    "reverseMesh": true
+   }
+  },
+  "output": true
+ },
+ {
+  "name": "warp-device-reversemesh",
+  "server": {
+   "protocol": "wireguard",
+   "name": "warp",
+   "address": "1.2.3.4",
+   "wireguardSettings": {
+    "reverseMesh": true,
+    "warpDevice": {
+     "deviceId": "d",
+     "token": "t"
+    }
+   }
+  },
+  "output": true
+ },
+ {
+  "name": "custom-endpoint",
+  "server": {
+   "protocol": "custom",
+   "name": "c",
+   "customSettings": {
+    "isEndpoint": true,
+    "outbound": {}
+   }
+  },
+  "output": false
+ },
+ {
+  "name": "custom-non-endpoint",
+  "server": {
+   "protocol": "custom",
+   "name": "c",
+   "customSettings": {
+    "isEndpoint": false,
+    "outbound": {}
+   }
+  },
+  "output": true
+ },
+ {
+  "name": "subscription-notice-remaining",
+  "server": {
+   "protocol": "vless",
+   "name": "剩余流量：123GB",
+   "subscriptionId": "s1"
+  },
+  "output": false
+ },
+ {
+  "name": "subscription-notice-no-sub",
+  "server": {
+   "protocol": "vless",
+   "name": "剩余流量：123GB"
+  },
+  "output": true
+ },
+ {
+  "name": "caps-pool-false",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {
+    "exitNode": "100.64.0.1"
+   }
+  },
+  "caps": {
+   "mainCorePool": false
+  },
+  "output": false
+ },
+ {
+  "name": "ts-exit-empty-string",
+  "server": {
+   "protocol": "tailscale",
+   "name": "ts",
+   "tailscaleSettings": {
+    "exitNode": "  "
+   }
+  },
+  "caps": {
+   "mainCorePool": true
+  },
+  "output": false
+ }
+]

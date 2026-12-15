@@ -1,0 +1,454 @@
+[
+ {
+  "name": "all-unusable",
+  "input": {
+   "nodes": [
+    "s1",
+    "s2",
+    "s3"
+   ],
+   "builder": {
+    "nullFor": [
+     "s1",
+     "s2",
+     "s3"
+    ]
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     null
+    ],
+    [
+     "s2",
+     null
+    ],
+    [
+     "s3",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     null
+    ],
+    [
+     "s2",
+     null
+    ],
+    [
+     "s3",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     3
+    ],
+    [
+     2,
+     0,
+     3
+    ],
+    [
+     3,
+     0,
+     3
+    ]
+   ],
+   "events": [],
+   "diagnostics": {
+    "total": 3,
+    "usable": 0,
+    "failures": [
+     {
+      "serverId": "s1",
+      "serverName": "s1",
+      "tag": "out-s1",
+      "reason": "unusable"
+     },
+     {
+      "serverId": "s2",
+      "serverName": "s2",
+      "tag": "out-s2",
+      "reason": "unusable"
+     },
+     {
+      "serverId": "s3",
+      "serverName": "s3",
+      "tag": "out-s3",
+      "reason": "unusable"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "builder-throws",
+  "input": {
+   "nodes": [
+    "bad",
+    "other"
+   ],
+   "builder": {
+    "throwFor": [
+     "bad"
+    ],
+    "nullFor": [
+     "other"
+    ]
+   }
+  },
+  "output": {
+   "results": [
+    [
+     "bad",
+     null
+    ],
+    [
+     "other",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "bad",
+     null
+    ],
+    [
+     "other",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     2
+    ],
+    [
+     2,
+     0,
+     2
+    ]
+   ],
+   "events": [],
+   "diagnostics": {
+    "total": 2,
+    "usable": 0,
+    "failures": [
+     {
+      "serverId": "bad",
+      "serverName": "bad",
+      "tag": "out-bad",
+      "reason": "outbound-invalid"
+     },
+     {
+      "serverId": "other",
+      "serverName": "other",
+      "tag": "out-other",
+      "reason": "unusable"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "mixed-success-timeout",
+  "input": {
+   "nodes": [
+    "s1",
+    "s2"
+   ],
+   "builder": {
+    "objectFor": [
+     "s1",
+     "s2"
+    ]
+   },
+   "measures": [
+    {
+     "latency": 50
+    },
+    {
+     "latency": null,
+     "reason": "timeout"
+    }
+   ]
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     50
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     50
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     1,
+     2
+    ],
+    [
+     2,
+     1,
+     2
+    ]
+   ],
+   "events": [
+    "ports-2",
+    "check-out-s1+out-s2",
+    "spawn",
+    "waitReady",
+    "meas-7001",
+    "meas-7002",
+    "meas-7002"
+   ],
+   "diagnostics": {
+    "total": 2,
+    "usable": 2,
+    "failures": [
+     {
+      "serverId": "s2",
+      "serverName": "s2",
+      "tag": "out-s2",
+      "reason": "timeout; fallback:timeout"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "core-not-ready",
+  "input": {
+   "nodes": [
+    "s1",
+    "s2"
+   ],
+   "builder": {
+    "objectFor": [
+     "s1",
+     "s2"
+    ]
+   },
+   "portReady": false
+  },
+  "output": {
+   "results": [
+    [
+     "s1",
+     null
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "s1",
+     null
+    ],
+    [
+     "s2",
+     null
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     2
+    ],
+    [
+     2,
+     0,
+     2
+    ]
+   ],
+   "events": [
+    "ports-2",
+    "check-out-s1+out-s2",
+    "spawn",
+    "waitReady"
+   ],
+   "diagnostics": {
+    "total": 2,
+    "usable": 2,
+    "failures": [
+     {
+      "serverId": "s1",
+      "serverName": "s1",
+      "tag": "out-s1",
+      "reason": "core-not-ready"
+     },
+     {
+      "serverId": "s2",
+      "serverName": "s2",
+      "tag": "out-s2",
+      "reason": "core-not-ready"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "isolate-bad-node",
+  "input": {
+   "nodes": [
+    "good1",
+    "bad",
+    "good2"
+   ],
+   "builder": {
+    "objectFor": [
+     "good1",
+     "bad",
+     "good2"
+    ]
+   },
+   "checkFailsWhenIncludes": [
+    "bad"
+   ]
+  },
+  "output": {
+   "results": [
+    [
+     "bad",
+     null
+    ],
+    [
+     "good1",
+     50
+    ],
+    [
+     "good2",
+     50
+    ]
+   ],
+   "outcome": "completed",
+   "skipped": {
+    "notInPool": [],
+    "tsNotReady": []
+   },
+   "reports": [
+    [
+     "bad",
+     null
+    ],
+    [
+     "good1",
+     50
+    ],
+    [
+     "good2",
+     50
+    ]
+   ],
+   "progress": [
+    [
+     1,
+     0,
+     3
+    ],
+    [
+     2,
+     1,
+     3
+    ],
+    [
+     3,
+     2,
+     3
+    ]
+   ],
+   "events": [
+    "ports-3",
+    "check-out-good1+out-bad+out-good2",
+    "check-out-good1",
+    "check-out-bad+out-good2",
+    "check-out-bad",
+    "check-out-good2",
+    "spawn",
+    "waitReady",
+    "meas-7001",
+    "meas-7003"
+   ],
+   "diagnostics": {
+    "total": 3,
+    "usable": 2,
+    "failures": [
+     {
+      "serverId": "bad",
+      "serverName": "bad",
+      "tag": "out-bad",
+      "reason": "outbound-invalid"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "gen-flip-during-ready",
+  "input": {
+   "nodes": [
+    "s1",
+    "s2"
+   ],
+   "builder": {
+    "objectFor": [
+     "s1",
+     "s2"
+    ]
+   },
+   "genFlipAt": "waitReady"
+  },
+  "output": {
+   "results": [],
+   "outcome": "interrupted",
+   "measureCalls": 0,
+   "killed": [
+    true
+   ]
+  }
+ }
+]

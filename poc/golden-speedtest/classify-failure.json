@@ -1,0 +1,85 @@
+[
+ {
+  "input": "tls-error:ECONNRESET",
+  "output": "network"
+ },
+ {
+  "input": "tls-error:ERR_SSL_WRONG_VERSION_NUMBER",
+  "output": "network"
+ },
+ {
+  "input": "tls-error:CERT_HAS_EXPIRED",
+  "output": "certificate"
+ },
+ {
+  "input": "tls-error:ERR_TLS_CERT_ALTNAME_INVALID",
+  "output": "certificate"
+ },
+ {
+  "input": "tls-error:UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "output": "certificate"
+ },
+ {
+  "input": "tls-error:UNABLE_TO_GET_ISSUER_CERT",
+  "output": "certificate"
+ },
+ {
+  "input": "tls-error:DEPTH_ZERO_SELF_SIGNED_CERT",
+  "output": "certificate"
+ },
+ {
+  "input": "tls-error:SELF_SIGNED_CERT_IN_CHAIN",
+  "output": "certificate"
+ },
+ {
+  "input": "http-403",
+  "output": "http"
+ },
+ {
+  "input": "timeout; fallback:timeout",
+  "output": "timeout"
+ },
+ {
+  "input": "http-403; fallback:tls-error:ECONNRESET",
+  "output": "network"
+ },
+ {
+  "input": "http-403; fallback:http-403",
+  "output": "http"
+ },
+ {
+  "input": "timeout; fallback:http-403",
+  "output": "network"
+ },
+ {
+  "input": "",
+  "output": "timeout"
+ },
+ {
+  "output": "timeout"
+ },
+ {
+  "input": "timeout",
+  "output": "timeout"
+ },
+ {
+  "input": "connect-error",
+  "output": "network"
+ },
+ {
+  "input": "connect-timeout",
+  "output": "timeout"
+ },
+ {
+  "input": "early-close",
+  "output": "network"
+ },
+ {
+  "input": "connect-502",
+  "output": "network"
+ },
+ {
+  "input": "unusable",
+  "output": "network"
+ }
+]

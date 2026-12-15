@@ -1,0 +1,277 @@
+[
+ {
+  "input": "https://www.gstatic.com/generate_204",
+  "output": {
+   "https": true,
+   "host": "www.gstatic.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "www.gstatic.com",
+   "absoluteUri": "http://www.gstatic.com/generate_204"
+  }
+ },
+ {
+  "input": "https://cp.cloudflare.com/generate_204",
+  "output": {
+   "https": true,
+   "host": "cp.cloudflare.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "cp.cloudflare.com",
+   "absoluteUri": "http://cp.cloudflare.com/generate_204"
+  }
+ },
+ {
+  "input": "http://example.com/p?x=1&y=2",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/p?x=1&y=2",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p?x=1&y=2"
+  }
+ },
+ {
+  "input": "http://example.com:8080/p",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 8080,
+   "path": "/p",
+   "hostHeader": "example.com:8080",
+   "absoluteUri": "http://example.com:8080/p"
+  }
+ },
+ {
+  "input": "https://example.com:8443/p",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 8443,
+   "path": "/p",
+   "hostHeader": "example.com:8443",
+   "absoluteUri": "http://example.com:8443/p"
+  }
+ },
+ {
+  "input": "  http://example.com/p  ",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/p",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p"
+  }
+ },
+ {
+  "output": null
+ },
+ {
+  "input": null,
+  "output": null
+ },
+ {
+  "input": "",
+  "output": null
+ },
+ {
+  "input": "not a url",
+  "output": null
+ },
+ {
+  "input": "ftp://example.com/p",
+  "output": null
+ },
+ {
+  "input": "http://",
+  "output": null
+ },
+ {
+  "input": "http://example.com:0/p",
+  "output": null
+ },
+ {
+  "input": "http://example.com:99999/p",
+  "output": null
+ },
+ {
+  "input": "https://[2001:db8::1]:8443/check",
+  "output": {
+   "https": true,
+   "host": "2001:db8::1",
+   "port": 8443,
+   "path": "/check",
+   "hostHeader": "[2001:db8::1]:8443",
+   "absoluteUri": "http://[2001:db8::1]:8443/check"
+  }
+ },
+ {
+  "input": "https://user:password@example.com/check",
+  "output": null
+ },
+ {
+  "input": "https://user@example.com/check",
+  "output": null
+ },
+ {
+  "input": "https://example.com/\r\ncheck",
+  "output": null
+ },
+ {
+  "input": "http://example.com/\u001f",
+  "output": null
+ },
+ {
+  "input": "http://example.com/",
+  "output": null
+ },
+ {
+  "input": "https://example.com",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 443,
+   "path": "/",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/"
+  }
+ },
+ {
+  "input": "http://example.com/",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/"
+  }
+ },
+ {
+  "input": "HTTP://EXAMPLE.COM/Path",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/Path",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/Path"
+  }
+ },
+ {
+  "input": "http://example.com:80/p",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/p",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p"
+  }
+ },
+ {
+  "input": "https://example.com:443/p",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 443,
+   "path": "/p",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p"
+  }
+ },
+ {
+  "input": "http://example.com:080/p",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/p",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p"
+  }
+ },
+ {
+  "input": "https://[2001:db8::1]/x",
+  "output": {
+   "https": true,
+   "host": "2001:db8::1",
+   "port": 443,
+   "path": "/x",
+   "hostHeader": "[2001:db8::1]",
+   "absoluteUri": "http://[2001:db8::1]/x"
+  }
+ },
+ {
+  "input": "http://example.com:8080",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 8080,
+   "path": "/",
+   "hostHeader": "example.com:8080",
+   "absoluteUri": "http://example.com:8080/"
+  }
+ },
+ {
+  "input": "https://example.com/generate_204#frag",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 443,
+   "path": "/generate_204",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/generate_204"
+  }
+ },
+ {
+  "input": "http://example.com/p?q=a%20b",
+  "output": {
+   "https": false,
+   "host": "example.com",
+   "port": 80,
+   "path": "/p?q=a%20b",
+   "hostHeader": "example.com",
+   "absoluteUri": "http://example.com/p?q=a%20b"
+  }
+ },
+ {
+  "input": "https://example.com:65535/p",
+  "output": {
+   "https": true,
+   "host": "example.com",
+   "port": 65535,
+   "path": "/p",
+   "hostHeader": "example.com:65535",
+   "absoluteUri": "http://example.com:65535/p"
+  }
+ },
+ {
+  "input": "https://example.com:65536/p",
+  "output": null
+ },
+ {
+  "input": "http://EXAMPLE.com./p",
+  "output": {
+   "https": false,
+   "host": "example.com.",
+   "port": 80,
+   "path": "/p",
+   "hostHeader": "example.com.",
+   "absoluteUri": "http://example.com./p"
+  }
+ },
+ {
+  "input": "https://xn--nxasmq6b.example.com/p",
+  "output": {
+   "https": true,
+   "host": "xn--nxasmq6b.example.com",
+   "port": 443,
+   "path": "/p",
+   "hostHeader": "xn--nxasmq6b.example.com",
+   "absoluteUri": "http://xn--nxasmq6b.example.com/p"
+  }
+ }
+]

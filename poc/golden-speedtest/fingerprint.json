@@ -1,0 +1,145 @@
+[
+ {
+  "name": "base",
+  "node": {
+   "id": "n1",
+   "name": "Node One",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1"
+  },
+  "fingerprint": "f79cfc9da5a06e20c3acb09a112eb5fa86c2b106f7a98c4954f45ae2ae48e9c6"
+ },
+ {
+  "name": "renamed-same-transport",
+  "node": {
+   "id": "n1",
+   "name": "Renamed",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1"
+  },
+  "fingerprint": "f79cfc9da5a06e20c3acb09a112eb5fa86c2b106f7a98c4954f45ae2ae48e9c6"
+ },
+ {
+  "name": "port-changed",
+  "node": {
+   "id": "n1",
+   "name": "Node One",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 8443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1"
+  },
+  "fingerprint": "ee6364ad668acd83c5a593f326c9ed21aebf9c16eccef4231ba29cdf27634983"
+ },
+ {
+  "name": "no-subscription-fields",
+  "node": {
+   "id": "n2",
+   "protocol": "vless",
+   "address": "a.b",
+   "port": 1
+  },
+  "fingerprint": "eb7cd4e4cc129ca885e5c5d139b58dc1c6b9edc1a2b588cfdf29ceb770b2935b"
+ },
+ {
+  "name": "base-with-target",
+  "node": {
+   "id": "n1",
+   "name": "Node One",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1"
+  },
+  "target": "https://example.com/check",
+  "fingerprint": "24182df82037f7adae2833e863b490a448b6b2acf0bc55dfbf43035fa84dd650"
+ },
+ {
+  "name": "nested-settings",
+  "node": {
+   "id": "n1",
+   "name": "Node One",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1",
+   "tlsSettings": {
+    "serverName": "z",
+    "alpn": [
+     "h2",
+     "h3"
+    ],
+    "allowInsecure": false
+   }
+  },
+  "fingerprint": "18cf08d01dc625378d7d86baeb4f5d51ee317e4beca83a072f73a93d15249ce1"
+ },
+ {
+  "name": "enterprise-node",
+  "node": {
+   "id": "e1",
+   "name": "corp",
+   "protocol": "enterprise",
+   "address": "",
+   "port": 0,
+   "enterpriseSettings": {
+    "profileId": "p",
+    "gateway": "g",
+    "client": "anyconnect"
+   },
+   "updatedAt": "2026-03-03T00:00:00Z"
+  },
+  "fingerprint": "05f63b16b586afa0d1bed358038e47657fba4b58a989bde56f3d49a69dfc2dc2"
+ },
+ {
+  "name": "unicode-values",
+  "node": {
+   "id": "n1",
+   "name": "节点<>&\"",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-中文",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1"
+  },
+  "fingerprint": "99caa35c6451012184cadfeb45cc270b8152803db6b0d1c17e8fb538b7e919d2"
+ },
+ {
+  "name": "groupid-providername-kept",
+  "node": {
+   "id": "n1",
+   "name": "Node One",
+   "protocol": "vless",
+   "address": "example.com",
+   "port": 443,
+   "uuid": "u-1",
+   "createdAt": "2026-01-01T00:00:00Z",
+   "updatedAt": "2026-01-02T00:00:00Z",
+   "subscriptionId": "sub-1",
+   "groupId": "g1",
+   "providerName": "p1"
+  },
+  "fingerprint": "e3fc46478d04421551a513a932ba41891167452d39c7b3a0d8bc41153d812bd0"
+ }
+]
