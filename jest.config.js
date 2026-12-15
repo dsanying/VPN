@@ -5,8 +5,14 @@ module.exports = {
   // 与断言无关的假失败（曾命中 engine-lifecycle / operation-context / official-wire / warm-ttfb）。
   // 统一放宽到 30s：不放宽任何断言，只给慢环境留出执行时间。
   testTimeout: 30_000,
-  roots: ['<rootDir>/src', '<rootDir>/web/src/store', '<rootDir>/web/src/hooks/__tests__',
-    '<rootDir>/web/src/mobile/__tests__', '<rootDir>/web/src/pages/NodesPage/__tests__', '<rootDir>/web/src/domain'],
+  roots: [
+    '<rootDir>/src',
+    '<rootDir>/web/src/store',
+    '<rootDir>/web/src/hooks/__tests__',
+    '<rootDir>/web/src/mobile/__tests__',
+    '<rootDir>/web/src/pages/NodesPage/__tests__',
+    '<rootDir>/web/src/domain',
+  ],
   testMatch: ['**/__tests__/**/*.test.ts', '**/?(*.)+(spec|test).ts'],
   // `sing-box check` 门需要**随包内核**（resources/<平台>/sing-box，66–74MB、已 gitignore），默认 `npm test` 与 CI
   // 测试 job 都没有它。故把该门移出默认测试集，改由 `npm run test:core-gate` 单独跑——该 script 已接进
@@ -15,12 +21,20 @@ module.exports = {
   // 任何环境变量豁免开关——豁免只会变成关门的后门。
   testPathIgnorePatterns: [
     '/node_modules/',
-    '<rootDir>/src/main/services/__tests__/compatibility-core-gate\\.test\\.ts$',
-    '<rootDir>/src/main/services/__tests__/singbox-check-gate\\.test\\.ts$',
-    '<rootDir>/src/shared/__tests__/android-core-boot-gate\\.test\\.ts$',
+    // Windows 路径用反斜杠：只匹配文件名结尾、不含目录分隔符，三平台一致生效
+    // （实证 v0.4.6 候选构建 windows 腿：`/`-分隔模式失配 → boot-gate 在默认测试被误跑）。
+    'compatibility-core-gate\\.test\\.ts$',
+    'singbox-check-gate\\.test\\.ts$',
+    'android-core-boot-gate\\.test\\.ts$',
   ],
-  moduleNameMapper: { '^@shared/(.*)$':'<rootDir>/src/shared/$1', '^@/(.*)$':'<rootDir>/web/src/$1', '^plist$': '<rootDir>/node_modules/plist/dist/index.js' },
-  transformIgnorePatterns: ['/node_modules/(?![.]pnpm/(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)@|(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)/)'],
+  moduleNameMapper: {
+    '^@shared/(.*)$': '<rootDir>/src/shared/$1',
+    '^@/(.*)$': '<rootDir>/web/src/$1',
+    '^plist$': '<rootDir>/node_modules/plist/dist/index.js',
+  },
+  transformIgnorePatterns: [
+    '/node_modules/(?![.]pnpm/(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)@|(?:plist|https-proxy-agent|agent-base|proxy-agent-negotiate)/)',
+  ],
   transform: {
     '^.+\\.[jt]s$': [
       '@swc/jest',

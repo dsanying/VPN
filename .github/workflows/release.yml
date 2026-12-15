@@ -74,6 +74,10 @@ jobs:
       - name: Install OpenConnect development libraries (linux)
         if: matrix.platform == 'linux'
         run: |
+          # ubuntu-latest 滚动到 26.04(resolute) 后，预置的 packages.microsoft.com 源无该发行版 InRelease
+          # → apt-get update 整体 403 失败（v0.4.6 候选实证）。本 workflow 只装 Ubuntu 官方仓的包，
+          # 移除该 broken 源即可；微软仓库实际提供的内容与本流水线无关。
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update
           sudo apt-get install -y libopenconnect-dev libjson-c-dev pkg-config build-essential
 
@@ -303,6 +307,8 @@ jobs:
           path: downloaded
       - name: Install Electron runtime and virtual display
         run: |
+          # 同上：ubuntu-latest(26.04) 预置微软源 403 会毁掉整个 apt-get update，先移除。
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
           sudo apt-get update
           # ubuntu-24.04 的 alsa 包名是 libasound2t64；旧镜像回退 libasound2。
           sudo apt-get install -y xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libgbm1 libgtk-3-0 libxss1

@@ -147,7 +147,7 @@ describe('安卓配置内核启动门（真跑 sing-box，非 check）', () => {
       const value = config();
       value.proxyMode = mode;
       const generated = buildAndroidCoreConfig(value, {
-        stateDirectory: path.join(dir, 'state'),
+        stateDirectory: '/data/user/0/com.dsanying.shadowvpn.app/files/core',
         localRegionRuleSet: writeSourceRuleSet(dir),
       });
       // 防「碰巧不含被验形态」的假绿：smart 必须真的带 rule_set；global 必须真的走 proxy-selector。
@@ -158,10 +158,11 @@ describe('安卓配置内核启动门（真跑 sing-box，非 check）', () => {
   );
 
   it('选中节点带 detour 前置链的配置真实启动存活', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-boot-cfg-'));
     const value = config();
     value.servers[0] = { ...value.servers[0], detour: 'node-chain' };
-    const generated = buildAndroidCoreConfig(value, { stateDirectory: path.join(dir, 'state') });
+    const generated = buildAndroidCoreConfig(value, {
+      stateDirectory: '/data/user/0/com.dsanying.shadowvpn.app/files/core',
+    });
     const hasChainDetour = generated.outbounds?.some(
       (o) => 'detour' in o && o.detour === 'node-node-chain'
     );
@@ -202,7 +203,6 @@ describe('安卓配置内核启动门（真跑 sing-box，非 check）', () => {
       },
     ],
   ] as const)('协议 %s 节点配置真实启动存活', async (protocol, overrides) => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-boot-cfg-'));
     const value = config();
     value.servers = [
       {
@@ -215,16 +215,19 @@ describe('安卓配置内核启动门（真跑 sing-box，非 check）', () => {
       } as ServerConfig,
     ];
     value.selectedServerId = `node-${protocol}`;
-    const generated = buildAndroidCoreConfig(value, { stateDirectory: path.join(dir, 'state') });
+    const generated = buildAndroidCoreConfig(value, {
+      stateDirectory: '/data/user/0/com.dsanying.shadowvpn.app/files/core',
+    });
     // 防假绿：该协议出站必须真实存在于产物中。
     expect(generated.outbounds?.some((o) => o.type === protocol)).toBe(true);
     await bootKernel(generated, `proto-${protocol}`);
   });
 
   it('变异自检：dns-direct 加回 detour=direct 必须启动 FATAL（证明门抓得到本次事故形态）', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-boot-cfg-'));
     const value = config();
-    const generated = buildAndroidCoreConfig(value, { stateDirectory: path.join(dir, 'state') });
+    const generated = buildAndroidCoreConfig(value, {
+      stateDirectory: '/data/user/0/com.dsanying.shadowvpn.app/files/core',
+    });
     const dnsServers = generated.dns?.servers ?? [];
     const dnsDirect = dnsServers.find((s) => s.tag === 'dns-direct');
     expect(dnsDirect && 'detour' in dnsDirect ? dnsDirect.detour : undefined).toBeUndefined();
