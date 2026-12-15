@@ -1,0 +1,120 @@
+{
+ "input": {
+  "subscriptions": [],
+  "servers": [
+   {
+    "id": "node-node-x",
+    "name": "T",
+    "protocol": "vless",
+    "address": "example.com",
+    "port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "network": "ws",
+    "security": "tls",
+    "wsSettings": {
+     "path": "/ws",
+     "headers": {
+      "Host": "example.com"
+     }
+    },
+    "tlsSettings": {
+     "serverName": "example.com"
+    }
+   },
+   {
+    "id": "node-node-x",
+    "name": "T",
+    "protocol": "vless",
+    "address": "example.com",
+    "port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "network": "ws",
+    "security": "tls",
+    "wsSettings": {
+     "path": "/ws",
+     "headers": {
+      "Host": "example.com"
+     }
+    },
+    "tlsSettings": {
+     "serverName": "example.com"
+    }
+   }
+  ],
+  "selectedServerId": "node-node-x",
+  "proxyMode": "global",
+  "proxyModeType": "tun",
+  "tunConfig": {
+   "mtu": "auto",
+   "stack": "auto",
+   "autoRoute": true,
+   "strictRoute": true
+  },
+  "tunStackMigrated": true,
+  "tunMtuMigrated": true,
+  "customRules": [
+   {
+    "id": "r1",
+    "type": "domain",
+    "values": [
+     "proxy.example.com"
+    ],
+    "action": "proxy",
+    "enabled": true
+   },
+   {
+    "id": "r2",
+    "type": "domain",
+    "values": [
+     "direct.example.com"
+    ],
+    "action": "direct",
+    "enabled": true
+   },
+   {
+    "id": "r3",
+    "type": "domain",
+    "values": [
+     "block.example.com"
+    ],
+    "action": "block",
+    "enabled": true
+   }
+  ],
+  "autoStart": false,
+  "silentStart": false,
+  "autoConnect": false,
+  "minimizeToTray": true,
+  "autoLightweightMode": false,
+  "hardwareAcceleration": true,
+  "windowEffects": true,
+  "desktopNotifications": true,
+  "rememberWindowSize": true,
+  "interruptConnectionsOnSwitch": true,
+  "enableIPv6": false,
+  "autoPrivacyMode": false,
+  "dnsConfig": {
+   "domesticDns": "https://doh.pub/dns-query",
+   "foreignDns": "https://dns.google/dns-query",
+   "nodeResolverPool": [
+    "ali",
+    "dnspod"
+   ],
+   "nodeResolverSingle": "ali",
+   "nodeResolverMigrated": true
+  },
+  "customRuleSets": [],
+  "appRules": [],
+  "appRulesSeeded": true,
+  "appRoutingEnabled": false,
+  "fakeIpFilter": true,
+  "singboxDashboard": true,
+  "mixedPort": 7890,
+  "controlPort": 9090,
+  "disableLogFile": false,
+  "clashApiSecret": "test-secret",
+  "uiTheme": "system",
+  "language": "auto"
+ },
+ "error": "Error: Invalid or duplicate server identity"
+}

@@ -1,0 +1,19 @@
+[
+ "global--vless-ws-tls",
+ "global--vless-tcp-reality",
+ "global--trojan",
+ "global--hysteria2",
+ "global--shadowsocks",
+ "global--vmess",
+ "global--tuic",
+ "direct--vless-ws-tls",
+ "direct--vless-tcp-reality",
+ "direct--trojan",
+ "direct--hysteria2",
+ "direct--shadowsocks",
+ "direct--vmess",
+ "direct--tuic",
+ "error--no-selection",
+ "error--duplicate-id",
+ "error--rule-target-missing"
+]

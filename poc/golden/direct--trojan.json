@@ -1,0 +1,181 @@
+{
+ "input": {
+  "subscriptions": [],
+  "servers": [
+   {
+    "id": "node-trojan",
+    "name": "T",
+    "protocol": "trojan",
+    "address": "example.com",
+    "port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "password": "pw",
+    "network": "tcp",
+    "security": "tls",
+    "tlsSettings": {
+     "serverName": "example.com"
+    }
+   }
+  ],
+  "selectedServerId": "node-trojan",
+  "proxyMode": "direct",
+  "proxyModeType": "tun",
+  "tunConfig": {
+   "mtu": "auto",
+   "stack": "auto",
+   "autoRoute": true,
+   "strictRoute": true
+  },
+  "tunStackMigrated": true,
+  "tunMtuMigrated": true,
+  "customRules": [
+   {
+    "id": "r1",
+    "type": "domain",
+    "values": [
+     "proxy.example.com"
+    ],
+    "action": "proxy",
+    "enabled": true
+   },
+   {
+    "id": "r2",
+    "type": "domain",
+    "values": [
+     "direct.example.com"
+    ],
+    "action": "direct",
+    "enabled": true
+   },
+   {
+    "id": "r3",
+    "type": "domain",
+    "values": [
+     "block.example.com"
+    ],
+    "action": "block",
+    "enabled": true
+   }
+  ],
+  "autoStart": false,
+  "silentStart": false,
+  "autoConnect": false,
+  "minimizeToTray": true,
+  "autoLightweightMode": false,
+  "hardwareAcceleration": true,
+  "windowEffects": true,
+  "desktopNotifications": true,
+  "rememberWindowSize": true,
+  "interruptConnectionsOnSwitch": true,
+  "enableIPv6": false,
+  "autoPrivacyMode": false,
+  "dnsConfig": {
+   "domesticDns": "https://doh.pub/dns-query",
+   "foreignDns": "https://dns.google/dns-query",
+   "nodeResolverPool": [
+    "ali",
+    "dnspod"
+   ],
+   "nodeResolverSingle": "ali",
+   "nodeResolverMigrated": true
+  },
+  "customRuleSets": [],
+  "appRules": [],
+  "appRulesSeeded": true,
+  "appRoutingEnabled": false,
+  "fakeIpFilter": true,
+  "singboxDashboard": true,
+  "mixedPort": 7890,
+  "controlPort": 9090,
+  "disableLogFile": false,
+  "clashApiSecret": "test-secret",
+  "uiTheme": "system",
+  "language": "auto"
+ },
+ "config": {
+  "log": {
+   "level": "info",
+   "timestamp": true
+  },
+  "dns": {
+   "servers": [
+    {
+     "type": "local",
+     "tag": "dns-native"
+    },
+    {
+     "type": "https",
+     "tag": "dns-direct",
+     "server": "doh.pub",
+     "server_port": 443,
+     "path": "/dns-query",
+     "domain_resolver": "dns-native"
+    },
+    {
+     "type": "https",
+     "tag": "dns-proxy",
+     "server": "dns.google",
+     "server_port": 443,
+     "path": "/dns-query",
+     "domain_resolver": "dns-native"
+    }
+   ],
+   "final": "dns-direct",
+   "strategy": "ipv4_only",
+   "reverse_mapping": true
+  },
+  "inbounds": [
+   {
+    "type": "tun",
+    "tag": "tun-in",
+    "address": [
+     "172.19.0.1/30",
+     "fdfe:dcba:9876::1/126"
+    ],
+    "mtu": 1500,
+    "stack": "mixed",
+    "auto_route": true,
+    "strict_route": true
+   },
+   {
+    "type": "mixed",
+    "tag": "mixed-in",
+    "listen": "127.0.0.1",
+    "listen_port": 7890
+   }
+  ],
+  "outbounds": [
+   {
+    "type": "direct",
+    "tag": "direct"
+   }
+  ],
+  "route": {
+   "auto_detect_interface": true,
+   "default_domain_resolver": "dns-native",
+   "final": "direct",
+   "rules": [
+    {
+     "action": "sniff"
+    },
+    {
+     "protocol": "dns",
+     "action": "hijack-dns"
+    },
+    {
+     "ip_is_private": true,
+     "action": "route",
+     "outbound": "direct"
+    }
+   ]
+  },
+  "services": [
+   {
+    "type": "api",
+    "listen": "127.0.0.1",
+    "listen_port": 9090,
+    "secret": "test-secret"
+   }
+  ]
+ }
+}
