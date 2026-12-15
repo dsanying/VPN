@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-range",
+  "input": {
+    "type": "port",
+    "value": "1000-2000"
+  },
+  "output": true
+}

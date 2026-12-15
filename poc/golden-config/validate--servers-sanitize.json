@@ -1,0 +1,141 @@
+{
+  "kind": "validate",
+  "name": "servers-sanitize",
+  "input": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "good-1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      },
+      {
+        "id": "bad-proto",
+        "name": "HK-01",
+        "protocol": "ssr",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      },
+      {
+        "id": "bad-anytls",
+        "name": "x",
+        "protocol": "anytls",
+        "address": "b.com",
+        "port": 443
+      },
+      {
+        "id": "bad-addr",
+        "name": "y",
+        "protocol": "vmess",
+        "port": 443,
+        "uuid": "u"
+      },
+      {
+        "name": "no-id",
+        "protocol": "vless",
+        "address": "c.com",
+        "port": 443,
+        "uuid": "u"
+      },
+      {
+        "id": "bad-port",
+        "name": "z",
+        "protocol": "vless",
+        "address": "c.com",
+        "port": 70000,
+        "uuid": "u"
+      },
+      {
+        "id": "bad-port-float",
+        "name": "z",
+        "protocol": "vless",
+        "address": "c.com",
+        "port": 443.5,
+        "uuid": "u"
+      },
+      {
+        "id": "proto-case",
+        "name": "TS",
+        "protocol": "TAILSCALE"
+      },
+      {
+        "id": "good-2",
+        "name": "JP-02",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "good-1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      },
+      {
+        "id": "proto-case",
+        "name": "TS",
+        "protocol": "TAILSCALE"
+      },
+      {
+        "id": "good-2",
+        "name": "JP-02",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 丢弃 6 个结构非法节点（无 id/name、未知协议、缺 address/port 或协议必填缺失）"
+  ]
+}

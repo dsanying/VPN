@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domain-wildcard",
+  "input": {
+    "type": "domainSuffix",
+    "value": "*.example.com"
+  },
+  "output": true
+}

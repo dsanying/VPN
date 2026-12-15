@@ -1,0 +1,16 @@
+{
+  "kind": "remove-subscription-cascade",
+  "name": "missing",
+  "input": {
+    "subscriptions": [
+      {
+        "id": "sub1"
+      }
+    ],
+    "servers": [],
+    "selectedServerId": null,
+    "customRules": []
+  },
+  "error": "Subscription not found",
+  "warnings": []
+}

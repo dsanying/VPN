@@ -1,0 +1,59 @@
+{
+  "kind": "backup-count",
+  "name": "rich-customRules",
+  "input": {
+    "config": {
+      "servers": [
+        {
+          "id": "m1",
+          "name": "m1",
+          "protocol": "vless"
+        },
+        {
+          "id": "m2",
+          "name": "m2",
+          "protocol": "vmess"
+        },
+        {
+          "id": "x1",
+          "name": "x1",
+          "protocol": "tailscale"
+        },
+        {
+          "id": "s1",
+          "name": "s1",
+          "protocol": "vmess",
+          "subscriptionId": "sub1"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "a": 1
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "sub1"
+        }
+      ],
+      "customRuleSets": [
+        {
+          "id": "rs1"
+        },
+        {
+          "id": "rs2"
+        }
+      ],
+      "appRules": [
+        {
+          "b": 2
+        }
+      ],
+      "enableIPv6": true
+    },
+    "category": "customRules"
+  },
+  "output": 3
+}

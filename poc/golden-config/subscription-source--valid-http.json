@@ -1,0 +1,10 @@
+{
+  "kind": "subscription-source",
+  "name": "valid-http",
+  "input": {
+    "name": "A",
+    "url": "http://example.com/sub"
+  },
+  "output": "ok",
+  "warnings": []
+}

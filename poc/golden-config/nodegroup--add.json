@@ -1,0 +1,40 @@
+{
+  "kind": "nodegroup",
+  "name": "add",
+  "input": {
+    "config": {
+      "nodeGroups": [
+        {
+          "id": "g1",
+          "name": "Alpha",
+          "createdAt": "x"
+        }
+      ],
+      "servers": []
+    },
+    "name": "Beta"
+  },
+  "output": {
+    "config": {
+      "nodeGroups": [
+        {
+          "id": "g1",
+          "name": "Alpha",
+          "createdAt": "x"
+        },
+        {
+          "id": "grp-<UUID>",
+          "name": "Beta",
+          "createdAt": "<NOW>"
+        }
+      ],
+      "servers": []
+    },
+    "added": {
+      "id": "grp-<UUID>",
+      "name": "Beta",
+      "createdAt": "<NOW>"
+    }
+  },
+  "warnings": []
+}

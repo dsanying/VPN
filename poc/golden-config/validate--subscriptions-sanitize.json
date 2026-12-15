@@ -1,0 +1,78 @@
+{
+  "kind": "validate",
+  "name": "subscriptions-sanitize",
+  "input": {
+    "subscriptions": [
+      {
+        "id": "sub-1",
+        "name": "A",
+        "url": "https://a"
+      },
+      {
+        "id": "sub-2",
+        "name": "B"
+      },
+      {
+        "name": "no-id",
+        "url": "https://x"
+      },
+      {
+        "id": 42,
+        "name": "C",
+        "url": "https://c"
+      },
+      null
+    ],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [
+      {
+        "id": "sub-1",
+        "name": "A",
+        "url": "https://a"
+      }
+    ],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 丢弃 4 条非法订阅（缺 id/name/url）"
+  ]
+}

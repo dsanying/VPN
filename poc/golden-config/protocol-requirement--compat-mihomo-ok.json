@@ -1,0 +1,14 @@
+{
+  "kind": "protocol-requirement",
+  "name": "compat-mihomo-ok",
+  "input": {
+    "protocol": "vless",
+    "compatibilitySettings": {
+      "engine": "mihomo",
+      "outbound": {
+        "type": "vless"
+      }
+    }
+  },
+  "output": null
+}

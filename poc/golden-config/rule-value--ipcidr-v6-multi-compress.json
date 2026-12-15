@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-v6-multi-compress",
+  "input": {
+    "type": "ipCidr",
+    "value": "dead::beef::1"
+  },
+  "output": false
+}

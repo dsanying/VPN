@@ -1,0 +1,20 @@
+{
+  "kind": "server-complete",
+  "name": "wg-routable",
+  "input": {
+    "id": "s",
+    "protocol": "wireguard",
+    "wireguardSettings": {
+      "privateKey": "a",
+      "peerPublicKey": "b",
+      "localAddress": [
+        "10.0.0.1/32"
+      ],
+      "allowedIPs": [
+        "10.0.0.0/24"
+      ],
+      "allowInternet": false
+    }
+  },
+  "output": false
+}

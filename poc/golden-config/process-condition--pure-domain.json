@@ -1,0 +1,16 @@
+{
+  "kind": "process-condition",
+  "name": "pure-domain",
+  "input": {
+    "type": "domain",
+    "conditions": [
+      {
+        "type": "domainSuffix",
+        "values": [
+          ".cn"
+        ]
+      }
+    ]
+  },
+  "output": false
+}

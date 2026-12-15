@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-v6-bad",
+  "input": {
+    "type": "ipCidr",
+    "value": "12345::1"
+  },
+  "output": false
+}

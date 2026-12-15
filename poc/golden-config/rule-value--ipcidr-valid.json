@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-valid",
+  "input": {
+    "type": "ipCidr",
+    "value": "10.0.0.0/8"
+  },
+  "output": true
+}

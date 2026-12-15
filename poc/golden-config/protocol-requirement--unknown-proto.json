@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "unknown-proto",
+  "input": {
+    "protocol": "ssr"
+  },
+  "output": "Unsupported protocol: ssr"
+}

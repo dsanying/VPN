@@ -1,0 +1,6 @@
+{
+  "kind": "tun-exclude",
+  "name": "bad",
+  "input": "bad",
+  "output": null
+}

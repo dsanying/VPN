@@ -1,0 +1,21 @@
+{
+  "kind": "backup-detect",
+  "name": "subnode-only",
+  "input": {
+    "servers": [
+      {
+        "id": "s1",
+        "name": "s1",
+        "protocol": "vmess",
+        "subscriptionId": "subX"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "customRules": []
+  },
+  "output": [
+    "subscriptions",
+    "generalSettings"
+  ]
+}

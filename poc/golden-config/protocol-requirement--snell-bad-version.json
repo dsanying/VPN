@@ -1,0 +1,12 @@
+{
+  "kind": "protocol-requirement",
+  "name": "snell-bad-version",
+  "input": {
+    "protocol": "snell",
+    "password": "p",
+    "snellSettings": {
+      "version": 5
+    }
+  },
+  "output": "Snell server requires psk and version (4 or 6)"
+}

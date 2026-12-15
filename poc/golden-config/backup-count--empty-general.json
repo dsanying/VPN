@@ -1,0 +1,11 @@
+{
+  "kind": "backup-count",
+  "name": "empty-general",
+  "input": {
+    "config": {
+      "servers": []
+    },
+    "category": "generalSettings"
+  },
+  "output": 0
+}

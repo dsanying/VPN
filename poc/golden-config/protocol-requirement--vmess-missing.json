@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "vmess-missing",
+  "input": {
+    "protocol": "vmess"
+  },
+  "output": "VMess server requires uuid"
+}

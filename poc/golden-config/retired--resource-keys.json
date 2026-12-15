@@ -1,0 +1,41 @@
+{
+  "kind": "retired",
+  "name": "resource-keys",
+  "input": {
+    "ruleResources": [],
+    "ruleResourceAutoUpdate": true,
+    "ruleResourceUpdateIntervalHours": 6,
+    "builtinGeoMeta": {},
+    "subscriptionProxyPolicy": "proxy",
+    "subscriptionUpdateViaProxy": true,
+    "subscriptionUserAgent": "ua",
+    "subscriptions": [
+      {
+        "id": "s1",
+        "updateViaProxy": true,
+        "userAgent": "ua",
+        "protocolPreference": "vless",
+        "name": "A"
+      },
+      {
+        "id": "s2",
+        "name": "B"
+      }
+    ]
+  },
+  "output": {
+    "subscriptions": [
+      {
+        "id": "s1",
+        "name": "A"
+      },
+      {
+        "id": "s2",
+        "name": "B"
+      }
+    ]
+  },
+  "extra": {
+    "changed": true
+  }
+}

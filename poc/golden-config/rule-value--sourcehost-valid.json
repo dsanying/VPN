@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "sourcehost-valid",
+  "input": {
+    "type": "sourceHostname",
+    "value": "nas-box"
+  },
+  "output": true
+}

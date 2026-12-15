@@ -1,0 +1,9 @@
+{
+  "kind": "protocol-requirement",
+  "name": "naive-partial",
+  "input": {
+    "protocol": "naive",
+    "username": "u"
+  },
+  "output": "Naive server requires username and password"
+}

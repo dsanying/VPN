@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domainkeyword-any",
+  "input": {
+    "type": "domainKeyword",
+    "value": "anything goes!!"
+  },
+  "output": true
+}

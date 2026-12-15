@@ -1,0 +1,68 @@
+{
+  "kind": "validate",
+  "name": "bypass-migration",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "bypassProcesses": [
+      "chrome.exe",
+      "  safari  ",
+      "",
+      42
+    ]
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "migrated_bypass_processes",
+        "type": "processName",
+        "values": [
+          "chrome.exe",
+          "safari"
+        ],
+        "action": "direct",
+        "enabled": true,
+        "remarks": "排除进程（自动迁移）"
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "bypassProcesses": [],
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false
+  },
+  "warnings": []
+}

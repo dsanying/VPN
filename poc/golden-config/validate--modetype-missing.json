@@ -1,0 +1,25 @@
+{
+  "kind": "validate",
+  "name": "modetype-missing",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "error": "proxyModeType must be systemProxy, tun, or manual",
+  "warnings": []
+}

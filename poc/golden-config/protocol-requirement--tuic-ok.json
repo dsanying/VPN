@@ -1,0 +1,10 @@
+{
+  "kind": "protocol-requirement",
+  "name": "tuic-ok",
+  "input": {
+    "protocol": "tuic",
+    "uuid": "u",
+    "password": "p"
+  },
+  "output": null
+}

@@ -1,0 +1,73 @@
+{
+  "kind": "validate",
+  "name": "bypass-migration-idempotent",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "migrated_bypass_processes",
+        "type": "processName",
+        "values": [
+          "x"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "bypassProcesses": [
+      "chrome.exe"
+    ]
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "migrated_bypass_processes",
+        "type": "processName",
+        "values": [
+          "x"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "bypassProcesses": [],
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false
+  },
+  "warnings": []
+}

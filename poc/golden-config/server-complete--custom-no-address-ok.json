@@ -1,0 +1,14 @@
+{
+  "kind": "server-complete",
+  "name": "custom-no-address-ok",
+  "input": {
+    "id": "s",
+    "protocol": "custom",
+    "customSettings": {
+      "outbound": {
+        "type": "x"
+      }
+    }
+  },
+  "output": true
+}

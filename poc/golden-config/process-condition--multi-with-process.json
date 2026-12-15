@@ -1,0 +1,22 @@
+{
+  "kind": "process-condition",
+  "name": "multi-with-process",
+  "input": {
+    "type": "domain",
+    "conditions": [
+      {
+        "type": "domain",
+        "values": [
+          "a"
+        ]
+      },
+      {
+        "type": "processName",
+        "values": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "output": true
+}

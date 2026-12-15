@@ -1,0 +1,9 @@
+{
+  "kind": "validate-rule",
+  "name": "empty-values",
+  "input": {
+    "type": "domain",
+    "values": []
+  },
+  "output": false
+}

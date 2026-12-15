@@ -1,0 +1,10 @@
+{
+  "kind": "subscription-source",
+  "name": "blank-name",
+  "input": {
+    "name": "  ",
+    "url": "https://example.com"
+  },
+  "error": "Invalid subscription",
+  "warnings": []
+}

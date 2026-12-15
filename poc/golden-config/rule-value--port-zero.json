@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-zero",
+  "input": {
+    "type": "port",
+    "value": "0"
+  },
+  "output": false
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "geosite-bad",
+  "input": {
+    "type": "geosite",
+    "value": "BAD TAG"
+  },
+  "output": false
+}

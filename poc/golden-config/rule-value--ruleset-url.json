@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ruleset-url",
+  "input": {
+    "type": "ruleSet",
+    "value": "https://example.com/x.srs"
+  },
+  "output": true
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-bare",
+  "input": {
+    "type": "ipCidr",
+    "value": "10.0.0.1"
+  },
+  "output": true
+}

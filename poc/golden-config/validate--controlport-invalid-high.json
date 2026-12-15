@@ -1,0 +1,26 @@
+{
+  "kind": "validate",
+  "name": "controlport-invalid-high",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 70000
+  },
+  "error": "controlPort must be a number between 1 and 65535",
+  "warnings": []
+}

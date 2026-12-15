@@ -1,0 +1,25 @@
+{
+  "kind": "migrate-rules",
+  "name": "need-migration-no",
+  "input": [
+    {
+      "id": "r7",
+      "type": "domain",
+      "values": [
+        "x"
+      ]
+    }
+  ],
+  "output": [
+    {
+      "id": "r7",
+      "type": "domain",
+      "values": [
+        "x"
+      ]
+    }
+  ],
+  "extra": {
+    "needsMigration": false
+  }
+}

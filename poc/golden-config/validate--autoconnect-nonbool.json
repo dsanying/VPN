@@ -1,0 +1,26 @@
+{
+  "kind": "validate",
+  "name": "autoconnect-nonbool",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": 1,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "error": "autoConnect must be a boolean",
+  "warnings": []
+}

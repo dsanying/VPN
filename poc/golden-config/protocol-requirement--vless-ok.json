@@ -1,0 +1,9 @@
+{
+  "kind": "protocol-requirement",
+  "name": "vless-ok",
+  "input": {
+    "protocol": "vless",
+    "uuid": "u"
+  },
+  "output": null
+}

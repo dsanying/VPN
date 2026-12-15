@@ -1,0 +1,9 @@
+{
+  "kind": "protocol-requirement",
+  "name": "tuic-partial",
+  "input": {
+    "protocol": "tuic",
+    "uuid": "u"
+  },
+  "output": "TUIC server requires uuid and password"
+}

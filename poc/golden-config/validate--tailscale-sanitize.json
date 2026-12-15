@@ -1,0 +1,83 @@
+{
+  "kind": "validate",
+  "name": "tailscale-sanitize",
+  "input": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "ts-1",
+        "name": "TS",
+        "protocol": "tailscale",
+        "tailscaleSettings": {
+          "routes": [
+            "10.0.0.0/24",
+            "garbage"
+          ],
+          "advertiseRoutes": [
+            "192.168.0.0/24",
+            "010.0.0.1/32"
+          ],
+          "allowInternet": false
+        }
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "ts-1",
+        "name": "TS",
+        "protocol": "tailscale",
+        "tailscaleSettings": {
+          "routes": [
+            "10.0.0.0/24"
+          ],
+          "advertiseRoutes": [
+            "192.168.0.0/24"
+          ]
+        }
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 丢弃 2 处非法 CIDR（endpoint allowedIPs/routes）"
+  ]
+}

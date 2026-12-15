@@ -1,0 +1,11 @@
+{
+  "kind": "protocol-requirement",
+  "name": "shadowsocks-missing",
+  "input": {
+    "protocol": "shadowsocks",
+    "shadowsocksSettings": {
+      "method": "aes-256-gcm"
+    }
+  },
+  "output": "Shadowsocks server requires encryption method and password"
+}

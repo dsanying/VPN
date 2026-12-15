@@ -1,0 +1,73 @@
+{
+  "kind": "validate",
+  "name": "wireguard-cidr-sanitize",
+  "input": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "wg-1",
+        "name": "WG",
+        "protocol": "wireguard",
+        "wireguardSettings": {
+          "privateKey": "pk",
+          "peerPublicKey": "pub",
+          "localAddress": [
+            "10.0.0.2/32",
+            "bad cidr",
+            "10.0.0.0/40"
+          ],
+          "allowedIPs": [
+            "10.0.0.0/24",
+            "300.300.300.300/8",
+            " 10.1.0.0/16 "
+          ],
+          "allowInternet": "yes"
+        }
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 丢弃 1 个结构非法节点（无 id/name、未知协议、缺 address/port 或协议必填缺失）"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "process-condition",
+  "name": "no-conditions",
+  "input": {
+    "type": "ipCidr"
+  },
+  "output": false
+}

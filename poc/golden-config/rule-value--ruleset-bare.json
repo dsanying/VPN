@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ruleset-bare",
+  "input": {
+    "type": "ruleSet",
+    "value": "res:"
+  },
+  "output": false
+}

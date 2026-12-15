@@ -1,0 +1,12 @@
+{
+  "kind": "protocol-requirement",
+  "name": "snell-ok",
+  "input": {
+    "protocol": "snell",
+    "password": "p",
+    "snellSettings": {
+      "version": 4
+    }
+  },
+  "output": null
+}

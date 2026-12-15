@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "processname-slash",
+  "input": {
+    "type": "processName",
+    "value": "a/b"
+  },
+  "output": false
+}

@@ -1,0 +1,23 @@
+{
+  "kind": "nodegroup",
+  "name": "rename",
+  "input": {
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "servers": []
+  },
+  "output": {
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "Beta"
+      }
+    ],
+    "servers": []
+  },
+  "warnings": []
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "anytls-missing",
+  "input": {
+    "protocol": "anytls"
+  },
+  "output": "AnyTLS server requires password"
+}

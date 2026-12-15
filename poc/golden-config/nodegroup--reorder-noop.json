@@ -1,0 +1,38 @@
+{
+  "kind": "nodegroup",
+  "name": "reorder-noop",
+  "input": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub1"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g1"
+        }
+      ]
+    },
+    "ids": [
+      "sub1",
+      "g1"
+    ]
+  },
+  "output": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub1"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g1"
+        }
+      ]
+    },
+    "changed": false
+  },
+  "warnings": []
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "processpathregex-valid",
+  "input": {
+    "type": "processPathRegex",
+    "value": "^/usr/.*"
+  },
+  "output": true
+}

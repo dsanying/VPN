@@ -1,0 +1,22 @@
+{
+  "kind": "migrate-rules",
+  "name": "legacy-empty",
+  "input": [
+    {
+      "id": "r2",
+      "domains": []
+    }
+  ],
+  "output": [
+    {
+      "id": "r2",
+      "type": "domainSuffix",
+      "values": [],
+      "action": "proxy",
+      "enabled": true
+    }
+  ],
+  "extra": {
+    "needsMigration": true
+  }
+}

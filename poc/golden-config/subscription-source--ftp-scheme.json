@@ -1,0 +1,10 @@
+{
+  "kind": "subscription-source",
+  "name": "ftp-scheme",
+  "input": {
+    "name": "A",
+    "url": "ftp://example.com/x"
+  },
+  "error": "Invalid subscription",
+  "warnings": []
+}

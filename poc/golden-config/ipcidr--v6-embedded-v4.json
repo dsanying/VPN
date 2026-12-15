@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-embedded-v4",
+  "input": "::ffff:192.168.1.1",
+  "output": true
+}

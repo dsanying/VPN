@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domainregex-backref",
+  "input": {
+    "type": "domainRegex",
+    "value": "(a)\\1"
+  },
+  "output": false
+}

@@ -1,0 +1,45 @@
+{
+  "kind": "backup-sanitize-cross",
+  "name": "same-platform",
+  "input": {
+    "backupPlatform": "android",
+    "targetPlatform": "android"
+  },
+  "output": {
+    "config": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "id": "r1",
+          "type": "processPathRegex",
+          "values": [
+            "^/fictional/"
+          ],
+          "action": "direct",
+          "enabled": true
+        },
+        {
+          "id": "r2",
+          "type": "processName",
+          "values": [
+            "x"
+          ],
+          "action": "direct",
+          "enabled": false
+        },
+        {
+          "id": "r3",
+          "type": "domain",
+          "values": [
+            "a.com"
+          ],
+          "action": "proxy",
+          "enabled": true
+        }
+      ]
+    },
+    "disabled": 0
+  }
+}

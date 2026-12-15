@@ -1,0 +1,50 @@
+{
+  "kind": "nodegroup",
+  "name": "delete",
+  "input": {
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      },
+      {
+        "id": "g2",
+        "name": "Beta"
+      }
+    ],
+    "servers": [
+      {
+        "id": "s1",
+        "groupId": "g1"
+      },
+      {
+        "id": "s2",
+        "groupId": "g2"
+      },
+      {
+        "id": "s3"
+      }
+    ]
+  },
+  "output": {
+    "nodeGroups": [
+      {
+        "id": "g2",
+        "name": "Beta"
+      }
+    ],
+    "servers": [
+      {
+        "id": "s1"
+      },
+      {
+        "id": "s2",
+        "groupId": "g2"
+      },
+      {
+        "id": "s3"
+      }
+    ]
+  },
+  "warnings": []
+}

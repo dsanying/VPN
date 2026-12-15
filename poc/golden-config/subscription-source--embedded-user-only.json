@@ -1,0 +1,10 @@
+{
+  "kind": "subscription-source",
+  "name": "embedded-user-only",
+  "input": {
+    "name": "A",
+    "url": "https://user@example.com/sub"
+  },
+  "error": "Invalid subscription",
+  "warnings": []
+}

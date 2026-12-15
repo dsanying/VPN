@@ -1,0 +1,9 @@
+{
+  "kind": "protocol-requirement",
+  "name": "trojan-ok",
+  "input": {
+    "protocol": "trojan",
+    "password": "p"
+  },
+  "output": null
+}

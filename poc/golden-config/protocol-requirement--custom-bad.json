@@ -1,0 +1,13 @@
+{
+  "kind": "protocol-requirement",
+  "name": "custom-bad",
+  "input": {
+    "protocol": "custom",
+    "customSettings": {
+      "outbound": {
+        "noType": 1
+      }
+    }
+  },
+  "output": "Custom protocol requires a JSON outbound object with a \"type\" field"
+}

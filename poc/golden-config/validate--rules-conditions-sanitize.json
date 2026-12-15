@@ -1,0 +1,154 @@
+{
+  "kind": "validate",
+  "name": "rules-conditions-sanitize",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "multi",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "conditions": [
+          {
+            "type": "domain",
+            "values": [
+              "a.com"
+            ]
+          },
+          {
+            "type": "weird",
+            "values": [
+              "x"
+            ]
+          },
+          {
+            "type": "port",
+            "values": [
+              42,
+              "443"
+            ]
+          },
+          "garbage"
+        ],
+        "combineMode": "bogus"
+      },
+      {
+        "id": "allbad",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "conditions": [
+          {
+            "type": "weird",
+            "values": [
+              "x"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "nonarray",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "conditions": "nope"
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "multi",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "conditions": [
+          {
+            "type": "domain",
+            "values": [
+              "a.com"
+            ]
+          },
+          {
+            "type": "port",
+            "values": [
+              "443"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "allbad",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "nonarray",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 清洗 5 处规则非法字段（已保留/重置默认）"
+  ]
+}

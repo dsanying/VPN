@@ -1,0 +1,8 @@
+{
+  "kind": "backup-parse",
+  "name": "array-config",
+  "input": "{\"version\":\"1.0\",\"config\":[]}",
+  "output": {
+    "error": "invalid_format"
+  }
+}

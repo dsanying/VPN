@@ -1,0 +1,8 @@
+{
+  "kind": "backup-parse",
+  "name": "array-doc",
+  "input": "[]",
+  "output": {
+    "error": "invalid_format"
+  }
+}

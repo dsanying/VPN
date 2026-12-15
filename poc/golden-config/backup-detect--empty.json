@@ -1,0 +1,8 @@
+{
+  "kind": "backup-detect",
+  "name": "empty",
+  "input": {
+    "servers": []
+  },
+  "output": []
+}

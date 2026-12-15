@@ -1,0 +1,10 @@
+{
+  "kind": "backup-parse",
+  "name": "platform-nonstr",
+  "input": "{\"version\":\"1.0\",\"platform\":42,\"config\":{\"servers\":[]}}",
+  "output": {
+    "config": {
+      "servers": []
+    }
+  }
+}

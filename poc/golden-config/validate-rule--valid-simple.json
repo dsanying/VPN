@@ -1,0 +1,11 @@
+{
+  "kind": "validate-rule",
+  "name": "valid-simple",
+  "input": {
+    "type": "domain",
+    "values": [
+      "a.com"
+    ]
+  },
+  "output": true
+}

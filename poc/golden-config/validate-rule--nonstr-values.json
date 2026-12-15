@@ -1,0 +1,11 @@
+{
+  "kind": "validate-rule",
+  "name": "nonstr-values",
+  "input": {
+    "type": "domain",
+    "values": [
+      42
+    ]
+  },
+  "output": false
+}

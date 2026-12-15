@@ -1,0 +1,10 @@
+{
+  "kind": "nodegroup",
+  "name": "validate-blank",
+  "input": {
+    "groups": [],
+    "name": "   "
+  },
+  "error": "节点组名称不能为空",
+  "warnings": []
+}

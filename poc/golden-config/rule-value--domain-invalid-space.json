@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domain-invalid-space",
+  "input": {
+    "type": "domain",
+    "value": "bad domain"
+  },
+  "output": false
+}

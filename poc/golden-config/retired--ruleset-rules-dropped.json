@@ -1,0 +1,80 @@
+{
+  "kind": "retired",
+  "name": "ruleset-rules-dropped",
+  "input": {
+    "customRules": [
+      {
+        "id": "r1",
+        "type": "geosite",
+        "values": [
+          "cn"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "r2",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "r3",
+        "type": "domain",
+        "values": [
+          "b.com"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "conditions": [
+          {
+            "type": "domain",
+            "values": [
+              "b.com"
+            ]
+          },
+          {
+            "type": "geoip",
+            "values": [
+              "cn"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "type": "ruleSet",
+        "values": [
+          "res:x"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "customRuleSets": [
+      {
+        "id": "x"
+      }
+    ]
+  },
+  "output": {
+    "customRules": [
+      {
+        "id": "r2",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      }
+    ],
+    "customRuleSets": []
+  },
+  "extra": {
+    "changed": true
+  }
+}

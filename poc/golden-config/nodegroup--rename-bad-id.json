@@ -1,0 +1,15 @@
+{
+  "kind": "nodegroup",
+  "name": "rename-bad-id",
+  "input": {
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "servers": []
+  },
+  "error": "Invalid node group id",
+  "warnings": []
+}

@@ -1,0 +1,46 @@
+{
+  "kind": "migrate-rules",
+  "name": "mixed",
+  "input": [
+    {
+      "id": "r4",
+      "domains": [
+        "a.com"
+      ]
+    },
+    {
+      "id": "r5",
+      "type": "domain",
+      "values": [
+        "x.com"
+      ],
+      "action": "proxy",
+      "enabled": true
+    },
+    "junk",
+    null
+  ],
+  "output": [
+    {
+      "id": "r4",
+      "type": "domainSuffix",
+      "values": [
+        "a.com"
+      ],
+      "action": "proxy",
+      "enabled": true
+    },
+    {
+      "id": "r5",
+      "type": "domain",
+      "values": [
+        "x.com"
+      ],
+      "action": "proxy",
+      "enabled": true
+    }
+  ],
+  "extra": {
+    "needsMigration": true
+  }
+}

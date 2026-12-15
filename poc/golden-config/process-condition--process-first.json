@@ -1,0 +1,8 @@
+{
+  "kind": "process-condition",
+  "name": "process-first",
+  "input": {
+    "type": "processName"
+  },
+  "output": true
+}

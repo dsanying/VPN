@@ -1,0 +1,26 @@
+{
+  "kind": "nodegroup",
+  "name": "delete-missing",
+  "input": {
+    "nodeGroups": [
+      {
+        "id": "g2",
+        "name": "Beta"
+      }
+    ],
+    "servers": [
+      {
+        "id": "s1"
+      },
+      {
+        "id": "s2",
+        "groupId": "g2"
+      },
+      {
+        "id": "s3"
+      }
+    ]
+  },
+  "error": "节点组不存在: nope",
+  "warnings": []
+}

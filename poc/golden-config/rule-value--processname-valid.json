@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "processname-valid",
+  "input": {
+    "type": "processName",
+    "value": "chrome.exe"
+  },
+  "output": true
+}

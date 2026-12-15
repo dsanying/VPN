@@ -1,0 +1,74 @@
+{
+  "kind": "remove-subscription-cascade",
+  "name": "selected-removed",
+  "input": {
+    "subscriptions": [
+      {
+        "id": "sub1",
+        "name": "A",
+        "url": "https://a"
+      },
+      {
+        "id": "sub2",
+        "name": "B",
+        "url": "https://b"
+      }
+    ],
+    "servers": [
+      {
+        "id": "srv-sub",
+        "subscriptionId": "sub1"
+      },
+      {
+        "id": "srv-other",
+        "subscriptionId": "sub2"
+      }
+    ],
+    "selectedServerId": "srv-sub",
+    "customRules": [
+      {
+        "id": "r1",
+        "targetServerId": "srv-sub",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      }
+    ]
+  },
+  "output": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub2",
+          "name": "B",
+          "url": "https://b"
+        }
+      ],
+      "servers": [
+        {
+          "id": "srv-other",
+          "subscriptionId": "sub2"
+        }
+      ],
+      "selectedServerId": "__direct__",
+      "customRules": [
+        {
+          "id": "r1",
+          "enabled": false,
+          "type": "domain",
+          "values": [
+            "a"
+          ],
+          "action": "proxy"
+        }
+      ]
+    },
+    "removed": [
+      "srv-sub"
+    ]
+  },
+  "warnings": []
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v4-mask32",
+  "input": "10.0.0.1/32",
+  "output": true
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "protocol-requirement",
+  "name": "compat-xray-bad",
+  "input": {
+    "protocol": "vless",
+    "compatibilitySettings": {
+      "engine": "xray",
+      "outbound": {}
+    }
+  },
+  "output": "Invalid native core node"
+}

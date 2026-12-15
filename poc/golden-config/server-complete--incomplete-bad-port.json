@@ -1,0 +1,12 @@
+{
+  "kind": "server-complete",
+  "name": "incomplete-bad-port",
+  "input": {
+    "id": "s",
+    "protocol": "vless",
+    "address": "a.com",
+    "port": 0,
+    "uuid": "u"
+  },
+  "output": false
+}

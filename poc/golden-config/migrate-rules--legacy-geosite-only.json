@@ -1,0 +1,28 @@
+{
+  "kind": "migrate-rules",
+  "name": "legacy-geosite-only",
+  "input": [
+    {
+      "id": "r3",
+      "domains": [
+        "geosite:cn",
+        "GEOSITE:ads"
+      ]
+    }
+  ],
+  "output": [
+    {
+      "id": "r3_geosite",
+      "type": "geosite",
+      "values": [
+        "cn",
+        "ads"
+      ],
+      "action": "proxy",
+      "enabled": true
+    }
+  ],
+  "extra": {
+    "needsMigration": true
+  }
+}

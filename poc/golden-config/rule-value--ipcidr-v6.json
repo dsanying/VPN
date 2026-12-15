@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-v6",
+  "input": {
+    "type": "ipCidr",
+    "value": "fd00::/8"
+  },
+  "output": true
+}

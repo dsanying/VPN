@@ -1,0 +1,19 @@
+{
+  "kind": "backup-detect",
+  "name": "subsource-only",
+  "input": {
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "customRules": [],
+    "subscriptions": [
+      {
+        "id": "s"
+      }
+    ]
+  },
+  "output": [
+    "subscriptions",
+    "generalSettings"
+  ]
+}

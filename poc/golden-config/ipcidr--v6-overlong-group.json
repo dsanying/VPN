@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-overlong-group",
+  "input": "12345::1",
+  "output": false
+}

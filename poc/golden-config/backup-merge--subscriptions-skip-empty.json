@@ -1,0 +1,62 @@
+{
+  "kind": "backup-merge",
+  "name": "subscriptions-skip-empty",
+  "input": {
+    "current": {
+      "servers": [
+        {
+          "id": "cs1",
+          "name": "cs1",
+          "protocol": "vmess",
+          "subscriptionId": "subA"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [],
+      "subscriptions": [
+        {
+          "id": "subA"
+        }
+      ]
+    },
+    "backup": {
+      "servers": [
+        {
+          "id": "bm1",
+          "name": "bm1",
+          "protocol": "vless"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": []
+    },
+    "selected": [
+      "subscriptions"
+    ]
+  },
+  "output": {
+    "config": {
+      "servers": [
+        {
+          "id": "cs1",
+          "name": "cs1",
+          "protocol": "vmess",
+          "subscriptionId": "subA"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [],
+      "subscriptions": [
+        {
+          "id": "subA"
+        }
+      ]
+    },
+    "skipped": [
+      "subscriptions"
+    ]
+  }
+}

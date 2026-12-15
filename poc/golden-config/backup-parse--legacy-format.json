@@ -1,0 +1,10 @@
+{
+  "kind": "backup-parse",
+  "name": "legacy-format",
+  "input": "{\"servers\":[]}",
+  "output": {
+    "config": {
+      "servers": []
+    }
+  }
+}

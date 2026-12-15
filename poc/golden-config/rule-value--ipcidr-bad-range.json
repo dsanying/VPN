@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-bad-range",
+  "input": {
+    "type": "ipCidr",
+    "value": "10.0.0.0/40"
+  },
+  "output": false
+}

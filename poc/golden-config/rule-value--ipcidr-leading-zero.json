@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ipcidr-leading-zero",
+  "input": {
+    "type": "ipCidr",
+    "value": "010.0.0.1"
+  },
+  "output": false
+}

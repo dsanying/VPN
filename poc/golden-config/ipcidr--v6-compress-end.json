@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-compress-end",
+  "input": "1::",
+  "output": true
+}

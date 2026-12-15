@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "geosite-valid",
+  "input": {
+    "type": "geosite",
+    "value": "geolocation-!cn"
+  },
+  "output": true
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domain-empty",
+  "input": {
+    "type": "domain",
+    "value": ""
+  },
+  "output": false
+}

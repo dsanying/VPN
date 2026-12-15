@@ -1,0 +1,48 @@
+{
+  "kind": "backup-merge",
+  "name": "rulesets-cleared",
+  "input": {
+    "current": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "c": 1
+        }
+      ],
+      "customRuleSets": [
+        {
+          "id": "rs-cur"
+        }
+      ]
+    },
+    "backup": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "b": 1
+        }
+      ]
+    },
+    "selected": [
+      "customRules"
+    ]
+  },
+  "output": {
+    "config": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "b": 1
+        }
+      ],
+      "customRuleSets": []
+    },
+    "skipped": []
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "processpath-win",
+  "input": {
+    "type": "processPath",
+    "value": "C:\\x\\y.exe"
+  },
+  "output": true
+}

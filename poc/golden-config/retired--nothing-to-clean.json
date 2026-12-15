@@ -1,0 +1,19 @@
+{
+  "kind": "retired",
+  "name": "nothing-to-clean",
+  "input": {
+    "keepMe": true,
+    "dnsConfig": {
+      "domesticDns": "a"
+    }
+  },
+  "output": {
+    "keepMe": true,
+    "dnsConfig": {
+      "domesticDns": "a"
+    }
+  },
+  "extra": {
+    "changed": false
+  }
+}

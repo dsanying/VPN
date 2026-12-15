@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "sourcemac-bad",
+  "input": {
+    "type": "sourceMac",
+    "value": "001122334455"
+  },
+  "output": false
+}

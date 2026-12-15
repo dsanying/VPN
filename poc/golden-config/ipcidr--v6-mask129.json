@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-mask129",
+  "input": "fd00::/129",
+  "output": false
+}

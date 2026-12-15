@@ -1,0 +1,16 @@
+{
+  "kind": "backup-info",
+  "name": "empty",
+  "input": {
+    "servers": []
+  },
+  "output": {
+    "serverCount": 0,
+    "manualServerCount": 0,
+    "meshServerCount": 0,
+    "subscriptionCount": 0,
+    "ruleCount": 0,
+    "ruleSetCount": 0,
+    "appRuleCount": 0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-bad",
+  "input": {
+    "type": "port",
+    "value": "abc"
+  },
+  "output": false
+}

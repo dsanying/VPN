@@ -1,0 +1,60 @@
+{
+  "kind": "backup-merge",
+  "name": "presets-replaced",
+  "input": {
+    "current": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [],
+      "appRules": [
+        {
+          "cur": 1
+        }
+      ],
+      "customAppPresets": [
+        {
+          "id": "p-cur"
+        }
+      ]
+    },
+    "backup": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [],
+      "appRules": [
+        {
+          "bak": 1
+        }
+      ],
+      "customAppPresets": [
+        {
+          "id": "p-bak"
+        }
+      ]
+    },
+    "selected": [
+      "appRules"
+    ]
+  },
+  "output": {
+    "config": {
+      "servers": [],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [],
+      "appRules": [
+        {
+          "bak": 1
+        }
+      ],
+      "customAppPresets": [
+        {
+          "id": "p-bak"
+        }
+      ]
+    },
+    "skipped": []
+  }
+}

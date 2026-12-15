@@ -1,0 +1,19 @@
+{
+  "kind": "validate-rule",
+  "name": "cond-invalid-value",
+  "input": {
+    "type": "domain",
+    "values": [
+      "a.com"
+    ],
+    "conditions": [
+      {
+        "type": "ipCidr",
+        "values": [
+          "bad"
+        ]
+      }
+    ]
+  },
+  "output": false
+}

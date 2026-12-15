@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-cidr",
+  "input": "fd00::/8",
+  "output": true
+}

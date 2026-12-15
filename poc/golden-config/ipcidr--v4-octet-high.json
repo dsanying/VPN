@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v4-octet-high",
+  "input": "300.1.1.1",
+  "output": false
+}

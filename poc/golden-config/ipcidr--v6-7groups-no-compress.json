@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-7groups-no-compress",
+  "input": "1:2:3:4:5:6:7",
+  "output": false
+}

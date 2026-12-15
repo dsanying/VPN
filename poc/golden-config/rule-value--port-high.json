@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-high",
+  "input": {
+    "type": "port",
+    "value": "65536"
+  },
+  "output": false
+}

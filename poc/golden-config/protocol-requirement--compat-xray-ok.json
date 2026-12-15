@@ -1,0 +1,14 @@
+{
+  "kind": "protocol-requirement",
+  "name": "compat-xray-ok",
+  "input": {
+    "protocol": "vless",
+    "compatibilitySettings": {
+      "engine": "xray",
+      "outbound": {
+        "protocol": "vless"
+      }
+    }
+  },
+  "output": null
+}

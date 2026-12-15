@@ -1,0 +1,78 @@
+{
+  "kind": "retired",
+  "name": "app-presets-cleaned",
+  "input": {
+    "customAppPresets": [
+      {
+        "id": "p1",
+        "installedApplication": {
+          "name": "a"
+        },
+        "geositeTags": [
+          "cn"
+        ],
+        "geoipTags": [
+          "cn"
+        ]
+      },
+      {
+        "id": "p2",
+        "installedApplication": {
+          "name": "b"
+        },
+        "geositeTags": []
+      },
+      {
+        "id": "p3",
+        "geositeTags": [
+          "x"
+        ]
+      }
+    ],
+    "appRules": [
+      {
+        "id": "ar1",
+        "appId": "p1",
+        "enabled": true
+      },
+      {
+        "id": "ar2",
+        "appId": "p3",
+        "enabled": true
+      },
+      {
+        "id": "ar3",
+        "appId": "gone",
+        "enabled": true
+      }
+    ]
+  },
+  "output": {
+    "customAppPresets": [
+      {
+        "id": "p1",
+        "installedApplication": {
+          "name": "a"
+        },
+        "geositeTags": []
+      },
+      {
+        "id": "p2",
+        "installedApplication": {
+          "name": "b"
+        },
+        "geositeTags": []
+      }
+    ],
+    "appRules": [
+      {
+        "id": "ar1",
+        "appId": "p1",
+        "enabled": true
+      }
+    ]
+  },
+  "extra": {
+    "changed": true
+  }
+}

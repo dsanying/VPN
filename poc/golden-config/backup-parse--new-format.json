@@ -1,0 +1,11 @@
+{
+  "kind": "backup-parse",
+  "name": "new-format",
+  "input": "{\"version\":\"1.0\",\"platform\":\"darwin\",\"config\":{\"servers\":[]}}",
+  "output": {
+    "config": {
+      "servers": []
+    },
+    "platform": "darwin"
+  }
+}

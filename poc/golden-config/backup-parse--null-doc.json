@@ -1,0 +1,8 @@
+{
+  "kind": "backup-parse",
+  "name": "null-doc",
+  "input": "null",
+  "output": {
+    "error": "invalid_format"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "garbage",
+  "input": "hello",
+  "output": false
+}

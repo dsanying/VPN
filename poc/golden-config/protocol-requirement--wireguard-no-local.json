@@ -1,0 +1,13 @@
+{
+  "kind": "protocol-requirement",
+  "name": "wireguard-no-local",
+  "input": {
+    "protocol": "wireguard",
+    "wireguardSettings": {
+      "privateKey": "a",
+      "peerPublicKey": "b",
+      "localAddress": []
+    }
+  },
+  "output": "WireGuard server requires privateKey, peerPublicKey and localAddress"
+}

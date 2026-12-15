@@ -1,0 +1,124 @@
+{
+  "kind": "backup-merge",
+  "name": "replace-rules-general",
+  "input": {
+    "current": {
+      "servers": [
+        {
+          "id": "cm1",
+          "name": "cm1",
+          "protocol": "vless"
+        },
+        {
+          "id": "cx1",
+          "name": "cx1",
+          "protocol": "tailscale"
+        },
+        {
+          "id": "cs1",
+          "name": "cs1",
+          "protocol": "vmess",
+          "subscriptionId": "subA"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": [
+        {
+          "cur": 1
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "subA"
+        }
+      ],
+      "customRuleSets": [
+        {
+          "id": "rs-cur"
+        }
+      ],
+      "appRules": [
+        {
+          "cur": 2
+        }
+      ],
+      "customAppPresets": [
+        {
+          "id": "p-cur"
+        }
+      ]
+    },
+    "backup": {
+      "servers": [
+        {
+          "id": "bm1",
+          "name": "bm1",
+          "protocol": "vless"
+        },
+        {
+          "id": "bm2",
+          "name": "bm2",
+          "protocol": "vmess"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "global",
+      "customRules": [
+        {
+          "bak": 1
+        }
+      ]
+    },
+    "selected": [
+      "customRules",
+      "generalSettings"
+    ]
+  },
+  "output": {
+    "config": {
+      "servers": [
+        {
+          "id": "cm1",
+          "name": "cm1",
+          "protocol": "vless"
+        },
+        {
+          "id": "cx1",
+          "name": "cx1",
+          "protocol": "tailscale"
+        },
+        {
+          "id": "cs1",
+          "name": "cs1",
+          "protocol": "vmess",
+          "subscriptionId": "subA"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "global",
+      "customRules": [
+        {
+          "bak": 1
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "subA"
+        }
+      ],
+      "customRuleSets": [],
+      "appRules": [
+        {
+          "cur": 2
+        }
+      ],
+      "customAppPresets": [
+        {
+          "id": "p-cur"
+        }
+      ]
+    },
+    "skipped": []
+  }
+}

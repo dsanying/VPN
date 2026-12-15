@@ -1,0 +1,8 @@
+{
+  "kind": "backup-parse",
+  "name": "no-version-no-servers",
+  "input": "{\"foo\":1}",
+  "output": {
+    "error": "invalid_format"
+  }
+}

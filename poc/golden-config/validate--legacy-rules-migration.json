@@ -1,0 +1,128 @@
+{
+  "kind": "validate",
+  "name": "legacy-rules-migration",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "r1",
+        "domains": [
+          "example.com",
+          "*.foo.cn",
+          "geosite:cn"
+        ],
+        "ipCidr": [
+          "10.0.0.0/8"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "remarks": "old"
+      },
+      {
+        "id": "r2",
+        "domains": [],
+        "action": "weird"
+      },
+      {
+        "id": "r3",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "direct",
+        "enabled": true
+      },
+      "garbage"
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "r1",
+        "type": "domainSuffix",
+        "values": [
+          "example.com",
+          "foo.cn"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "remarks": "old"
+      },
+      {
+        "id": "r1_geosite",
+        "type": "geosite",
+        "values": [
+          "cn"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "remarks": "old"
+      },
+      {
+        "id": "r1_ip",
+        "type": "ipCidr",
+        "values": [
+          "10.0.0.0/8"
+        ],
+        "action": "proxy",
+        "enabled": true,
+        "remarks": "old (IP)"
+      },
+      {
+        "id": "r2",
+        "type": "domainSuffix",
+        "values": [],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "r3",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": []
+}

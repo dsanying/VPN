@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "socks-ok",
+  "input": {
+    "protocol": "socks"
+  },
+  "output": null
+}

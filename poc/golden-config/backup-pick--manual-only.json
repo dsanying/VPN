@@ -1,0 +1,80 @@
+{
+  "kind": "backup-pick",
+  "name": "manual-only",
+  "input": {
+    "config": {
+      "servers": [
+        {
+          "id": "m1",
+          "name": "m1",
+          "protocol": "vless"
+        },
+        {
+          "id": "x1",
+          "name": "x1",
+          "protocol": "tailscale"
+        },
+        {
+          "id": "s1",
+          "name": "s1",
+          "protocol": "vmess",
+          "subscriptionId": "sub1"
+        }
+      ],
+      "selectedServerId": "m1",
+      "proxyMode": "global",
+      "customRules": [
+        {
+          "a": 1
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "sub1"
+        }
+      ],
+      "customRuleSets": [
+        {
+          "id": "rs1"
+        }
+      ],
+      "appRules": [
+        {
+          "b": 2
+        }
+      ],
+      "appRulesSeeded": true,
+      "customAppPresets": [
+        {
+          "id": "p1"
+        }
+      ],
+      "enableIPv6": true,
+      "clashApiSecret": "fictional-secret",
+      "privacyPassword": "x",
+      "diagnosticCapture": {
+        "prevLogLevel": "info"
+      },
+      "builtinGeoMeta": {
+        "x": {}
+      },
+      "ruleResources": [
+        {
+          "id": "retired"
+        }
+      ]
+    },
+    "selected": [
+      "manualNodes"
+    ]
+  },
+  "output": {
+    "servers": [
+      {
+        "id": "m1",
+        "name": "m1",
+        "protocol": "vless"
+      }
+    ]
+  }
+}

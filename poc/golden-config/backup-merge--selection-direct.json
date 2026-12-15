@@ -1,0 +1,58 @@
+{
+  "kind": "backup-merge",
+  "name": "selection-direct",
+  "input": {
+    "current": {
+      "servers": [
+        {
+          "id": "m1",
+          "name": "m1",
+          "protocol": "vless"
+        }
+      ],
+      "selectedServerId": "__direct__",
+      "proxyMode": "smart",
+      "customRules": []
+    },
+    "backup": {
+      "servers": [
+        {
+          "id": "m1",
+          "name": "m1",
+          "protocol": "vless"
+        },
+        {
+          "id": "m2",
+          "name": "m2",
+          "protocol": "vmess"
+        }
+      ],
+      "selectedServerId": null,
+      "proxyMode": "smart",
+      "customRules": []
+    },
+    "selected": [
+      "manualNodes"
+    ]
+  },
+  "output": {
+    "config": {
+      "servers": [
+        {
+          "id": "m1",
+          "name": "m1",
+          "protocol": "vless"
+        },
+        {
+          "id": "m2",
+          "name": "m2",
+          "protocol": "vmess"
+        }
+      ],
+      "selectedServerId": "__direct__",
+      "proxyMode": "smart",
+      "customRules": []
+    },
+    "skipped": []
+  }
+}

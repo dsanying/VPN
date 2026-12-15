@@ -1,0 +1,60 @@
+{
+  "kind": "nodegroup",
+  "name": "reorder-mixed",
+  "input": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub1",
+          "name": "A"
+        },
+        {
+          "id": "sub2",
+          "name": "B"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g1",
+          "name": "G1"
+        },
+        {
+          "id": "g2",
+          "name": "G2"
+        }
+      ]
+    },
+    "ids": [
+      "g2",
+      "sub2",
+      "g1",
+      "sub1"
+    ]
+  },
+  "output": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub2",
+          "name": "B"
+        },
+        {
+          "id": "sub1",
+          "name": "A"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g2",
+          "name": "G2"
+        },
+        {
+          "id": "g1",
+          "name": "G1"
+        }
+      ]
+    },
+    "changed": true
+  },
+  "warnings": []
+}

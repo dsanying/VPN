@@ -1,0 +1,120 @@
+{
+  "kind": "validate",
+  "name": "groupid-cleanup",
+  "input": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "s1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>",
+        "groupId": "g1"
+      },
+      {
+        "id": "s2",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>",
+        "groupId": "gone"
+      },
+      {
+        "id": "s3",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>",
+        "groupId": "g1",
+        "subscriptionId": "sub-x"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "G"
+      }
+    ]
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "s1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>",
+        "groupId": "g1"
+      },
+      {
+        "id": "s2",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      },
+      {
+        "id": "s3",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>",
+        "subscriptionId": "sub-x"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "G"
+      }
+    ],
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 清除 2 个节点的失效分组归属（组已删除或节点属订阅），节点回落「手动添加」"
+  ]
+}

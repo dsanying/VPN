@@ -1,0 +1,11 @@
+{
+  "kind": "server-complete",
+  "name": "incomplete-no-address",
+  "input": {
+    "id": "s",
+    "protocol": "vless",
+    "port": 443,
+    "uuid": "u"
+  },
+  "output": false
+}

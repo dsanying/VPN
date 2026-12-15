@@ -1,0 +1,84 @@
+{
+  "kind": "disable-rules-targeting",
+  "name": "base",
+  "input": {
+    "customRules": [
+      {
+        "id": "r1",
+        "targetServerId": "srv1",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      },
+      {
+        "id": "r2",
+        "targetServerId": "srv2",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      },
+      {
+        "id": "r3",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      }
+    ],
+    "appRules": [
+      {
+        "id": "ar1",
+        "targetServerId": "srv1",
+        "enabled": true,
+        "appId": "p1"
+      }
+    ]
+  },
+  "output": {
+    "customRules": [
+      {
+        "id": "r1",
+        "enabled": false,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      },
+      {
+        "id": "r2",
+        "targetServerId": "srv2",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      },
+      {
+        "id": "r3",
+        "enabled": true,
+        "type": "domain",
+        "values": [
+          "a"
+        ],
+        "action": "proxy"
+      }
+    ],
+    "appRules": [
+      {
+        "id": "ar1",
+        "enabled": false,
+        "appId": "p1"
+      }
+    ]
+  }
+}

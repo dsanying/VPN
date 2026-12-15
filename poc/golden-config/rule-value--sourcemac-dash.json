@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "sourcemac-dash",
+  "input": {
+    "type": "sourceMac",
+    "value": "00-11-22-33-44-55"
+  },
+  "output": true
+}

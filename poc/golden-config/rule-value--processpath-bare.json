@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "processpath-bare",
+  "input": {
+    "type": "processPath",
+    "value": "chrome"
+  },
+  "output": false
+}

@@ -1,0 +1,7 @@
+{
+  "kind": "nodegroup",
+  "name": "reorder-nonarray",
+  "input": {},
+  "error": "Invalid subscription order",
+  "warnings": []
+}

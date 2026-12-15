@@ -1,0 +1,11 @@
+{
+  "kind": "backup-parse",
+  "name": "valid-no-platform",
+  "input": "{\"version\":\"1.0\",\"config\":{\"servers\":[],\"customRules\":[]}}",
+  "output": {
+    "config": {
+      "servers": [],
+      "customRules": []
+    }
+  }
+}

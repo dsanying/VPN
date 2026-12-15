@@ -1,0 +1,157 @@
+{
+  "kind": "validate",
+  "name": "rules-sanitize",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "ok",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "badtype",
+        "type": "weird",
+        "values": [
+          "a"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "noaction",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "weird",
+        "enabled": true
+      },
+      {
+        "id": "notbool",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": "yes"
+      },
+      {
+        "id": "novalues",
+        "type": "domain",
+        "values": "a.com",
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "mixedvals",
+        "type": "domain",
+        "values": [
+          "ok.com",
+          42,
+          null,
+          "bad domain!!"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "badcidr",
+        "type": "ipCidr",
+        "values": [
+          "10.0.0.0/40",
+          "10.0.0.0/8"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [
+      {
+        "id": "ok",
+        "type": "domain",
+        "values": [
+          "a.com"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "mixedvals",
+        "type": "domain",
+        "values": [
+          "ok.com",
+          "bad domain!!"
+        ],
+        "action": "proxy",
+        "enabled": true
+      },
+      {
+        "id": "badcidr",
+        "type": "ipCidr",
+        "values": [
+          "10.0.0.0/40",
+          "10.0.0.0/8"
+        ],
+        "action": "direct",
+        "enabled": true
+      }
+    ],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] 丢弃 5 条非法规则",
+    "[ConfigManager] 清洗 2 处规则非法字段（已保留/重置默认）"
+  ]
+}

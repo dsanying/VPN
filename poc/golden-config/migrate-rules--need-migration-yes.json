@@ -1,0 +1,26 @@
+{
+  "kind": "migrate-rules",
+  "name": "need-migration-yes",
+  "input": [
+    {
+      "id": "r6",
+      "domains": [
+        "a.com"
+      ]
+    }
+  ],
+  "output": [
+    {
+      "id": "r6",
+      "type": "domainSuffix",
+      "values": [
+        "a.com"
+      ],
+      "action": "proxy",
+      "enabled": true
+    }
+  ],
+  "extra": {
+    "needsMigration": true
+  }
+}

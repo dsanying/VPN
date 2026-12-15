@@ -1,0 +1,11 @@
+{
+  "kind": "validate-rule",
+  "name": "bad-mirror-type",
+  "input": {
+    "type": "weird",
+    "values": [
+      "a.com"
+    ]
+  },
+  "output": false
+}

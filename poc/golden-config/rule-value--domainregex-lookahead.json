@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domainregex-lookahead",
+  "input": {
+    "type": "domainRegex",
+    "value": "a(?=b)"
+  },
+  "output": false
+}

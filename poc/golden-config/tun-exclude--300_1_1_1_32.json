@@ -1,0 +1,6 @@
+{
+  "kind": "tun-exclude",
+  "name": "300_1_1_1_32",
+  "input": "300.1.1.1/32",
+  "output": null
+}

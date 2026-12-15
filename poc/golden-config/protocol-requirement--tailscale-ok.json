@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "tailscale-ok",
+  "input": {
+    "protocol": "tailscale"
+  },
+  "output": null
+}

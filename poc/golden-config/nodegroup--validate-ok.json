@@ -1,0 +1,15 @@
+{
+  "kind": "nodegroup",
+  "name": "validate-ok",
+  "input": {
+    "groups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "name": "Beta"
+  },
+  "output": "Beta",
+  "warnings": []
+}

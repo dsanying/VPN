@@ -1,0 +1,15 @@
+{
+  "kind": "nodegroup",
+  "name": "rename-missing",
+  "input": {
+    "nodeGroups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "servers": []
+  },
+  "error": "节点组不存在: nope",
+  "warnings": []
+}

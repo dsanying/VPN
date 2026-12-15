@@ -1,0 +1,62 @@
+{
+  "kind": "migrate-rules",
+  "name": "legacy-full",
+  "input": [
+    {
+      "id": "r1",
+      "domains": [
+        "a.com",
+        "*.b.cn",
+        "geosite:cn"
+      ],
+      "ipCidr": [
+        "10.0.0.0/8"
+      ],
+      "action": "direct",
+      "enabled": false,
+      "remarks": "note",
+      "targetServerId": "srv1",
+      "bypassFakeIP": true
+    }
+  ],
+  "output": [
+    {
+      "id": "r1",
+      "type": "domainSuffix",
+      "values": [
+        "a.com",
+        "b.cn"
+      ],
+      "action": "direct",
+      "enabled": false,
+      "bypassFakeIP": true,
+      "targetServerId": "srv1",
+      "remarks": "note"
+    },
+    {
+      "id": "r1_geosite",
+      "type": "geosite",
+      "values": [
+        "cn"
+      ],
+      "action": "direct",
+      "enabled": false,
+      "targetServerId": "srv1",
+      "remarks": "note"
+    },
+    {
+      "id": "r1_ip",
+      "type": "ipCidr",
+      "values": [
+        "10.0.0.0/8"
+      ],
+      "action": "direct",
+      "enabled": false,
+      "targetServerId": "srv1",
+      "remarks": "note (IP)"
+    }
+  ],
+  "extra": {
+    "needsMigration": true
+  }
+}

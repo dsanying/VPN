@@ -1,0 +1,15 @@
+{
+  "kind": "nodegroup",
+  "name": "validate-dupe-case",
+  "input": {
+    "groups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "name": "alpha"
+  },
+  "error": "节点组名称已存在: alpha",
+  "warnings": []
+}

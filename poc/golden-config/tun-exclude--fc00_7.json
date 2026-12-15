@@ -1,0 +1,6 @@
+{
+  "kind": "tun-exclude",
+  "name": "fc00_7",
+  "input": "fc00::/7",
+  "output": "fc00::/7"
+}

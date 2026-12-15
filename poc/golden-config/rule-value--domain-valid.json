@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domain-valid",
+  "input": {
+    "type": "domain",
+    "value": "example.com"
+  },
+  "output": true
+}

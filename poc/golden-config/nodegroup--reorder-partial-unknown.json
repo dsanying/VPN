@@ -1,0 +1,50 @@
+{
+  "kind": "nodegroup",
+  "name": "reorder-partial-unknown",
+  "input": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub1"
+        },
+        {
+          "id": "sub2"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g1"
+        },
+        {
+          "id": "g2"
+        }
+      ]
+    },
+    "ids": [
+      "sub2",
+      "unknown"
+    ]
+  },
+  "output": {
+    "config": {
+      "subscriptions": [
+        {
+          "id": "sub2"
+        },
+        {
+          "id": "sub1"
+        }
+      ],
+      "nodeGroups": [
+        {
+          "id": "g1"
+        },
+        {
+          "id": "g2"
+        }
+      ]
+    },
+    "changed": true
+  },
+  "warnings": []
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "backup-parse",
+  "name": "null-server-entry",
+  "input": "{\"servers\":[null]}",
+  "output": {
+    "error": "invalid_format"
+  }
+}

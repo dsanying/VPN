@@ -1,0 +1,6 @@
+{
+  "kind": "tun-exclude",
+  "name": "fd00_8",
+  "input": "fd00::/8",
+  "output": "fd00::/8"
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "protocol-requirement",
+  "name": "custom-array",
+  "input": {
+    "protocol": "custom",
+    "customSettings": {
+      "outbound": []
+    }
+  },
+  "output": "Custom protocol requires a JSON outbound object with a \"type\" field"
+}

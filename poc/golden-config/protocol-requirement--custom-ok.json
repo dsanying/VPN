@@ -1,0 +1,13 @@
+{
+  "kind": "protocol-requirement",
+  "name": "custom-ok",
+  "input": {
+    "protocol": "custom",
+    "customSettings": {
+      "outbound": {
+        "type": "vless"
+      }
+    }
+  },
+  "output": null
+}

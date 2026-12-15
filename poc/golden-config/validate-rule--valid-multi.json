@@ -1,0 +1,25 @@
+{
+  "kind": "validate-rule",
+  "name": "valid-multi",
+  "input": {
+    "type": "domain",
+    "values": [
+      "a.com"
+    ],
+    "conditions": [
+      {
+        "type": "domain",
+        "values": [
+          "a.com"
+        ]
+      },
+      {
+        "type": "port",
+        "values": [
+          "443"
+        ]
+      }
+    ]
+  },
+  "output": true
+}

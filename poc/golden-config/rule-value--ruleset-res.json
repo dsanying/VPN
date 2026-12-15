@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ruleset-res",
+  "input": {
+    "type": "ruleSet",
+    "value": "res:abc"
+  },
+  "output": true
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-single",
+  "input": {
+    "type": "port",
+    "value": "443"
+  },
+  "output": true
+}

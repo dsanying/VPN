@@ -1,0 +1,18 @@
+{
+  "kind": "retired-runtime",
+  "name": "base",
+  "input": {
+    "logLevel": "x",
+    "dnsConfig": {
+      "enableFakeIp": 1
+    },
+    "keep": true
+  },
+  "output": {
+    "dnsConfig": {},
+    "keep": true
+  },
+  "extra": {
+    "changed": true
+  }
+}

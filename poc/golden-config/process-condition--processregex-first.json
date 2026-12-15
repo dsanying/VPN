@@ -1,0 +1,8 @@
+{
+  "kind": "process-condition",
+  "name": "processregex-first",
+  "input": {
+    "type": "processPathRegex"
+  },
+  "output": true
+}

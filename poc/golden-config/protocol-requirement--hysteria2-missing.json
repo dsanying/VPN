@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "hysteria2-missing",
+  "input": {
+    "protocol": "hysteria2"
+  },
+  "output": "Hysteria2 server requires password"
+}

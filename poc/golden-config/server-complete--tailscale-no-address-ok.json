@@ -1,0 +1,9 @@
+{
+  "kind": "server-complete",
+  "name": "tailscale-no-address-ok",
+  "input": {
+    "id": "s",
+    "protocol": "tailscale"
+  },
+  "output": true
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "backup-detect",
+  "name": "manual-only",
+  "input": {
+    "servers": [
+      {
+        "id": "m1",
+        "name": "m1",
+        "protocol": "vless"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "customRules": []
+  },
+  "output": [
+    "manualNodes",
+    "generalSettings"
+  ]
+}

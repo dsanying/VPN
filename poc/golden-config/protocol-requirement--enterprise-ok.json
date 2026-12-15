@@ -1,0 +1,13 @@
+{
+  "kind": "protocol-requirement",
+  "name": "enterprise-ok",
+  "input": {
+    "protocol": "enterprise",
+    "enterpriseSettings": {
+      "profileId": "p",
+      "gateway": {},
+      "client": {}
+    }
+  },
+  "output": null
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "sourcemac-cisco",
+  "input": {
+    "type": "sourceMac",
+    "value": "0011.2233.4455"
+  },
+  "output": true
+}

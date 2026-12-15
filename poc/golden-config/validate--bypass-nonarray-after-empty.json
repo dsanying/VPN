@@ -1,0 +1,27 @@
+{
+  "kind": "validate",
+  "name": "bypass-nonarray-after-empty",
+  "input": {
+    "subscriptions": [],
+    "servers": [],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "bypassProcesses": "nope"
+  },
+  "error": "bypassProcesses must be an array",
+  "warnings": []
+}

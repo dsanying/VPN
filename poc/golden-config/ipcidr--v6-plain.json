@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v6-plain",
+  "input": "::1",
+  "output": true
+}

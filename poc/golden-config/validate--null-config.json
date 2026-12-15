@@ -1,0 +1,7 @@
+{
+  "kind": "validate",
+  "name": "null-config",
+  "input": null,
+  "error": "Config is null or undefined",
+  "warnings": []
+}

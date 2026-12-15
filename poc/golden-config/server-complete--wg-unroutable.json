@@ -1,0 +1,18 @@
+{
+  "kind": "server-complete",
+  "name": "wg-unroutable",
+  "input": {
+    "id": "s",
+    "protocol": "wireguard",
+    "wireguardSettings": {
+      "privateKey": "a",
+      "peerPublicKey": "b",
+      "localAddress": [
+        "10.0.0.1/32"
+      ],
+      "allowedIPs": [],
+      "allowInternet": false
+    }
+  },
+  "output": false
+}

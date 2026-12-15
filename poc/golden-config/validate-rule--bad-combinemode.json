@@ -1,0 +1,12 @@
+{
+  "kind": "validate-rule",
+  "name": "bad-combinemode",
+  "input": {
+    "type": "domain",
+    "values": [
+      "a.com"
+    ],
+    "combineMode": "xor"
+  },
+  "output": false
+}

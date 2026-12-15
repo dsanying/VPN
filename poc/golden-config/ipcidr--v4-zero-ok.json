@@ -1,0 +1,6 @@
+{
+  "kind": "ipcidr",
+  "name": "v4-zero-ok",
+  "input": "0.0.0.0/0",
+  "output": true
+}

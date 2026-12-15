@@ -1,0 +1,15 @@
+{
+  "kind": "nodegroup",
+  "name": "validate-dupe-excluded-self",
+  "input": {
+    "groups": [
+      {
+        "id": "g1",
+        "name": "Alpha"
+      }
+    ],
+    "name": "alpha"
+  },
+  "output": "alpha",
+  "warnings": []
+}

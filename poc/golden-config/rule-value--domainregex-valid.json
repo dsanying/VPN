@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domainregex-valid",
+  "input": {
+    "type": "domainRegex",
+    "value": "^a.*b$"
+  },
+  "output": true
+}

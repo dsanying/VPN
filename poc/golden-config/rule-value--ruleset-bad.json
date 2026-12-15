@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "ruleset-bad",
+  "input": {
+    "type": "ruleSet",
+    "value": "ftp://x"
+  },
+  "output": false
+}

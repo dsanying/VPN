@@ -1,0 +1,34 @@
+{
+  "kind": "retired",
+  "name": "runtime-keys",
+  "input": {
+    "autoCheckUpdate": true,
+    "autoUpdateCore": false,
+    "mainSessionViaProxy": true,
+    "autoUpdateSubscriptionOnStart": false,
+    "subscriptionUpdateIntervalHours": 12,
+    "blockQuic": true,
+    "speedTestUrl": "https://x",
+    "logLevel": "info",
+    "diagnosticCapture": true,
+    "helperPromptDismissed": true,
+    "helperDisabledPromptDismissed": true,
+    "helperUpgradePromptDismissed": true,
+    "keepMe": 1,
+    "dnsConfig": {
+      "enableFakeIp": true,
+      "fakeIpToggleMigrated": true,
+      "fakeIpTunAutoEnable": false,
+      "domesticDns": "a"
+    }
+  },
+  "output": {
+    "keepMe": 1,
+    "dnsConfig": {
+      "domesticDns": "a"
+    }
+  },
+  "extra": {
+    "changed": true
+  }
+}

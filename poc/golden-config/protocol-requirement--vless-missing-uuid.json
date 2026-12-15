@@ -1,0 +1,8 @@
+{
+  "kind": "protocol-requirement",
+  "name": "vless-missing-uuid",
+  "input": {
+    "protocol": "vless"
+  },
+  "output": "VLESS server requires uuid"
+}

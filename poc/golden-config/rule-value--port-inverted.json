@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "port-inverted",
+  "input": {
+    "type": "port",
+    "value": "2000-1000"
+  },
+  "output": false
+}

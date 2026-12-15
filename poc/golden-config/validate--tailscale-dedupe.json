@@ -1,0 +1,86 @@
+{
+  "kind": "validate",
+  "name": "tailscale-dedupe",
+  "input": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "ts-1",
+        "name": "TS-A",
+        "protocol": "tailscale"
+      },
+      {
+        "id": "ts-2",
+        "name": "TS-B",
+        "protocol": "tailscale"
+      },
+      {
+        "id": "good-1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      }
+    ],
+    "selectedServerId": "ts-2",
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090
+  },
+  "output": {
+    "subscriptions": [],
+    "servers": [
+      {
+        "id": "ts-1",
+        "name": "TS-A",
+        "protocol": "tailscale"
+      },
+      {
+        "id": "good-1",
+        "name": "HK-01",
+        "protocol": "vless",
+        "address": "a.example.com",
+        "port": 443,
+        "uuid": "<UUID>"
+      }
+    ],
+    "selectedServerId": null,
+    "proxyMode": "smart",
+    "proxyModeType": "systemProxy",
+    "tunConfig": {
+      "mtu": 1350,
+      "stack": "system",
+      "autoRoute": true,
+      "strictRoute": true
+    },
+    "customRules": [],
+    "autoStart": false,
+    "silentStart": false,
+    "autoConnect": false,
+    "minimizeToTray": false,
+    "mixedPort": 7890,
+    "controlPort": 9090,
+    "autoLightweightMode": false,
+    "rememberWindowSize": true,
+    "interruptConnectionsOnSwitch": true,
+    "restartOnNodeChange": false,
+    "bypassProcesses": []
+  },
+  "warnings": [
+    "[ConfigManager] Tailscale 单节点硬限：丢弃 1 个多余 Tailscale 节点（保留第一个）",
+    "[ConfigManager] selectedServerId 指向已不存在的节点（坏节点已剔除 / Tailscale 去重），归零为未选节点"
+  ]
+}

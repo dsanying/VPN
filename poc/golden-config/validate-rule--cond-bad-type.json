@@ -1,0 +1,19 @@
+{
+  "kind": "validate-rule",
+  "name": "cond-bad-type",
+  "input": {
+    "type": "domain",
+    "values": [
+      "a.com"
+    ],
+    "conditions": [
+      {
+        "type": "weird",
+        "values": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "output": false
+}

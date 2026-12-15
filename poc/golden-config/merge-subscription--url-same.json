@@ -1,0 +1,31 @@
+{
+  "kind": "merge-subscription",
+  "name": "url-same",
+  "input": {
+    "stored": {
+      "id": "s1",
+      "name": "A",
+      "url": "https://a.example.com/1",
+      "createdAt": "<NOW>",
+      "etag": "e",
+      "lastModified": "m"
+    },
+    "incoming": {
+      "id": "s1",
+      "name": "A2",
+      "url": "https://a.example.com/1",
+      "createdAt": "hacked",
+      "etag": "e",
+      "lastModified": "m"
+    }
+  },
+  "output": {
+    "id": "s1",
+    "name": "A2",
+    "url": "https://a.example.com/1",
+    "createdAt": "<NOW>",
+    "etag": "e",
+    "lastModified": "m"
+  },
+  "warnings": []
+}

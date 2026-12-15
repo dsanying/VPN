@@ -1,0 +1,9 @@
+{
+  "kind": "rule-value",
+  "name": "domainregex-invalid",
+  "input": {
+    "type": "domainRegex",
+    "value": "(["
+  },
+  "output": false
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "protocol-requirement",
+  "name": "wireguard-ok",
+  "input": {
+    "protocol": "wireguard",
+    "wireguardSettings": {
+      "privateKey": "a",
+      "peerPublicKey": "b",
+      "localAddress": [
+        "10.0.0.1/32"
+      ]
+    }
+  },
+  "output": null
+}
