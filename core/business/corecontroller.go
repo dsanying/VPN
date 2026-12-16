@@ -134,9 +134,14 @@ func (c *CoreController) initializeLocked(ctx context.Context) error {
 		return nil
 	}
 	detach, err := c.native.SubscribeStatus(ctx, func(status *CoreStatus) {
-		c.mu.Lock()
-		c.publishLocked(status)
-		c.mu.Unlock()
+		// 宿主监听回调可能同步触发（java bridge 在订阅线程直接回调），
+		// 而本函数持有 c.mu——同步进入 publishLocked 会自死锁。
+		// TS 原语义经 promise 链异步派发；这里以 goroutine 等价异步化。
+		go func(status *CoreStatus) {
+			c.mu.Lock()
+			c.publishLocked(status)
+			c.mu.Unlock()
+		}(status)
 	})
 	if err != nil {
 		return err
