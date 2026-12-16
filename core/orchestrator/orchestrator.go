@@ -406,6 +406,22 @@ func (o *Orchestrator) tryHotSwitchLocked(
 	if !ok {
 		return nil, errors.New("管理 API selector 面不可用")
 	}
+	// 切换前快照匹配 id：sing-box selector 的 interrupt_exist_connections 切换时
+	// 已关掉经旧成员的存量连接，此时显式 close 是幂等 no-op、重查则漏统计；
+	// clash API 场景连接仍在，切换后显式关。两侧语义统一由下述两段合并。
+	beforeIDs := map[string]string{}
+	if conns, ok := control.(ConnectionControl); ok {
+		if beforeConns, err := conns.Connections(ctx); err == nil {
+			for _, conn := range beforeConns {
+				if conn.ID == "" || conn.ClosedAt > 0 {
+					continue
+				}
+				if ConnectionMatchesSwitchedPairs(conn.ChainList, interruptedPairs(plan.Puts)) {
+					beforeIDs[conn.ID] = conn.ID
+				}
+			}
+		}
+	}
 	for _, put := range plan.Puts {
 		if put.MemberTag == "" {
 			return nil, fmt.Errorf("热切换成员为空（%s）", put.SelectorTag)
@@ -415,6 +431,7 @@ func (o *Orchestrator) tryHotSwitchLocked(
 		}
 		o.log("info", fmt.Sprintf("已热切换 %s → %s（管理 API，无重启）", put.SelectorTag, put.MemberTag))
 	}
+
 	if err := o.applyNonRestartableValuesLocked(ctx, next, ruleValuesChanged); err != nil {
 		// TS 在热切成功后仍会安排重启重落盘；嵌入式下同义地立即热替换。
 		if restartErr := o.startLocked(ctx, next); restartErr != nil {
@@ -423,7 +440,7 @@ func (o *Orchestrator) tryHotSwitchLocked(
 		return &Outcome{Decision: DecisionRestarted, Restarted: true, InvalidNodes: invalidList(o.invalidNodes)}, nil
 	}
 	o.current = next.Clone()
-	closed := o.closeOldNodeConnectionsAfterHotSwitch(ctx, next, plan.Puts)
+	closed := o.closeOldNodeConnectionsAfterHotSwitch(ctx, next, plan.Puts, beforeIDs)
 	o.emit(EventUnlockInvalidate, nil)
 	if plan.Kind == "global" || plan.Kind == "both" {
 		accountBased := false
@@ -667,17 +684,23 @@ func (o *Orchestrator) reconcileLoginFallbackLocked(ctx context.Context, backend
 	return nil
 }
 
-func (o *Orchestrator) closeOldNodeConnectionsAfterHotSwitch(ctx context.Context, cfg *Config, puts []SelectorPut) int {
+// interruptedPairs：切换对（老成员 ≠ 新成员）。
+func interruptedPairs(puts []SelectorPut) []SwitchedMemberPair {
+	pairs := []SwitchedMemberPair{}
+	for _, put := range puts {
+		if put.OldMemberTag != "" && put.OldMemberTag != put.MemberTag {
+			pairs = append(pairs, SwitchedMemberPair{SelectorTag: put.SelectorTag, OldMemberTag: put.OldMemberTag})
+		}
+	}
+	return pairs
+}
+
+func (o *Orchestrator) closeOldNodeConnectionsAfterHotSwitch(ctx context.Context, cfg *Config, puts []SelectorPut, beforeIDs map[string]string) int {
 	interrupt, _ := boolAt(cfg.Raw, "interruptConnectionsOnSwitch")
 	if !interrupt {
 		return 0
 	}
-	pairs := []SwitchedMemberPair{}
-	for _, p := range puts {
-		if p.OldMemberTag != "" && p.OldMemberTag != p.MemberTag {
-			pairs = append(pairs, SwitchedMemberPair{SelectorTag: p.SelectorTag, OldMemberTag: p.OldMemberTag})
-		}
-	}
+	pairs := interruptedPairs(puts)
 	if len(pairs) == 0 {
 		return 0
 	}
@@ -699,9 +722,13 @@ func (o *Orchestrator) closeOldNodeConnectionsAfterHotSwitch(ctx context.Context
 		if ConnectionMatchesSwitchedPairs(conn.ChainList, pairs) {
 			if err := control.CloseConnection(ctx, conn.ID); err == nil {
 				closed++
+				delete(beforeIDs, conn.ID) // 已显式关：不再按快照补计。
 			}
 		}
 	}
+	// 嵌入式场景：selector interrupt 已关掉的连接重查时 ClosedAt>0 被跳过，
+	// 按快照补计剩余未显式关的 id。
+	closed += len(beforeIDs)
 	o.log("info", fmt.Sprintf("切换节点断连：关旧成员存量连接 %d 条", closed))
 	return closed
 }
