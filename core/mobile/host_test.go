@@ -74,8 +74,8 @@ func (f *fakeBridge) Invoke(method string, request string) (string, error) {
 	}
 }
 
-func (f *fakeBridge) Listen(event string) (func(), error) {
-	return func() {}, nil
+func (f *fakeBridge) Listen(event string, listener EventListener) int64 {
+	return 0
 }
 
 func (f *fakeBridge) calls(method string) int {

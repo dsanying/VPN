@@ -30,13 +30,18 @@ var InstallSecret = ""
 
 // HostBridge：java 侧实现的原语桥。方法面 = NativeClientPrimitives 的 IPC 方法名
 // 减去已进程内化的内核控制面。gomobile 绑定友好（全 string 进出）。
+// EventListener：java 侧事件回调实现（gomobile 绑定友好：接口而非函数类型）。
+type EventListener interface {
+	OnEvent(payload string)
+}
+
 type HostBridge interface {
 	// Invoke：按 method 分发到 java 原语；request 为 {"data": ...} 形参载荷，
 	// 返回值为原语成功值 JSON（错误经 error 通道）。
 	Invoke(method string, request string) (string, error)
-	// Listen：订阅 java 事件（statusChanged/networkChanged/coreEvent）；
-	// 返回取消句柄，事件载荷经 Service 分发回 Go。
-	Listen(event string) (cancel func(), err error)
+	// Listen：订阅 java 事件（statusChanged/networkChanged/coreEvent）。
+	// 返回 0 表示成功，非 0 为错误码文本。
+	Listen(event string, listener EventListener) int64
 }
 
 // listenerFn：gomobile 跨语言回调入口（Service 持有，Go 侧再分发）。
@@ -289,31 +294,33 @@ func (s *Service) SubscribeCoreEvents(ctx context.Context, topics []string) erro
 }
 
 func (s *Service) AddListener(ctx context.Context, event string, listener func(data any)) (business.NativeListenerHandle, error) {
-	cancel, err := s.bridge.Listen(event)
-	if err != nil {
-		return nil, err
-	}
-	wrapped := func(payload string) {
+	wrapped := listenerFn(func(payload string) {
 		var data any
 		if err := json.Unmarshal([]byte(payload), &data); err != nil {
 			return
 		}
 		listener(data)
-	}
+	})
 	registered[event] = append(registered[event], wrapped)
-	return &listenerHandle{event: event, remove: cancel, service: s}, nil
+	if code := s.bridge.Listen(event, callback{fn: wrapped}); code != 0 {
+		registered[event] = nil
+		return nil, fmt.Errorf("事件订阅失败: %d", code)
+	}
+	return &listenerHandle{event: event}, nil
 }
+
+// callback：listenerFn → EventListener 适配。
+type callback struct{ fn listenerFn }
+
+func (c callback) OnEvent(payload string) { c.fn(payload) }
 
 var registered = map[string][]listenerFn{}
 
 type listenerHandle struct {
-	event   string
-	remove  func()
-	service *Service
+	event string
 }
 
 func (h *listenerHandle) Remove() error {
-	h.remove()
 	registered[h.event] = nil
 	return nil
 }
