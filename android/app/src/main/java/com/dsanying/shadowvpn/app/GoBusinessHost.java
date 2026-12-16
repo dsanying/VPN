@@ -53,6 +53,10 @@ final class GoBusinessHost implements AutoCloseable {
         this.store = new NativeStateStore(this.context);
         bridgeWorker.execute(() -> {
             try {
+                // strip-mobile-aar-runtime 剥掉了 mobile AAR 里的 go runtime 类
+                // （与 libbox.aar 同源去重），其 System.loadLibrary("gojni") 一并消失；
+                // libgojni.so 仍在该 AAR 的 jni/ 中，这里显式加载。
+                System.loadLibrary("gojni");
                 // 内核状态目录与 NativeRuntime 同源（app 私有 files/core）。
                 com.dsanying.mobile.Mobile.setStateDirectory(
                     new java.io.File(this.context.getFilesDir(), "core").getAbsolutePath());
