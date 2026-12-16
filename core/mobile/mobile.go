@@ -131,12 +131,13 @@ func (a *App) Initialize() error {
 }
 
 // Maintain：后台维护入口（WorkManager 六小时周期调用；TS maintain 语义）。
+// 返回 {"nextAttemptAt": 毫秒时间戳}——与 TS runMaintenance 的 runDue 返回一致。
 func (a *App) Maintain() (string, error) {
-	count, err := a.s.rt.RunMaintenance(context.Background())
+	next, err := a.s.rt.RunMaintenance(context.Background())
 	if err != nil {
 		return "", err
 	}
-	return marshalJSON(map[string]any{"executed": count})
+	return marshalJSON(map[string]any{"nextAttemptAt": next})
 }
 
 func marshalJSON(value any) (string, error) {
