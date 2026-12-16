@@ -295,8 +295,14 @@ func (s *Service) ReadState(ctx context.Context, name string) (string, bool, str
 }
 
 func (s *Service) WriteState(ctx context.Context, name, content, expectedRevision string) (string, error) {
+	// java CAS 语义: 期望 revision 为 null 表示「文档尚不存在」；空串会与 null
+	// 比较失败（首次种子写入）。gomobile string 无法传 null，空串在此映射 null。
+	var expected any
+	if expectedRevision != "" {
+		expected = expectedRevision
+	}
 	out, err := s.invoke("writeState", map[string]any{
-		"name": name, "content": content, "expectedRevision": expectedRevision,
+		"name": name, "content": content, "expectedRevision": expected,
 	})
 	if err != nil {
 		return "", err

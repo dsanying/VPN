@@ -14,11 +14,12 @@ import (
 
 // fakeBridge：内存原语桥。行为覆盖状态存取、能力、文档与错误传播。
 type fakeBridge struct {
-	mu      sync.Mutex
-	methods map[string]int
-	store   map[string]string
-	rev     int
-	fail    string
+	mu               sync.Mutex
+	methods          map[string]int
+	store            map[string]string
+	rev              int
+	fail             string
+	lastExpectedNull bool
 }
 
 func (f *fakeBridge) Invoke(method string, request string) (string, error) {
@@ -35,16 +36,22 @@ func (f *fakeBridge) Invoke(method string, request string) (string, error) {
 		}
 		_ = json.Unmarshal([]byte(request), &req)
 		content, found := f.store[req.Name]
+		revision := any("r" + itoa(f.rev+1))
+		if !found {
+			revision = nil // 对齐 java: 文档不存在时 revision 为 null
+		}
 		f.rev++
 		return mustJSON(map[string]any{
-			"content": content, "found": found, "revision": "r" + itoa(f.rev),
+			"content": content, "found": found, "revision": revision,
 		}), nil
 	case "writeState":
 		var req struct {
-			Name    string `json:"name"`
-			Content string `json:"content"`
+			Name             string  `json:"name"`
+			Content          string  `json:"content"`
+			ExpectedRevision *string `json:"expectedRevision"`
 		}
 		_ = json.Unmarshal([]byte(request), &req)
+		f.lastExpectedNull = req.ExpectedRevision == nil
 		f.store[req.Name] = req.Content
 		f.rev++
 		return mustJSON(map[string]any{"revision": "r" + itoa(f.rev)}), nil
@@ -183,6 +190,22 @@ func TestKernelControlInProcessWithoutBridge(t *testing.T) {
 	// 停止未运行内核：应幂等成功。
 	if _, err := service.Stop(ctx); err != nil {
 		t.Fatalf("空闲停止应幂等成功: %v", err)
+	}
+}
+
+func TestFirstSeedWriteSendsNullExpectedRevision(t *testing.T) {
+	// java CAS: expectedRevision null = 文档尚不存在；空串与 null 比较失败。
+	// 引擎重建后首写必须把空 revision 映射为 null。
+	service, bridge := newTestService(t)
+	ctx := context.Background()
+	bridge.store["config"] = "" // 占位: 模拟「revision 未知但文档可能不存在」
+	delete(bridge.store, "config")
+	revision, err := service.WriteState(ctx, "config", "{}", "")
+	if err != nil {
+		t.Fatalf("首写失败: %v", err)
+	}
+	if revision == "" || !bridge.lastExpectedNull {
+		t.Fatalf("首写必须映射 expectedRevision=null, got null=%v revision=%q", bridge.lastExpectedNull, revision)
 	}
 }
 
