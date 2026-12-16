@@ -57,19 +57,19 @@ func CompatibilityEngine(server ServerConfig) string { return compatibilityEngin
 
 // ---- rules.ts / rule-compilation.ts ----
 
-func RuleConditions(rule Rule) []RuleCondition             { return ruleConditions(rule) }
-func CondMatcherFields(cond RuleCondition) map[string]any  { return condMatcherFields(cond) }
-func ParsePortValues(values []string) ([]int, []string)    { return parsePortValues(values) }
+func RuleConditions(rule Rule) []RuleCondition            { return ruleConditions(rule) }
+func CondMatcherFields(cond RuleCondition) map[string]any { return condMatcherFields(cond) }
+func ParsePortValues(values []string) ([]int, []string)   { return parsePortValues(values) }
 
 // ---- util.go / ip.ts / duration.ts / tls-spoof.ts ----
 
-func Dedupe(items []string) []string          { return dedupe(items) }
-func DedupeTrim(items []string) []string      { return dedupeTrim(items) }
-func IsIpv4(host string) bool                 { return isIpv4(host) }
-func IsIPLiteral(host string) bool            { return isIPLiteral(host) }
-func IsIpv6Literal(host string) bool          { return isIpv6Literal(host) }
-func StripBrackets(host string) string        { return stripBrackets(host) }
-func NormalizeDuration(v any) (string, bool)  { return normalizeDuration(v) }
+func Dedupe(items []string) []string         { return dedupe(items) }
+func DedupeTrim(items []string) []string     { return dedupeTrim(items) }
+func IsIpv4(host string) bool                { return isIpv4(host) }
+func IsIPLiteral(host string) bool           { return isIPLiteral(host) }
+func IsIpv6Literal(host string) bool         { return isIpv6Literal(host) }
+func StripBrackets(host string) string       { return stripBrackets(host) }
+func NormalizeDuration(v any) (string, bool) { return normalizeDuration(v) }
 func ValidateTLSSpoof(spoofSNI, method *string, arch string, protocol, serverSNI *string) bool {
 	return validateTLSSpoof(spoofSNI, method, arch, protocol, serverSNI)
 }
