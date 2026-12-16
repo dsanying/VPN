@@ -71,7 +71,10 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
     if (!baseline || stage !== 'seed') arguments_.push('-e', 'expectedCommit', commit, '-e', 'expectedDirty', String(dirty));
     const result = act([...arguments_, '-e', 'retentionStage', stage, '-e', 'class', classes.map(name => packageId + '.' + name).join(','), runner]);
     if (!instrumentationPassed(result)) {
-      throw new Error('Native instrumentation did not pass\n' + result.slice(-4000));
+      // 崩溃根因在 native 层：附 logcat 最近 crash 段辅助定位。
+      let native = '';
+      try { native = device(['logcat', '-d', '-t', 300, '*:E']); } catch { /* logcat 失败不掩盖原始输出 */ }
+      throw new Error('Native instrumentation did not pass\n' + result.slice(-4000) + '\n--- logcat E ---\n' + native.slice(-3000));
     }
   };
   try {
