@@ -13,6 +13,8 @@ package mobile
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -126,6 +128,15 @@ func (a *App) Capabilities() (string, error) {
 
 func (a *App) Initialize() error {
 	return a.s.rt.Service.Initialize(context.Background())
+}
+
+// Maintain：后台维护入口（WorkManager 六小时周期调用；TS maintain 语义）。
+func (a *App) Maintain() (string, error) {
+	count, err := a.s.rt.RunMaintenance(context.Background())
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(map[string]any{"executed": count})
 }
 
 func marshalJSON(value any) (string, error) {
@@ -497,8 +508,22 @@ var stateDirectory = ""
 func SetStateDirectory(dir string) { stateDirectory = dir }
 
 // defaultInitializeConfig：安装种子配置（与 TS createDefaultConfig 同源语义）。
+// 密钥语义对齐 TS（web/src/mobile/config-repository.ts）：首次种子随机生成，
+// 随 config 持久化固化；InstallSecret 为空时就地生成一次，不独立持久化。
 func defaultInitializeConfig() map[string]any {
-	return config.CreateDefaultConfig(InstallSecret)
+	secret := InstallSecret
+	if secret == "" {
+		secret = randomHexSecret()
+	}
+	return config.CreateDefaultConfig(secret)
+}
+
+func randomHexSecret() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b[:])
 }
 
 // ---- 原语透传面（java 桥逐方法镜像；Go 化时迁移出桥） ----
