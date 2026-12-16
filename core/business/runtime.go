@@ -58,6 +58,15 @@ func (s *stateDocumentStore) WriteDocument(name, content string) error {
 	s.mu.Lock()
 	expected := s.revision
 	s.mu.Unlock()
+	if expected == "" {
+		// 引擎重建或宿主侧并发写入后内存 revision 未知：以服务端当前值为
+		// 乐观并发起点（TS androidConfigRepository 重建时同语义）。
+		_, _, current, err := s.host.ReadState(context.Background(), name)
+		if err != nil {
+			return err
+		}
+		expected = current
+	}
 	revision, err := s.host.WriteState(context.Background(), name, content, expected)
 	if err != nil {
 		return err
