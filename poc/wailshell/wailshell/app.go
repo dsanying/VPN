@@ -9,6 +9,7 @@ import (
 	"github.com/dsanying/shadowvpn-core/mobile"
 	"github.com/dsanying/shadowvpn-core/runtime"
 	"github.com/wailsapp/wails/v2/pkg/logger"
+	wails "github.com/wailsapp/wails/v2/pkg/runtime"
 	"os"
 	"path/filepath"
 )
@@ -48,22 +49,28 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	stateDir, err := os.UserConfigDir()
 	if err != nil {
-		appLog.Error("状态目录解析失败: "+err.Error())
+		appLog.Error("状态目录解析失败: " + err.Error())
 		return
 	}
 	stateDir = filepath.Join(stateDir, "ShadowVPN")
 	_ = os.MkdirAll(stateDir, 0o700)
 	mobile.SetStateDirectory(filepath.Join(stateDir, "core"))
-	mobile.InstallSecret = "desktop-wails-shell" // TODO(release): 安装级随机密钥持久化
+	// 密钥语义对齐 TS：留空由 Go 侧首次种子随机生成并随 config 固化。
 
-	service, err := mobile.New(&desktopBridge{app: a})
+	service, err := mobile.NewWithEmit(&desktopBridge{app: a}, func(channel string, data any) {
+		out, err := json.Marshal(data)
+		if err != nil {
+			return
+		}
+		wails.EventsEmit(a.ctx, channel, string(out))
+	})
 	if err != nil {
-		appLog.Error("业务装配失败: "+err.Error())
+		appLog.Error("业务装配失败: " + err.Error())
 		return
 	}
 	a.service = service
 	if err := service.Runtime().Service.Initialize(ctx); err != nil {
-		appLog.Error("业务初始化失败: "+err.Error())
+		appLog.Error("业务初始化失败: " + err.Error())
 	}
 }
 
@@ -79,8 +86,10 @@ func (d *desktopBridge) Invoke(method string, request string) (string, error) {
 	return "null", fmt.Errorf("桌面原语桥未实现: %s", method)
 }
 
-func (d *desktopBridge) Listen(event string) (func(), error) {
-	return func() {}, nil
+func (d *desktopBridge) Listen(event string, listener mobile.EventListener) int64 {
+	// java 事件监听在桌面没有对应宿主面：桌面事件经 RuntimeHooks.Emit → wails EventsEmit
+	// 直接推送（见 startup 里的 emit 桥），此处仅登记成功。
+	return 0
 }
 
 // handle：IPC 通道分发（渲染端 invoke 入口）。全部通道统一走
