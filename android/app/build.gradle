@@ -14,7 +14,9 @@ def sourceGit = { List<String> arguments ->
 }
 def clientBuildCommit = sourceGit(['rev-parse', 'HEAD'])
 if (!(clientBuildCommit ==~ /[a-f0-9]{40}/)) throw new GradleException('APK build commit is invalid')
-def clientBuildDirty = !sourceGit(['status', '--porcelain']).isEmpty()
+def clientBuildDirty = !sourceGit(['status', '--porcelain', '--', ':/', ':!go-core']).isEmpty()
+// go-core 是 CI 注入的 Go 内核源（checkout 到主仓库目录内的伴随路径），不属于客户端源身份；
+// pathspec magic ':!go-core' 把它从 dirty 判定排除。
 
 android {
     namespace = "com.dsanying.shadowvpn.app"

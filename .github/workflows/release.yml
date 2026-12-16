@@ -70,7 +70,7 @@ jobs:
           repository: ${{ github.repository }}
           ref: rewrite/go-core
           # 必须在主仓库目录外——否则成为 untracked 路径，SOURCE_DIRTY=true 玷污发布身份。
-          path: ${{ runner.temp }}/go-core
+          path: go-core
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.0.0
@@ -184,7 +184,7 @@ jobs:
           REQUIRE_HELPER: '1'
           SHADOW_ANDROID_KEY_ALIAS: ${{ secrets.SHADOW_ANDROID_KEY_ALIAS }}
           SHADOW_ANDROID_STORE_PASSWORD: ${{ secrets.SHADOW_ANDROID_STORE_PASSWORD }}
-          SHADOW_CORE_DIR: ${{ runner.temp }}/go-core/core
+          SHADOW_CORE_DIR: ${{ github.workspace }}/go-core/core
 
       - name: Build signed release instrumentation APK (android)
         if: matrix.platform == 'android'
