@@ -122,7 +122,11 @@ test('candidate builds cannot publish a release or bypass tag validation', () =>
   assert.notEqual(run('workflow_dispatch', 'refs/heads/main', []).status, 0);
   const release = load(fs.readFileSync(path.join(scripts, '../.github/workflows/release.yml'), 'utf8'));
   assert.ok(Object.hasOwn(release.on, 'workflow_dispatch'));
-  assert.equal(release.jobs['create-release'].if, "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')");
+  // if 可含额外的 needs 守卫（!cancelled() / result != 'failure'），但必须钉死
+  // push + v* tag 触发——candidate (workflow_dispatch) 永不建 Release。
+  assert.ok(release.jobs['create-release'].if.includes("github.event_name == 'push'"));
+  assert.ok(release.jobs['create-release'].if.includes("startsWith(github.ref, 'refs/tags/v')"));
+  assert.ok(!release.jobs['create-release'].if.includes('workflow_dispatch'));
   assert.ok(release.jobs['create-release'].steps.some(step => step.run?.includes('check-client-platforms.mjs --release')));
 });
 test('Android release setup does not request the retired SDK tools package', () => {
