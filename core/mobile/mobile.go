@@ -184,12 +184,18 @@ type Service struct {
 
 // New：以 java 原语桥装配业务运行时（不启动内核）。
 func New(bridge HostBridge) (*Service, error) {
+	return NewWithEmit(bridge, nil)
+}
+
+// NewWithEmit：同 New，附加事件广播钩子（wails 桌面壳推送 event:* 通道用）。
+func NewWithEmit(bridge HostBridge, emit func(channel string, data any)) (*Service, error) {
 	s := &Service{bridge: bridge}
 	rt, err := business.CreateServiceRuntime(
 		context.Background(),
 		s,
 		business.RuntimeHooks{
 			CompileCoreConfig: compileCoreConfig,
+			Emit:              emit,
 		},
 		defaultInitializeConfig,
 		nil, nil,
@@ -421,9 +427,9 @@ func (s *Service) AddListener(ctx context.Context, event string, listener func(d
 		}
 		listener(data)
 	})
-	registered[event] = append(registered[event], wrapped)
+	registerListener(event, wrapped)
 	if code := s.bridge.Listen(event, callback{fn: wrapped}); code != 0 {
-		registered[event] = nil
+		dropListener(event)
 		return nil, fmt.Errorf("事件订阅失败: %d", code)
 	}
 	return &listenerHandle{event: event}, nil
@@ -434,14 +440,30 @@ type callback struct{ fn listenerFn }
 
 func (c callback) OnEvent(payload string) { c.fn(payload) }
 
-var registered = map[string][]listenerFn{}
+// registered：事件回调登记（java 回调线程与装配线程并发访问，须持锁）。
+var (
+	registeredMu sync.Mutex
+	registered   = map[string][]listenerFn{}
+)
+
+func registerListener(event string, fn listenerFn) {
+	registeredMu.Lock()
+	defer registeredMu.Unlock()
+	registered[event] = append(registered[event], fn)
+}
+
+func dropListener(event string) {
+	registeredMu.Lock()
+	defer registeredMu.Unlock()
+	registered[event] = nil
+}
 
 type listenerHandle struct {
 	event string
 }
 
 func (h *listenerHandle) Remove() error {
-	registered[h.event] = nil
+	dropListener(h.event)
 	return nil
 }
 
