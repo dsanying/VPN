@@ -69,7 +69,8 @@ jobs:
         with:
           repository: ${{ github.repository }}
           ref: rewrite/go-core
-          path: go-core
+          # 必须在主仓库目录外——否则成为 untracked 路径，SOURCE_DIRTY=true 玷污发布身份。
+          path: ${{ runner.temp }}/go-core
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.0.0
@@ -176,10 +177,6 @@ jobs:
           key: android-engine-${{ hashFiles('src/shared/android-core-manifest.json', 'android/core-overlay/**', 'scripts/build-android-core.mjs', 'scripts/android-host-toolchain.mjs') }}
           restore-keys: android-engine-
 
-      - name: Show working tree before packaging
-        if: matrix.platform == 'android'
-        run: git status --porcelain
-
       - name: Package application
         run: npm run package:${{ matrix.platform }}
         env:
@@ -187,7 +184,7 @@ jobs:
           REQUIRE_HELPER: '1'
           SHADOW_ANDROID_KEY_ALIAS: ${{ secrets.SHADOW_ANDROID_KEY_ALIAS }}
           SHADOW_ANDROID_STORE_PASSWORD: ${{ secrets.SHADOW_ANDROID_STORE_PASSWORD }}
-          SHADOW_CORE_DIR: ${{ github.workspace }}/go-core/core
+          SHADOW_CORE_DIR: ${{ runner.temp }}/go-core/core
 
       - name: Build signed release instrumentation APK (android)
         if: matrix.platform == 'android'
