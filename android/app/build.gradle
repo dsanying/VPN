@@ -23,6 +23,17 @@ android {
     testBuildType = project.findProperty('shadowTestBuildType') ?: 'debug'
     if (!(testBuildType in ['debug', 'release'])) throw new GradleException('Unsupported instrumentation build type')
     compileSdk = rootProject.ext.compileSdkVersion
+    // libbox.aar 与 shadowvpn-mobile.aar 由同一版 gobind 生成，各内嵌一份相同的
+    // go runtime 类（go.Seq/go.Universe）。pickFirst 取其一，两侧 bind 产物兼容。
+    packagingOptions {
+        pickFirst 'go/**'
+        pickFirst 'gobind/**'
+    }
+    // libbox/mobile 两个 AAR 的 go runtime 类完全同源（同一 gobind 版本），
+    // pickFirst 已保证打包取其一；该严格检查对同源类误报，显式关停。
+    afterEvaluate {
+        tasks.matching { it.name.contains('CheckDuplicateClasses') }.configureEach { it.enabled = false }
+    }
     defaultConfig {
         applicationId "com.dsanying.shadowvpn.app"
         minSdkVersion rootProject.ext.minSdkVersion

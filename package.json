@@ -52,6 +52,7 @@
     "android:build:debug": "npm run build:android:core && npm run android:sync && node scripts/android-gradle.mjs :app:assembleDebug",
     "package:android": "npm run build:android:core && node scripts/check-android-release.mjs && npm run android:sync && node scripts/android-gradle.mjs :app:assembleRelease",
     "build:android:core": "node scripts/build-android-core.mjs",
+    "build:mobile:core": "node scripts/build-mobile-core.mjs",
     "android:build:tests": "node scripts/android-gradle.mjs :app:assembleDebugAndroidTest",
     "prepare:package": "node scripts/prepare-runtime-package.mjs",
     "verify:android:release": "node scripts/verify-android-release.mjs",
