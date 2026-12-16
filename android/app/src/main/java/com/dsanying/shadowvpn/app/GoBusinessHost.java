@@ -1,9 +1,7 @@
 package com.dsanying.shadowvpn.app;
 
 import android.content.Context;
-import com.dsanying.mobile.App;
-import com.dsanying.mobile.EventListener;
-import com.dsanying.mobile.HostBridge;
+import io.nekohasekai.libbox.Libbox;
 import com.getcapacitor.JSObject;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -44,7 +42,7 @@ final class GoBusinessHost implements AutoCloseable {
     private final NativeStateStore store;
     private final ExecutorService bridgeWorker = Executors.newSingleThreadExecutor();
     private final CompletableFuture<GoBusinessHost> ready = new CompletableFuture<>();
-    private volatile App app;
+    private volatile boolean engineReady;
     private volatile boolean closed;
 
     private GoBusinessHost(Context context) {
@@ -53,17 +51,14 @@ final class GoBusinessHost implements AutoCloseable {
         this.store = new NativeStateStore(this.context);
         bridgeWorker.execute(() -> {
             try {
-                // strip-mobile-aar-runtime 剥掉了 mobile AAR 里的 go runtime 类
-                // （与 libbox.aar 同源去重），其 System.loadLibrary("gojni") 一并消失；
-                // libgojni.so 仍在该 AAR 的 jni/ 中，这里显式加载。
-                System.loadLibrary("gojni");
+                // 单 AAR 合并绑定：libgojni 并入 libbox.so，无双 go runtime 冲突。
                 // 内核状态目录与 NativeRuntime 同源（app 私有 files/core）。
-                com.dsanying.mobile.Mobile.setStateDirectory(
+                Libbox.mobileSetStateDirectory(
                     new java.io.File(this.context.getFilesDir(), "core").getAbsolutePath());
-                // 密钥语义对齐 TS：首次种子由 Go 侧随机生成并随 config 持久化固化，
-                // 不在 java 侧独立持久化 installation-secret 文件。
-                app = new App(new PrimitivesBridge());
-                app.initialize();
+                // 密钥语义对齐 TS：留空由 Go 侧首次种子随机生成并随 config 固化。
+                Libbox.mobileSetBridge(new PrimitivesBridge());
+                Libbox.mobileInitialize();
+                engineReady = true;
                 ready.complete(this);
             } catch (Throwable error) {
                 ready.completeExceptionally(new IllegalStateException("Go 业务引擎初始化失败", error));
@@ -73,13 +68,6 @@ final class GoBusinessHost implements AutoCloseable {
     }
 
     CompletableFuture<GoBusinessHost> bootstrap() { return ready; }
-
-    /** 直调 Go 门面（instrumented 验收与后台维护用）。 */
-    App app() {
-        App value = app;
-        if (value == null) throw new IllegalStateException("Go 业务引擎未就绪");
-        return value;
-    }
 
     CompletableFuture<JSObject> invoke(JSObject data) {
         return invoke(data, "native-test");
@@ -91,7 +79,7 @@ final class GoBusinessHost implements AutoCloseable {
         bridgeWorker.execute(() -> {
             if (closed) { result.completeExceptionally(new IllegalStateException("Go 业务引擎已关闭")); return; }
             try {
-                // 渲染端形状: clientInvoke({channel, args}) → 转发 Go App.Invoke(channel, argsJson)。
+                // 渲染端形状: clientInvoke({channel, args}) → 转发 Libbox.mobileInvoke。
                 String channel = data == null ? null : data.getString("channel");
                 if (channel == null || channel.trim().isEmpty()) {
                     result.completeExceptionally(new NativeCall.Failure("缺少通道名", "BUSINESS_BAD_REQUEST", null));
@@ -99,7 +87,7 @@ final class GoBusinessHost implements AutoCloseable {
                 }
                 Object args = data == null ? null : data.opt("args");
                 String argsJson = args == null ? "null" : args.toString();
-                String raw = app.invoke(channel, argsJson);
+                String raw = Libbox.mobileInvoke(channel, argsJson);
                 JSONObject parsed = new JSONObject(raw);
                 result.complete(JSObject.fromJSONObject(parsed));
             } catch (Exception error) {
@@ -121,7 +109,7 @@ final class GoBusinessHost implements AutoCloseable {
     }
 
     /** 原语桥：Go NativeHost 原语面 → NativeClientPrimitives 现有实现。 */
-    private final class PrimitivesBridge implements HostBridge {
+    private final class PrimitivesBridge implements io.nekohasekai.libbox.MobileBridge {
         @Override public String invoke(String method, String request) throws Exception {
             JSObject data;
             try {
@@ -134,7 +122,7 @@ final class GoBusinessHost implements AutoCloseable {
             return value == null ? "null" : value.toString();
         }
 
-        @Override public long listen(String event, EventListener listener) {
+        @Override public long listen(String event, io.nekohasekai.libbox.MobileEventListener listener) {
             // business 侧按事件名订阅后消费 data 本体（CoreStatus/网络身份/内核日志），
             // 不再需要 event 包装（事件类型已由订阅名区分）。
             primitives.subscribe(envelope -> {

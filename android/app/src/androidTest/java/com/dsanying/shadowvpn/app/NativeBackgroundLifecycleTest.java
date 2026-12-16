@@ -35,9 +35,9 @@ public final class NativeBackgroundLifecycleTest {
             store.write("maintenance-cycle",receipt);
             // Go 引擎进程内常驻：重建宿主不再重建实例，维护周期读取走同一引擎两次验证。
             GoBusinessHost host=GoBusinessHost.get(context).get(120,TimeUnit.SECONDS);
-            JSONObject first=new JSONObject(host.app().maintain());
+            JSONObject first=new JSONObject(io.nekohasekai.libbox.Libbox.mobileMaintain());
             assertEquals(now+TimeUnit.HOURS.toMillis(6),first.getLong("nextAttemptAt"));
-            JSONObject second=new JSONObject(host.app().maintain());
+            JSONObject second=new JSONObject(io.nekohasekai.libbox.Libbox.mobileMaintain());
             assertEquals(now+TimeUnit.HOURS.toMillis(6),second.getLong("nextAttemptAt"));
             assertEquals(receipt,store.read("maintenance-cycle"));
             if(previous==null)store.delete("maintenance-cycle");else store.write("maintenance-cycle",previous);

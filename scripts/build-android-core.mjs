@@ -55,6 +55,14 @@ run('go', ['install', `github.com/sagernet/gomobile/cmd/gomobile@${manifest.gomo
 const stagedSource = fs.mkdtempSync(path.join(cache, 'libbox-build-'));
 fs.cpSync(source, stagedSource, { recursive: true, filter: file => !file.split(path.sep).includes('.git') });
 for (const name of overlayFiles) fs.copyFileSync(path.join(overlay, name), path.join(stagedSource, 'experimental/libbox', name));
+// Single-AAR merged binding: the mobile facade joins libbox via overlay bridge
+// (two AARs embed two go runtimes -> same-process crash).
+const coreDir = process.env.SHADOW_CORE_DIR;
+if (coreDir) {
+  run('go', ['mod', 'edit', '-require=github.com/dsanying/shadowvpn-core@v0.0.0', '-replace=github.com/dsanying/shadowvpn-core=' + coreDir], { cwd: stagedSource });
+  run('go', ['mod', 'tidy'], { cwd: stagedSource });
+}
+
 const temporary = path.join(outputDir, `libbox-${process.pid}.aar`);
 try {
   run('go', ['test', '-ldflags=-checklinkname=0', '-tags', manifest.tags.join(','), './experimental/libbox', '-run', '^TestShadowProbe', '-count=1'], { cwd: stagedSource, env: androidHostTestEnvironment(stagedSource, cache, env, manifest.cronetCommit) });
