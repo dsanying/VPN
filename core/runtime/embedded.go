@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/dsanying/shadowvpn-core/orchestrator"
@@ -44,6 +45,7 @@ type embeddedInstance struct {
 type embeddedCache struct {
 	key     string
 	service *cachefile.CacheFile
+	scope   *adapter.Scope // 数据库关闭挂在 scope 清理链（1.14.3 起无独立 Close）
 	refs    int
 }
 
@@ -83,12 +85,20 @@ func (k *EmbeddedKernel) Start(ctx context.Context, config map[string]any) error
 	k.cache = inst.cache
 	if prev != nil {
 		prev.box.Close()
-		if prev.ownsTracker {
-			prev.tracker.Close()
-		}
 		k.releaseCacheLocked(prev.cache)
 	}
 	return nil
+}
+
+// closeInstance 关闭内核实例。1.14.3 的 listener Close 在存在已处理过入站连接时
+// 会以 "use of closed network connection" 报重复关闭（上游 close 顺序噪音，连接
+// 处理路径与关闭路径对同一 listener 的竞争），功能无损；剥出该类错误，其余照常返回。
+func (k *EmbeddedKernel) closeInstance(inst *embeddedInstance) error {
+	err := inst.box.Close()
+	if err != nil && strings.Contains(err.Error(), "use of closed network connection") {
+		return nil
+	}
+	return err
 }
 
 // Stop 停止当前实例；无实例时为 no-op。
@@ -100,10 +110,7 @@ func (k *EmbeddedKernel) Stop(context.Context) error {
 	if inst == nil {
 		return nil
 	}
-	err := inst.box.Close()
-	if inst.ownsTracker {
-		inst.tracker.Close()
-	}
+	err := k.closeInstance(inst)
 	k.releaseCacheLocked(inst.cache)
 	return err
 }
@@ -225,6 +232,8 @@ func (k *EmbeddedKernel) newInstanceLocked(cfg map[string]any) (*embeddedInstanc
 		// 无 API service / clash API 时 box 不会建 traffic manager；库内追加一个等价 tracker。
 		tracker = trafficcontrol.NewManager(inst.Outbound())
 		inst.Router().AppendTracker(tracker)
+		// 1.14.3 起生命周期由 service 树托管（box.Close 级联），无独立 Close。
+		service.MustRegisterPtr(instCtx, tracker)
 		ownsTracker = true
 	}
 	return &embeddedInstance{box: inst, tracker: tracker, ownsTracker: ownsTracker, cache: cache}, nil
@@ -239,14 +248,16 @@ func (k *EmbeddedKernel) acquireCacheLocked(spec *embeddedCacheSpec) (*embeddedC
 		return k.cache, nil
 	}
 	service := cachefile.New(context.Background(), logger.NOP(), spec.options)
-	if err := service.Start(adapter.StartStateInitialize); err != nil {
+	// 1.14.3: CacheFile 的数据库关闭挂在 Scope 清理链上；独立实例用自有 scope。
+	scope := adapter.NewScope(context.Background(), logger.NOP())
+	if err := service.Start(adapter.StartStateInitialize, scope); err != nil {
 		return nil, fmt.Errorf("cache_file 启动失败: %w", err)
 	}
-	if err := service.Start(adapter.StartStateStart); err != nil {
-		service.Close()
+	if err := service.Start(adapter.StartStateStart, scope); err != nil {
+		scope.Close()
 		return nil, fmt.Errorf("cache_file 启动失败: %w", err)
 	}
-	return &embeddedCache{key: spec.key, service: service, refs: 1}, nil
+	return &embeddedCache{key: spec.key, service: service, scope: scope, refs: 1}, nil
 }
 
 func (k *EmbeddedKernel) releaseCacheLocked(cache *embeddedCache) {
@@ -257,7 +268,7 @@ func (k *EmbeddedKernel) releaseCacheLocked(cache *embeddedCache) {
 	if cache.refs > 0 {
 		return
 	}
-	cache.service.Close()
+	cache.scope.Close()
 	if k.cache == cache {
 		k.cache = nil
 	}

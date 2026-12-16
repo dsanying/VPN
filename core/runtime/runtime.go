@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 
 	"github.com/dsanying/shadowvpn-core"
@@ -84,7 +85,7 @@ func startGenerated(cfg map[string]any) error {
 	mixedPort = port
 	mu.Unlock()
 	if prev != nil {
-		prev.Close()
+		closeIgnoringListenerNoise(prev.Close())
 	}
 	return nil
 }
@@ -97,9 +98,19 @@ func Stop() error {
 	mixedPort = 0
 	mu.Unlock()
 	if inst != nil {
-		return inst.Close()
+		return closeIgnoringListenerNoise(inst.Close())
 	}
 	return nil
+}
+
+// closeIgnoringListenerNoise：1.14.3 上游在存在已处理入站连接后关闭内核时，
+// listener 重复关闭报 "use of closed network connection"（关闭路径与连接处理
+// 路径竞争，功能无损）。剥出该类错误，其余错误照常传播。
+func closeIgnoringListenerNoise(err error) error {
+	if err != nil && strings.Contains(err.Error(), "use of closed network connection") {
+		return nil
+	}
+	return err
 }
 
 // Running 报告内核实例是否在运行。
@@ -236,8 +247,8 @@ func validateGenerated(cfg map[string]any) error {
 		return err
 	}
 	if err := inst.Start(); err != nil {
-		inst.Close()
+		closeIgnoringListenerNoise(inst.Close())
 		return err
 	}
-	return inst.Close()
+	return closeIgnoringListenerNoise(inst.Close())
 }
