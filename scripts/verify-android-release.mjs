@@ -83,7 +83,7 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
     act(['install', '-r', tests]);
     instrument('seed', ['NativeSignedReleaseTest'], baseline?.version ?? version);
     act(['install', '-r', apk]);
-    instrument('verify', ['NativeSignedReleaseTest', 'NativeBackendTest', 'NativeNetworkDeviceTest', 'NativeBackgroundEngineTest', 'NativeBusinessHostTest', 'NativeVpnLaunchTest', 'NativeBackgroundLifecycleTest']);
+    instrument('verify', ['NativeSignedReleaseTest', 'NativeBackendTest', 'NativeNetworkDeviceTest', 'NativeBackgroundEngineTest', 'GoBusinessHostTest', 'NativeVpnLaunchTest', 'NativeBackgroundLifecycleTest']);
     act(['shell', 'appops', 'set', packageId, 'ACTIVATE_VPN', 'allow']);
     instrument('verify', ['NativeVpnDeviceTest', 'NativeUpdateChannelsTest']);
     fs.writeFileSync(path.join(output, 'signed-native-checks.json'), JSON.stringify({
