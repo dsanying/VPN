@@ -285,7 +285,7 @@ jobs:
           retention-days: 5
 
   native-mac:
-    needs: release
+    needs: [release, resolve-candidate]
     if: always() && !cancelled()
     permissions:
       contents: read
@@ -344,7 +344,7 @@ jobs:
   # Linux 桌面：验证的是**发布工件本身**（AppImage），不是本地开发目录。
   # AppImage 用 --appimage-extract 解开（不依赖 FUSE），在 Xvfb 下跑真实业务 IPC 与布局检查。
   native-linux:
-    needs: release
+    needs: [release, resolve-candidate]
     if: always() && !cancelled()
     permissions:
       contents: read
@@ -366,6 +366,8 @@ jobs:
         with:
           name: release-linux
           path: downloaded
+          run-id: ${{ needs.resolve-candidate.outputs.run_id || '' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install Electron runtime and virtual display
         run: |
           # 同上：ubuntu-latest(26.04) 预置微软源 403 会毁掉整个 apt-get update，先移除。
@@ -401,7 +403,7 @@ jobs:
   # ubuntu runner 有 KVM：x86_64 模拟器接近原生速度。APK 为通用包（arm64+amd64），
   # 验收跑的是发布工件本身的 x86_64 分片；环境字段如实记录 ABI。
   native-android:
-    needs: release
+    needs: [release, resolve-candidate]
     if: always() && !cancelled()
     permissions:
       contents: read
@@ -421,6 +423,8 @@ jobs:
         with:
           name: release-android
           path: downloaded
+          run-id: ${{ needs.resolve-candidate.outputs.run_id || '' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Restore APK layout expected by the verifier
         run: |
           mkdir -p android/app/build/outputs/apk
