@@ -33,7 +33,10 @@ var InstallSecret = ""
 // App：gomobile 直调入口。gobind 跳过多值返回/上下文/结构体方法，本类型以
 // 单字符串进出包装 Service 全部方法面（载荷 JSON，错误以 error 返回——
 // gobind 会映射为 Java Exception）。
-type App struct{ s *Service }
+type App struct {
+	// S：底层 Service。导出以便宿主层（libbox overlay 桥）直接构造。
+	S *Service
+}
 
 // NewApp：装配入口（等价 New）。
 func NewApp(bridge HostBridge) (*App, error) {
@@ -41,11 +44,11 @@ func NewApp(bridge HostBridge) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &App{s: s}, nil
+	return &App{S: s}, nil
 }
 
 // Runtime：业务运行时引用（wails 桌面同款）。
-func (a *App) Runtime() *business.ServiceRuntime { return a.s.Runtime() }
+func (a *App) Runtime() *business.ServiceRuntime { return a.S.Runtime() }
 
 // ---- gomobile 直调方法面（全部 string 进出） ----
 
@@ -56,7 +59,7 @@ func (a *App) Invoke(channel string, payload string) (string, error) {
 			return "", fmt.Errorf("载荷不是合法 JSON: %w", err)
 		}
 	}
-	resp := a.s.rt.Service.Invoke(context.Background(), channel, args)
+	resp := a.S.rt.Service.Invoke(context.Background(), channel, args)
 	out, err := json.Marshal(resp)
 	if err != nil {
 		return "", err
@@ -65,7 +68,7 @@ func (a *App) Invoke(channel string, payload string) (string, error) {
 }
 
 func (a *App) Status() (string, error) {
-	status, err := a.s.Status(context.Background())
+	status, err := a.S.Status(context.Background())
 	if err != nil {
 		return "", err
 	}
@@ -79,7 +82,7 @@ func (a *App) Start(configJSON, nodesJSON string) (string, error) {
 			return "", fmt.Errorf("nodes 不是合法 JSON: %w", err)
 		}
 	}
-	status, err := a.s.Start(context.Background(), configJSON, nodes)
+	status, err := a.S.Start(context.Background(), configJSON, nodes)
 	if err != nil {
 		return "", err
 	}
@@ -87,7 +90,7 @@ func (a *App) Start(configJSON, nodesJSON string) (string, error) {
 }
 
 func (a *App) Stop() (string, error) {
-	status, err := a.s.Stop(context.Background())
+	status, err := a.S.Stop(context.Background())
 	if err != nil {
 		return "", err
 	}
@@ -95,11 +98,11 @@ func (a *App) Stop() (string, error) {
 }
 
 func (a *App) CheckConfig(configJSON string) error {
-	return a.s.CheckConfig(context.Background(), configJSON)
+	return a.S.CheckConfig(context.Background(), configJSON)
 }
 
 func (a *App) ReadState(name string) (string, error) {
-	content, found, revision, err := a.s.ReadState(context.Background(), name)
+	content, found, revision, err := a.S.ReadState(context.Background(), name)
 	if err != nil {
 		return "", err
 	}
@@ -107,7 +110,7 @@ func (a *App) ReadState(name string) (string, error) {
 }
 
 func (a *App) WriteState(name, content, expectedRevision string) (string, error) {
-	revision, err := a.s.WriteState(context.Background(), name, content, expectedRevision)
+	revision, err := a.S.WriteState(context.Background(), name, content, expectedRevision)
 	if err != nil {
 		return "", err
 	}
@@ -115,11 +118,11 @@ func (a *App) WriteState(name, content, expectedRevision string) (string, error)
 }
 
 func (a *App) DeleteState(name string) error {
-	return a.s.DeleteState(context.Background(), name)
+	return a.S.DeleteState(context.Background(), name)
 }
 
 func (a *App) Capabilities() (string, error) {
-	value, err := a.s.Capabilities(context.Background())
+	value, err := a.S.Capabilities(context.Background())
 	if err != nil {
 		return "", err
 	}
@@ -127,13 +130,13 @@ func (a *App) Capabilities() (string, error) {
 }
 
 func (a *App) Initialize() error {
-	return a.s.rt.Service.Initialize(context.Background())
+	return a.S.rt.Service.Initialize(context.Background())
 }
 
 // Maintain：后台维护入口（WorkManager 六小时周期调用；TS maintain 语义）。
 // 返回 {"nextAttemptAt": 毫秒时间戳}——与 TS runMaintenance 的 runDue 返回一致。
 func (a *App) Maintain() (string, error) {
-	next, err := a.s.rt.RunMaintenance(context.Background())
+	next, err := a.S.rt.RunMaintenance(context.Background())
 	if err != nil {
 		return "", err
 	}
