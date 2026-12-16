@@ -50,7 +50,7 @@
     "check:release": "node scripts/check-client-platforms.mjs --release",
     "android:sync": "npm run build:renderer && cap sync android",
     "android:build:debug": "npm run build:android:core && npm run android:sync && node scripts/android-gradle.mjs :app:assembleDebug",
-    "package:android": "npm run build:android:core && node scripts/check-android-release.mjs && npm run android:sync && node scripts/android-gradle.mjs :app:assembleRelease",
+    "package:android": "npm run build:android:core && npm run build:mobile:core && node scripts/check-android-release.mjs && npm run android:sync && node scripts/android-gradle.mjs :app:assembleRelease",
     "build:android:core": "node scripts/build-android-core.mjs",
     "build:mobile:core": "node scripts/build-mobile-core.mjs",
     "android:build:tests": "node scripts/android-gradle.mjs :app:assembleDebugAndroidTest",

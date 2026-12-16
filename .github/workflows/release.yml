@@ -61,6 +61,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
 
+      # Go 业务内核模块（gomobile 门面源）。rewrite 分支同 HEAD 提交；缺则
+      # build:mobile:core 失败。SHADOW_CORE_REF 随 rewrite 主干推进更新。
+      - name: Checkout Go business core (rewrite/go-core)
+        if: matrix.platform == 'android'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: rewrite/go-core
+          path: go-core
+
       - name: Setup Node.js
         uses: actions/setup-node@v7.0.0
         with:
@@ -173,6 +183,7 @@ jobs:
           REQUIRE_HELPER: '1'
           SHADOW_ANDROID_KEY_ALIAS: ${{ secrets.SHADOW_ANDROID_KEY_ALIAS }}
           SHADOW_ANDROID_STORE_PASSWORD: ${{ secrets.SHADOW_ANDROID_STORE_PASSWORD }}
+          SHADOW_CORE_DIR: ${{ github.workspace }}/go-core/core
 
       - name: Build signed release instrumentation APK (android)
         if: matrix.platform == 'android'
