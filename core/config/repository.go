@@ -177,7 +177,9 @@ func (r *ConfigRepository) load() (map[string]any, error) {
 		}
 	}
 	before := deepClone(config)
-	r.migrate(config)
+	if r.migrate != nil {
+		r.migrate(config)
+	}
 	if err := ValidateUserConfig(config, noopLog); err != nil {
 		return nil, err
 	}

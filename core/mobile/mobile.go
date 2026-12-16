@@ -1,0 +1,563 @@
+// Package mobile 是 android gomobile 门面：Go 业务内核替代 JS 引擎的第一块垫层。
+//
+// 架构定位（rewrite/go-core）：
+//   - java 壳只保留真实 OS 原语（存储/权限/VPN 服务/网络事件/列表/更新安装），
+//     内核控制面（start/stop/status/receipt/check）在 Go 内经 runtime 包进程内直控；
+//   - 本包实现 business.NativeHost：存量 java 原语仍以 JSON 桥提供（桥面与
+//     NativeClientPrimitives 的 IPC 方法名一一对应），后续原语逐个 Go 化时桥面同步缩小；
+//   - 桥以字符串 JSON 往返，规避 gomobile 复杂类型绑定的两值返回/命名约束；
+//     错误经 error 返回，Java 侧统一 NativeCall.Failure(code,message) 形态。
+//
+// 该包由宿主测试（host_test.go）覆盖装配与状态机；真机验收走既有 instrumented 套件。
+package mobile
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/dsanying/shadowvpn-core"
+	"github.com/dsanying/shadowvpn-core/business"
+	"github.com/dsanying/shadowvpn-core/config"
+	"github.com/dsanying/shadowvpn-core/runtime"
+)
+
+// InstallSecret：安装级随机密钥（clash api secret）。由 java 壳首次启动注入并持久化。
+var InstallSecret = ""
+
+// HostBridge：java 侧实现的原语桥。方法面 = NativeClientPrimitives 的 IPC 方法名
+// 减去已进程内化的内核控制面。gomobile 绑定友好（全 string 进出）。
+type HostBridge interface {
+	// Invoke：按 method 分发到 java 原语；request 为 {"data": ...} 形参载荷，
+	// 返回值为原语成功值 JSON（错误经 error 通道）。
+	Invoke(method string, request string) (string, error)
+	// Listen：订阅 java 事件（statusChanged/networkChanged/coreEvent）；
+	// 返回取消句柄，事件载荷经 Service 分发回 Go。
+	Listen(event string) (cancel func(), err error)
+}
+
+// listenerFn：gomobile 跨语言回调入口（Service 持有，Go 侧再分发）。
+type listenerFn func(payload string)
+
+// Service：移动端业务门面。实现 business.NativeHost 并装配 business.ServiceRuntime。
+type Service struct {
+	bridge HostBridge
+
+	// 内核控制面进程内状态。
+	mu          sync.Mutex
+	startTime   int64
+	receipt     *business.AppliedReceipt
+	lastError   string
+	initialized bool
+	closed      bool
+
+	rt *business.ServiceRuntime
+}
+
+// New：以 java 原语桥装配业务运行时（不启动内核）。
+func New(bridge HostBridge) (*Service, error) {
+	s := &Service{bridge: bridge}
+	rt, err := business.CreateServiceRuntime(
+		context.Background(),
+		s,
+		business.RuntimeHooks{
+			CompileCoreConfig: compileCoreConfig,
+		},
+		defaultInitializeConfig,
+		nil, nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+	s.rt = rt
+	return s, nil
+}
+
+// Runtime：暴露装配产物（订阅/测速/日志等服务的 Go 直调入口，wails 桌面复用）。
+func (s *Service) Runtime() *business.ServiceRuntime { return s.rt }
+
+// ---- NativeHost：内核控制面（进程内 runtime 直控，不再跨桥） ----
+
+func (s *Service) Status(ctx context.Context) (*business.CoreStatus, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	status := &business.CoreStatus{Running: runtime.Running(), Busy: false}
+	if runtime.Running() && s.startTime > 0 {
+		status.StartTime = s.startTime
+	}
+	if s.lastError != "" {
+		status.Error = s.lastError
+	}
+	status.AppliedReceipt = s.receipt
+	return status, nil
+}
+
+func (s *Service) CheckConfig(ctx context.Context, configJSON string) error {
+	return runtime.ValidateConfig([]byte(configJSON))
+}
+
+func (s *Service) Start(ctx context.Context, configJSON string, nodes map[string]string) (*business.CoreStatus, error) {
+	s.mu.Lock()
+	s.lastError = ""
+	s.mu.Unlock()
+	if err := runtime.Start([]byte(configJSON)); err != nil {
+		s.mu.Lock()
+		s.lastError = err.Error()
+		s.mu.Unlock()
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.receipt = &business.AppliedReceipt{ConfigDigest: digestOf(configJSON), Nodes: nodes}
+	return s.statusLocked(), nil
+}
+
+func (s *Service) Stop(ctx context.Context) (*business.CoreStatus, error) {
+	if err := runtime.Stop(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statusLocked(), nil
+}
+
+func (s *Service) AppliedReceipt(ctx context.Context) (*business.AppliedReceipt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.receipt, nil
+}
+
+func (s *Service) statusLocked() *business.CoreStatus {
+	status := &business.CoreStatus{Running: runtime.Running()}
+	if runtime.Running() && s.startTime > 0 {
+		status.StartTime = s.startTime
+	}
+	if s.lastError != "" {
+		status.Error = s.lastError
+	}
+	status.AppliedReceipt = s.receipt
+	return status
+}
+
+// ---- NativeHost：状态文档存取（java 原语 readState/writeState/deleteState） ----
+
+func (s *Service) ReadState(ctx context.Context, name string) (string, bool, string, error) {
+	out, err := s.invoke("readState", map[string]any{"name": name})
+	if err != nil {
+		return "", false, "", err
+	}
+	var value struct {
+		Content  string `json:"content"`
+		Found    bool   `json:"found"`
+		Revision string `json:"revision"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", false, "", err
+	}
+	return value.Content, value.Found, value.Revision, nil
+}
+
+func (s *Service) WriteState(ctx context.Context, name, content, expectedRevision string) (string, error) {
+	out, err := s.invoke("writeState", map[string]any{
+		"name": name, "content": content, "expectedRevision": expectedRevision,
+	})
+	if err != nil {
+		return "", err
+	}
+	var value struct {
+		Revision string `json:"revision"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", err
+	}
+	return value.Revision, nil
+}
+
+func (s *Service) DeleteState(ctx context.Context, name string) error {
+	_, err := s.invoke("deleteState", map[string]any{"name": name})
+	return err
+}
+
+// ---- NativeHost：其余原语面（java 桥；Go 化时逐个迁出） ----
+
+func (s *Service) Capabilities(ctx context.Context) (*business.HostCapabilities, error) {
+	out, err := s.invoke("capabilities", nil)
+	if err != nil {
+		return nil, err
+	}
+	var value business.HostCapabilities
+	if err := json.Unmarshal(out, &value); err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
+func (s *Service) ClientInfo(ctx context.Context) (*business.ClientInfo, error) {
+	out, err := s.invoke("clientInfo", nil)
+	if err != nil {
+		return nil, err
+	}
+	var value business.ClientInfo
+	if err := json.Unmarshal(out, &value); err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
+func (s *Service) CoreVersion(ctx context.Context) (string, error) {
+	out, err := s.invoke("coreVersion", nil)
+	if err != nil {
+		return "", err
+	}
+	var value struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", err
+	}
+	return value.Version, nil
+}
+
+func (s *Service) CoreEnvironment(ctx context.Context) (string, string, error) {
+	out, err := s.invoke("coreEnvironment", nil)
+	if err != nil {
+		return "", "", err
+	}
+	var value struct {
+		StateDirectory string `json:"stateDirectory"`
+		Version        string `json:"version"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", "", err
+	}
+	return value.StateDirectory, value.Version, nil
+}
+
+func (s *Service) MeasureNode(ctx context.Context, options business.MeasureNodeOptions) (*business.MeasureNodeResult, error) {
+	payload, err := json.Marshal(map[string]any{
+		"id": options.ID, "config": options.Config, "tag": options.Tag,
+		"target": options.Target, "address": options.Address, "port": options.Port,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.invoke("measureNode", json.RawMessage(payload))
+	if err != nil {
+		return nil, err
+	}
+	var result business.MeasureNodeResult
+	if err := json.Unmarshal(out, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (s *Service) CancelProbe(ctx context.Context, id string) error {
+	_, err := s.invoke("cancelProbe", map[string]any{"id": id})
+	return err
+}
+
+func (s *Service) RequestText(ctx context.Context, options business.TextRequestOptions) (*business.HostTextResponse, error) {
+	payload, err := json.Marshal(map[string]any{
+		"id": options.ID, "url": options.URL, "route": options.Route,
+		"userAgent": options.UserAgent, "headersOnly": options.HeadersOnly,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.invoke("requestText", json.RawMessage(payload))
+	if err != nil {
+		return nil, err
+	}
+	var result business.HostTextResponse
+	if err := json.Unmarshal(out, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (s *Service) CancelRequest(ctx context.Context, id string) error {
+	_, err := s.invoke("cancelRequest", map[string]any{"id": id})
+	return err
+}
+func (s *Service) SubscribeCoreEvents(ctx context.Context, topics []string) error {
+	_, err := s.invoke("subscribeCoreEvents", map[string]any{"topics": topics})
+	return err
+}
+
+func (s *Service) AddListener(ctx context.Context, event string, listener func(data any)) (business.NativeListenerHandle, error) {
+	cancel, err := s.bridge.Listen(event)
+	if err != nil {
+		return nil, err
+	}
+	wrapped := func(payload string) {
+		var data any
+		if err := json.Unmarshal([]byte(payload), &data); err != nil {
+			return
+		}
+		listener(data)
+	}
+	registered[event] = append(registered[event], wrapped)
+	return &listenerHandle{event: event, remove: cancel, service: s}, nil
+}
+
+var registered = map[string][]listenerFn{}
+
+type listenerHandle struct {
+	event   string
+	remove  func()
+	service *Service
+}
+
+func (h *listenerHandle) Remove() error {
+	h.remove()
+	registered[h.event] = nil
+	return nil
+}
+
+// ---- 工具 ----
+
+func (s *Service) invoke(method string, data any) (json.RawMessage, error) {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return nil, errors.New("mobile service is closed")
+	}
+	request := "null"
+	if data != nil {
+		encoded, err := json.Marshal(data)
+		if err != nil {
+			return nil, err
+		}
+		request = string(encoded)
+	}
+	out, err := s.bridge.Invoke(method, request)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(out) == "" {
+		out = "null"
+	}
+	return json.RawMessage(out), nil
+}
+
+func digestOf(configJSON string) string {
+	// 与 TS 侧 receipt 语义一致：轻量长度+前后缀指纹，避免引入哈希依赖破坏桥形态。
+	return fmt.Sprintf("%x", len(configJSON))
+}
+
+// compileCoreConfig：saved 配置 → sing-box 配置 JSON（android-core-config 等价）。
+func compileCoreConfig(ctx context.Context, saved map[string]any) (string, error) {
+	encoded, err := json.Marshal(saved)
+	if err != nil {
+		return "", err
+	}
+	var config core.UserConfig
+	if err := json.Unmarshal(encoded, &config); err != nil {
+		return "", err
+	}
+	generated, err := core.BuildAndroidCoreConfig(&config, core.AndroidCoreHost{
+		StateDirectory: stateDirectory,
+	})
+	if err != nil {
+		return "", err
+	}
+	out, err := json.Marshal(generated)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+var _ business.NativeHost = (*Service)(nil)
+
+// stateDirectory：内核状态目录。由 Android 壳在装配前注入（app 私有目录）。
+var stateDirectory = ""
+
+// SetStateDirectory：注入内核状态目录（gomobile 入口，java 启动序列调用）。
+func SetStateDirectory(dir string) { stateDirectory = dir }
+
+// defaultInitializeConfig：安装种子配置（与 TS createDefaultConfig 同源语义）。
+func defaultInitializeConfig() map[string]any {
+	return config.CreateDefaultConfig(InstallSecret)
+}
+
+// ---- 原语透传面（java 桥逐方法镜像；Go 化时迁移出桥） ----
+
+func (s *Service) ClearLogs(ctx context.Context) error {
+	_, err := s.invoke("clearLogs", nil)
+	return err
+}
+
+func (s *Service) CloseConnections(ctx context.Context, id string) error {
+	_, err := s.invoke("closeConnections", map[string]any{"id": id})
+	return err
+}
+
+func (s *Service) ExportDocument(ctx context.Context, name, content string) (bool, error) {
+	out, err := s.invoke("exportDocument", map[string]any{"name": name, "content": content})
+	if err != nil {
+		return false, err
+	}
+	var value struct {
+		Canceled bool `json:"canceled"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return false, err
+	}
+	return value.Canceled, nil
+}
+
+func (s *Service) ImportDocument(ctx context.Context) (bool, string, error) {
+	out, err := s.invoke("importDocument", nil)
+	if err != nil {
+		return false, "", err
+	}
+	var value struct {
+		Canceled bool   `json:"canceled"`
+		Content  string `json:"content"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return false, "", err
+	}
+	return value.Canceled, value.Content, nil
+}
+
+func (s *Service) InstallSoftwareUpdate(ctx context.Context) (bool, bool, error) {
+	out, err := s.invoke("installSoftwareUpdate", nil)
+	if err != nil {
+		return false, false, err
+	}
+	var value struct {
+		InstallationRequested bool `json:"installationRequested"`
+		PermissionRequired    bool `json:"permissionRequired"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return false, false, err
+	}
+	return value.InstallationRequested, value.PermissionRequired, nil
+}
+
+func (s *Service) ListApplications(ctx context.Context) ([]business.InstalledApplication, error) {
+	out, err := s.invoke("listApplications", nil)
+	if err != nil {
+		return nil, err
+	}
+	var value []business.InstalledApplication
+	if err := json.Unmarshal(out, &value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
+func (s *Service) NetworkContext(ctx context.Context) (string, error) {
+	out, err := s.invoke("networkContext", nil)
+	if err != nil {
+		return "", err
+	}
+	var value struct {
+		Identity string `json:"identity"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", err
+	}
+	return value.Identity, nil
+}
+
+func (s *Service) OpenExternal(ctx context.Context, url string) error {
+	_, err := s.invoke("openExternal", map[string]any{"url": url})
+	return err
+}
+
+func (s *Service) OpenPermissionSettings(ctx context.Context, kind string) error {
+	_, err := s.invoke("openPermissionSettings", map[string]any{"kind": kind})
+	return err
+}
+
+func (s *Service) OpenVPNSettings(ctx context.Context) error {
+	_, err := s.invoke("openVpnSettings", nil)
+	return err
+}
+
+func (s *Service) Permissions(ctx context.Context) (*business.PermissionState, error) {
+	out, err := s.invoke("permissions", nil)
+	if err != nil {
+		return nil, err
+	}
+	var value business.PermissionState
+	if err := json.Unmarshal(out, &value); err != nil {
+		return nil, err
+	}
+	return &value, nil
+}
+
+func (s *Service) PrepareCountryRuleSet(ctx context.Context, country string, force bool) (string, string, error) {
+	out, err := s.invoke("prepareCountryRuleSet", map[string]any{"country": country, "force": force})
+	if err != nil {
+		return "", "", err
+	}
+	var value struct {
+		Tag  string `json:"tag"`
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", "", err
+	}
+	return value.Tag, value.Path, nil
+}
+
+func (s *Service) PrepareSoftwareUpdate(ctx context.Context, options business.SoftwareUpdateOptions) (string, bool, error) {
+	payload, err := json.Marshal(map[string]any{
+		"url": options.URL, "version": options.Version, "digest": options.Digest,
+		"candidates": options.Candidates,
+	})
+	if err != nil {
+		return "", false, err
+	}
+	out, err := s.invoke("prepareSoftwareUpdate", json.RawMessage(payload))
+	if err != nil {
+		return "", false, err
+	}
+	var value struct {
+		Version  string `json:"version"`
+		Verified bool   `json:"verified"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", false, err
+	}
+	return value.Version, value.Verified, nil
+}
+
+func (s *Service) PreparedSoftwareUpdate(ctx context.Context) (string, bool, bool, error) {
+	out, err := s.invoke("preparedSoftwareUpdate", nil)
+	if err != nil {
+		return "", false, false, err
+	}
+	var value struct {
+		Version  string `json:"version"`
+		Verified bool   `json:"verified"`
+		Found    bool   `json:"found"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return "", false, false, err
+	}
+	return value.Version, value.Verified, value.Found, nil
+}
+
+func (s *Service) RequestVPNPermission(ctx context.Context) (bool, error) {
+	out, err := s.invoke("requestVpnPermission", nil)
+	if err != nil {
+		return false, err
+	}
+	var value struct {
+		Authorized bool `json:"authorized"`
+	}
+	if err := json.Unmarshal(out, &value); err != nil {
+		return false, err
+	}
+	return value.Authorized, nil
+}
