@@ -28,7 +28,9 @@ export function androidHostTestEnvironment(source, cache, env, revision, platfor
   // Submodule 先就位再校验工作树：缓存的 checkout 若缺 naiveproxy，diff 会把
   // 未初始化的 submodule 报成 dirty（实证 CI 49746529915）。
   run('git', ['submodule', 'update', '--init', '--depth=1', 'naiveproxy'], checkout);
-  run('git', ['diff', '--exit-code', 'HEAD'], checkout);
+  // naiveproxy submodule 内会被 download-toolchain 写入工具链产物（-dirty），
+  // 与源完整性无关；工作树校验排除该 submodule。
+  run('git', ['diff', '--exit-code', 'HEAD', '--', '.', ':(exclude)naiveproxy'], checkout);
   const target = `linux/${run('go', ['env', 'GOARCH'], source, true)}`;
   run('go', ['run', './cmd/build-naive', `--target=${target}`, 'download-toolchain'], checkout);
   const variables = run('go', ['run', './cmd/build-naive', `--target=${target}`, 'env'], checkout, true);
