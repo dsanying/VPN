@@ -73,7 +73,7 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
     if (!instrumentationPassed(result)) {
       // 崩溃根因在 native 层：附 logcat 最近 crash 段辅助定位。
       let native = '';
-      try { native = device(['logcat', '-d', '-t', 300, '*:E']); } catch { /* logcat 失败不掩盖原始输出 */ }
+      try { native = device(['logcat', '-d', '-t', '2000']); } catch { /* logcat 失败不掩盖原始输出 */ }
       throw new Error('Native instrumentation did not pass\n' + result.slice(-4000) + '\n--- logcat E ---\n' + native.slice(-3000));
     }
   };
