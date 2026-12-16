@@ -174,7 +174,7 @@ jobs:
             ~/.local/share/shadowvpn-toolchains
             ~/go/pkg/mod
             android/app/libs
-          key: android-engine-${{ hashFiles('src/shared/android-core-manifest.json', 'android/core-overlay/**', 'scripts/build-android-core.mjs', 'scripts/android-host-toolchain.mjs') }}
+          key: android-engine-${{ hashFiles('src/shared/android-core-manifest.json', 'android/core-overlay/**', 'scripts/build-android-core.mjs', 'scripts/android-host-toolchain.mjs') }}-${{ steps.core-ref.outputs.sha }}
           restore-keys: android-engine-
 
       - name: Package application
