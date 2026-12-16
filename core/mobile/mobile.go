@@ -437,7 +437,7 @@ func (s *Service) AddListener(ctx context.Context, event string, listener func(d
 		listener(data)
 	})
 	registerListener(event, wrapped)
-	if code := s.bridge.Listen(event, callback{fn: wrapped}); code != 0 {
+	if code := s.bridge.Listen(event, &callback{fn: wrapped}); code != 0 {
 		dropListener(event)
 		return nil, fmt.Errorf("事件订阅失败: %d", code)
 	}
