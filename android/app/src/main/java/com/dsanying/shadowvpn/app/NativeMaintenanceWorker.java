@@ -20,9 +20,9 @@ public final class NativeMaintenanceWorker extends Worker {
         try{
             GoBusinessHost host=GoBusinessHost.get(getApplicationContext()).get(120,TimeUnit.SECONDS);
             if(isStopped())return Result.failure();
-            // 维护入口走共享业务通道；进程内引擎常驻，无需后台释放。
-            JSObject receipt=host.invoke(new JSObject().put("channel","maintenance:run")).get(8,TimeUnit.MINUTES);
-            return receipt!=null&&receipt.optBoolean("success",false)?Result.success():Result.failure();
+            // 维护入口直调 Go 门面（TS maintain 语义）；进程内引擎常驻。
+            String receipt = host.app().maintain(); // gobind 同步阻塞调用；Worker 线程自身即后台。
+            return Result.success();
         }catch(Exception error){
             // The next scheduled cycle retries. Do not turn provider failure into repeated short polling.
             return Result.failure();
