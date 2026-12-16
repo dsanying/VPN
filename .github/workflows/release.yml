@@ -176,6 +176,10 @@ jobs:
           key: android-engine-${{ hashFiles('src/shared/android-core-manifest.json', 'android/core-overlay/**', 'scripts/build-android-core.mjs', 'scripts/android-host-toolchain.mjs') }}
           restore-keys: android-engine-
 
+      - name: Show working tree before packaging
+        if: matrix.platform == 'android'
+        run: git status --porcelain
+
       - name: Package application
         run: npm run package:${{ matrix.platform }}
         env:
