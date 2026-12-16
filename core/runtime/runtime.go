@@ -11,14 +11,15 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net"
 	"sync"
 
-	box "github.com/sagernet/sing-box"
 	"github.com/dsanying/shadowvpn-core"
+	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/include"
 	"github.com/sagernet/sing-box/option"
 	commonjson "github.com/sagernet/sing/common/json"
@@ -44,13 +45,27 @@ func ValidateConfig(userConfigJSON []byte) error {
 	return validateGenerated(cfg)
 }
 
-// Start 启动单实例内核。重复 Start 先停旧实例（热替换语义，成本毫秒级）。
+// Start 启动单实例内核。重复 Start 先建成新实例再接替旧实例（热替换语义，成本毫秒级）。
 // 启动失败清理现场，无残留监听。
 func Start(userConfigJSON []byte) error {
 	cfg, err := generate(userConfigJSON)
 	if err != nil {
 		return err
 	}
+	return startGenerated(cfg)
+}
+
+// StartGenerated 消费已生成的 sing-box 配置并启动单实例内核。
+// 与 Start 走同一 android 边界：tun 替换为 mixed，监听端口替换为随机空闲端口。
+func StartGenerated(config map[string]any) error {
+	cfg, err := cloneGeneratedConfig(config)
+	if err != nil {
+		return err
+	}
+	return startGenerated(cfg)
+}
+
+func startGenerated(cfg map[string]any) error {
 	port, err := preparePorts(cfg)
 	if err != nil {
 		return err
@@ -114,6 +129,23 @@ func generate(userConfigJSON []byte) (map[string]any, error) {
 	return cfg, nil
 }
 
+func cloneGeneratedConfig(config map[string]any) (map[string]any, error) {
+	if config == nil {
+		return nil, fmt.Errorf("生成的 sing-box 配置不能为空")
+	}
+	data, err := json.Marshal(config)
+	if err != nil {
+		return nil, fmt.Errorf("生成的 sing-box 配置序列化失败: %w", err)
+	}
+	var out map[string]any
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&out); err != nil {
+		return nil, fmt.Errorf("生成的 sing-box 配置解析失败: %w", err)
+	}
+	return out, nil
+}
+
 func freePort() (int, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -168,20 +200,30 @@ func preparePorts(cfg map[string]any) (int, error) {
 // instantiate 解析并构造内核实例（未启动）。必须用 commonjson 扩展解析——
 // encoding/json 会得到不同的验证行为（poc 实证坑）。
 func instantiate(cfg map[string]any) (*box.Box, error) {
+	inst, _, err := instantiateWithContext(context.Background(), cfg)
+	return inst, err
+}
+
+// instantiateWithContext 在调用方准备的 service registry context 上构造实例。
+// box.New 会继续向同一 registry 注册 manager；调用方因而能在库内取回管理面。
+func instantiateWithContext(base context.Context, cfg map[string]any) (*box.Box, context.Context, error) {
+	if base == nil {
+		base = context.Background()
+	}
 	data, err := json.Marshal(cfg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	ctx := include.Context(context.Background())
+	ctx := include.Context(base)
 	opts, err := commonjson.UnmarshalExtendedContext[option.Options](ctx, data)
 	if err != nil {
-		return nil, fmt.Errorf("sing-box 配置解析失败: %w", err)
+		return nil, nil, fmt.Errorf("sing-box 配置解析失败: %w", err)
 	}
 	inst, err := box.New(box.Options{Context: ctx, Options: opts})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return inst, nil
+	return inst, ctx, nil
 }
 
 // validateGenerated 对生成的 sing-box 配置做完整进程内校验：端口替换后实例化并启动。
