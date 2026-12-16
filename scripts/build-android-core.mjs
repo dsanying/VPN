@@ -42,7 +42,12 @@ const overlayFiles = fs.readdirSync(overlay).filter(name => name.endsWith('.go')
 const overlayDigest = crypto.createHash('sha256');
 for (const name of overlayFiles) overlayDigest.update(name).update(fs.readFileSync(path.join(overlay, name)));
 const overlaySha256 = overlayDigest.digest('hex');
-const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).digest('hex');
+let coreCommit = '';
+if (process.env.SHADOW_CORE_DIR) {
+  coreCommit = spawnSync('git', ['-C', process.env.SHADOW_CORE_DIR, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  if (!/^[a-f0-9]{40}$/.test(coreCommit)) throw new Error('SHADOW_CORE_DIR is not a git worktree; cannot fingerprint the Go business core');
+}
+const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).update(coreCommit).digest('hex');
 function digest(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 if (fs.existsSync(aar) && fs.existsSync(receipt)) {
   const previous = JSON.parse(fs.readFileSync(receipt));
