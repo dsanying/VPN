@@ -25,8 +25,10 @@ export function androidHostTestEnvironment(source, cache, env, revision, platfor
     run('git', ['checkout', '--detach', 'FETCH_HEAD'], checkout);
   }
   if (run('git', ['rev-parse', 'HEAD'], checkout, true) !== revision) throw new Error('Cronet compiler source revision mismatch');
-  run('git', ['diff', '--exit-code', 'HEAD'], checkout);
+  // Submodule 先就位再校验工作树：缓存的 checkout 若缺 naiveproxy，diff 会把
+  // 未初始化的 submodule 报成 dirty（实证 CI 49746529915）。
   run('git', ['submodule', 'update', '--init', '--depth=1', 'naiveproxy'], checkout);
+  run('git', ['diff', '--exit-code', 'HEAD'], checkout);
   const target = `linux/${run('go', ['env', 'GOARCH'], source, true)}`;
   run('go', ['run', './cmd/build-naive', `--target=${target}`, 'download-toolchain'], checkout);
   const variables = run('go', ['run', './cmd/build-naive', `--target=${target}`, 'env'], checkout, true);
