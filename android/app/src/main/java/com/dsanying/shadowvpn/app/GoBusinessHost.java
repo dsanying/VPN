@@ -41,6 +41,7 @@ final class GoBusinessHost implements AutoCloseable {
     private final NativeClientPrimitives primitives;
     private final NativeStateStore store;
     private final ExecutorService bridgeWorker = Executors.newSingleThreadExecutor();
+    private final ExecutorService eventQueue = Executors.newSingleThreadExecutor();
     private final CompletableFuture<GoBusinessHost> ready = new CompletableFuture<>();
     private volatile boolean engineReady;
     private volatile boolean closed;
@@ -105,6 +106,7 @@ final class GoBusinessHost implements AutoCloseable {
         if (closed) return;
         closed = true;
         bridgeWorker.shutdown();
+        eventQueue.shutdown();
         if (!ready.isDone()) ready.completeExceptionally(new IllegalStateException("Go 业务引擎已关闭"));
     }
 
@@ -123,14 +125,17 @@ final class GoBusinessHost implements AutoCloseable {
         }
 
         @Override public long listen(String event, io.nekohasekai.libbox.MobileEventListener listener) {
-            // business 侧按事件名订阅后消费 data 本体（CoreStatus/网络身份/内核日志），
-            // 不再需要 event 包装（事件类型已由订阅名区分）。
+            // business 侧按事件名订阅后消费 data 本体（CoreStatus/网络身份/内核日志）。
+            // 回调必须离开 publish 调用线程：Go 订阅方在持锁路径注册监听，同步回调
+            // 会自死锁（TS 原语义经 promise 链异步派发；此处单线程队列等价）。
             primitives.subscribe(envelope -> {
                 if (!event.equals(envelope.optString("event"))) return;
-                try {
-                    Object data = envelope.opt("data");
-                    listener.onEvent(data == null ? "null" : data.toString());
-                } catch (RuntimeException ignored) { /* 单事件失败不断链 */ }
+                eventQueue.execute(() -> {
+                    try {
+                        Object data = envelope.opt("data");
+                        listener.onEvent(data == null ? "null" : data.toString());
+                    } catch (RuntimeException ignored) { /* 单事件失败不断链 */ }
+                });
             });
             return 0;
         }
