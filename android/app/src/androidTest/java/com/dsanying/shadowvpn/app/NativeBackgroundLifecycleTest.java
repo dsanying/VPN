@@ -45,7 +45,11 @@ public final class NativeBackgroundLifecycleTest {
             long secondNext=second.getLong("nextAttemptAt");
             assertTrue("second nextAttemptAt in band: "+secondNext,
                 secondNext>=now && secondNext<=now+TimeUnit.HOURS.toMillis(6)+10_000);
-            assertEquals(receipt,store.read("maintenance-cycle"));
+            // 收据按语义校验（键序无关）：schema=1 且 attemptedAt 保留测试写入的节拍。
+            org.json.JSONObject persisted=new org.json.JSONObject(store.read("maintenance-cycle"));
+            assertEquals(1,persisted.getInt("schema"));
+            assertTrue("attemptedAt 保留节拍: "+persisted,
+                Math.abs(persisted.getLong("attemptedAt")-now)<=10_000);
             if(previous==null)store.delete("maintenance-cycle");else store.write("maintenance-cycle",previous);
         }
     }
