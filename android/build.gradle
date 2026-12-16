@@ -3,8 +3,16 @@
 buildscript {
 
     repositories {
-        google()
-        mavenCentral()
+        // 国内可达镜像优先；google()/mavenCentral 兜底（海外/CI 直连）。
+        maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        // CI/海外直连兜底。SHADOW_GRADLE_MIRRORS_ONLY=1 时跳过直连仓库——
+        // buildscript 块拿不到 -P 项目属性，用环境变量（google() HEAD 超时会拖垮整个解析）。
+        if (!"1".equals(System.getenv('SHADOW_GRADLE_MIRRORS_ONLY'))) {
+            google()
+            mavenCentral()
+        }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
@@ -19,6 +27,9 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google()
         mavenCentral()
     }

@@ -15,42 +15,36 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ConcurrentMap<String,CompletableFuture<JSObject>> pending=new ConcurrentHashMap<>();
     private NativeClientPrimitives owner;
-    private volatile NativeBusinessHost business;
+    private volatile GoBusinessHost business;
     private volatile boolean destroyed;
     private String viewOwner=java.util.UUID.randomUUID().toString();
-    private boolean foregroundActivated;
-    private final Consumer<JSObject> businessEvents=value->notifyListeners("clientEvent",value);
         @Override public void load(){owner=NativeClientPrimitives.get(getContext());owner.attach(this);}
-    @Override protected synchronized void handleOnDestroy(){destroyed=true;owner.detach(this);if(business!=null){business.unsubscribe(businessEvents);business.releaseView(viewOwner);}pending.values().forEach(future->future.completeExceptionally(new IllegalStateException("授权界面已关闭")));pending.clear();worker.shutdown();super.handleOnDestroy();}
+    @Override protected synchronized void handleOnDestroy(){destroyed=true;owner.detach(this);pending.values().forEach(future->future.completeExceptionally(new IllegalStateException("授权界面已关闭")));pending.clear();worker.shutdown();super.handleOnDestroy();}
     @PluginMethod public synchronized void clientBootstrap(PluginCall call){
         if(destroyed){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
-        if(business!=null){business.unsubscribe(businessEvents);business.releaseView(viewOwner);business=null;}
         viewOwner=java.util.UUID.randomUUID().toString();
         bootstrap(call,viewOwner,0);
     }
     private void bootstrap(PluginCall call,String lease,int attempt){
-        NativeBusinessHost.get(getContext()).whenComplete((host,error)->{
-            if(error!=null){call.reject("后台业务引擎不可用","BUSINESS_HOST_FAILED");return;}
-            boolean activate;
+        GoBusinessHost.get(getContext()).whenComplete((host,error)->{
+            if(error!=null){call.reject("Go业务引擎不可用","BUSINESS_HOST_FAILED");return;}
             synchronized(this){
                 if(destroyed||!viewOwner.equals(lease)){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
-                if(!host.subscribe(businessEvents)){if(attempt==0){bootstrap(call,lease,1);}else call.reject("后台业务引擎已关闭","BUSINESS_HOST_CLOSED");return;}
-                business=host;activate=!foregroundActivated;foregroundActivated=true;
+                business=host;
             }
-            host.attachView(lease).thenCompose(ignored->activate?host.activate():CompletableFuture.completedFuture("active"))
-                .thenCompose(ignored->host.bootstrap()).whenComplete((value,failure)->{
-                    synchronized(this){
-                        if(destroyed||!viewOwner.equals(lease)){host.releaseView(lease);call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
-                        if(failure==null)call.resolve(value);
-                        else{Throwable deepest=failure;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
-                            String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=failure.getMessage();
-                            call.reject(text==null||text.trim().isEmpty()?"客户端初始化失败":text,"BUSINESS_BOOTSTRAP_FAILED");}
-                    }
-                });
+            host.bootstrap().whenComplete((value,failure)->{
+                synchronized(this){
+                    if(destroyed||!viewOwner.equals(lease)){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
+                    if(failure==null)call.resolve(new JSObject());
+                    else{Throwable deepest=failure;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
+                        String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=failure.getMessage();
+                        call.reject(text==null||text.trim().isEmpty()?"客户端初始化失败":text,"BUSINESS_BOOTSTRAP_FAILED");}
+                }
+            });
         });
     }
     @PluginMethod public synchronized void clientInvoke(PluginCall call){
-        NativeBusinessHost host=business;
+        GoBusinessHost host=business;
         if(host==null||destroyed){call.reject("客户端尚未初始化","BUSINESS_NOT_READY");return;}
         host.invoke(call.getData(),viewOwner).whenComplete((value,error)->{
             if(error==null)call.resolve(value);
@@ -60,12 +54,8 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
         });
     }
     @PluginMethod public synchronized void clientDisconnect(PluginCall call){
-        NativeBusinessHost host=business;
-        if(host==null){call.resolve();return;}
-        business=null;String released=viewOwner;viewOwner=java.util.UUID.randomUUID().toString();host.unsubscribe(businessEvents);
-        host.releaseView(released).whenComplete((value,error)->{
-            if(error==null)call.resolve();else call.reject("界面订阅释放失败","BUSINESS_DISCONNECT_FAILED");
-        });
+        // Go 引擎进程内常驻：无视图租约要释放，仅作幂等应答。
+        call.resolve();
     }
     @Override public CompletableFuture<JSObject> invoke(String method,JSObject data){
         CompletableFuture<JSObject> result=new CompletableFuture<>();

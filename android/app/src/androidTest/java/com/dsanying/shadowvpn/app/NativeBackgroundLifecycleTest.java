@@ -26,26 +26,21 @@ public final class NativeBackgroundLifecycleTest {
         java.util.List<WorkInfo> again=WorkManager.getInstance(context).getWorkInfosForUniqueWork(NativeMaintenanceWorker.UNIQUE_NAME).get(10,TimeUnit.SECONDS);
         assertEquals(1,again.size());assertEquals(info.getId(),again.get(0).getId());
     }
-    @Test public void backgroundOwnerRecreationHonorsSavedCadenceWithoutActivity() throws Exception {
+    @Test public void backgroundEngineHonorsSavedCadenceWithoutActivity() throws Exception {
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
         try(NativeStateStore store=new NativeStateStore(context)){
             String previous=store.read("maintenance-cycle");
             long now=System.currentTimeMillis();
             String receipt=new JSONObject().put("schema",1).put("attemptedAt",now).toString();
             store.write("maintenance-cycle",receipt);
-            NativeBusinessHost first=null,second=null;
-            try{
-                first=NativeBusinessHost.get(context).get(90,TimeUnit.SECONDS);
-                assertEquals(now+TimeUnit.HOURS.toMillis(6),Long.parseLong(first.maintain().get(30,TimeUnit.SECONDS)));
-                first.releaseBackground();
-                second=NativeBusinessHost.get(context).get(90,TimeUnit.SECONDS);
-                assertNotSame(first,second);
-                assertEquals(now+TimeUnit.HOURS.toMillis(6),Long.parseLong(second.maintain().get(30,TimeUnit.SECONDS)));
-                assertEquals(receipt,store.read("maintenance-cycle"));
-            }finally{
-                if(first!=null)first.releaseBackground();if(second!=null)second.releaseBackground();
-                if(previous==null)store.delete("maintenance-cycle");else store.write("maintenance-cycle",previous);
-            }
+            // Go 引擎进程内常驻：重建宿主不再重建实例，维护周期读取走同一引擎两次验证。
+            GoBusinessHost host=GoBusinessHost.get(context).get(120,TimeUnit.SECONDS);
+            JSONObject first=new JSONObject(host.app().maintain().get(30,TimeUnit.SECONDS));
+            assertEquals(now+TimeUnit.HOURS.toMillis(6),first.getLong("nextAttemptAt"));
+            JSONObject second=new JSONObject(host.app().maintain().get(30,TimeUnit.SECONDS));
+            assertEquals(now+TimeUnit.HOURS.toMillis(6),second.getLong("nextAttemptAt"));
+            assertEquals(receipt,store.read("maintenance-cycle"));
+            if(previous==null)store.delete("maintenance-cycle");else store.write("maintenance-cycle",previous);
         }
     }
 }
