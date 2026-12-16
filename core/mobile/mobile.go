@@ -28,6 +28,114 @@ import (
 // InstallSecret：安装级随机密钥（clash api secret）。由 java 壳首次启动注入并持久化。
 var InstallSecret = ""
 
+// App：gomobile 直调入口。gobind 跳过多值返回/上下文/结构体方法，本类型以
+// 单字符串进出包装 Service 全部方法面（载荷 JSON，错误以 error 返回——
+// gobind 会映射为 Java Exception）。
+type App struct{ s *Service }
+
+// NewApp：装配入口（等价 New）。
+func NewApp(bridge HostBridge) (*App, error) {
+	s, err := New(bridge)
+	if err != nil {
+		return nil, err
+	}
+	return &App{s: s}, nil
+}
+
+// Runtime：业务运行时引用（wails 桌面同款）。
+func (a *App) Runtime() *business.ServiceRuntime { return a.s.Runtime() }
+
+// ---- gomobile 直调方法面（全部 string 进出） ----
+
+func (a *App) Invoke(channel string, payload string) (string, error) {
+	var args any
+	if payload != "" && payload != "null" {
+		if err := json.Unmarshal([]byte(payload), &args); err != nil {
+			return "", fmt.Errorf("载荷不是合法 JSON: %w", err)
+		}
+	}
+	resp := a.s.rt.Service.Invoke(context.Background(), channel, args)
+	out, err := json.Marshal(resp)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+func (a *App) Status() (string, error) {
+	status, err := a.s.Status(context.Background())
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(status)
+}
+
+func (a *App) Start(configJSON, nodesJSON string) (string, error) {
+	var nodes map[string]string
+	if nodesJSON != "" && nodesJSON != "null" {
+		if err := json.Unmarshal([]byte(nodesJSON), &nodes); err != nil {
+			return "", fmt.Errorf("nodes 不是合法 JSON: %w", err)
+		}
+	}
+	status, err := a.s.Start(context.Background(), configJSON, nodes)
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(status)
+}
+
+func (a *App) Stop() (string, error) {
+	status, err := a.s.Stop(context.Background())
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(status)
+}
+
+func (a *App) CheckConfig(configJSON string) error {
+	return a.s.CheckConfig(context.Background(), configJSON)
+}
+
+func (a *App) ReadState(name string) (string, error) {
+	content, found, revision, err := a.s.ReadState(context.Background(), name)
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(map[string]any{"content": content, "found": found, "revision": revision})
+}
+
+func (a *App) WriteState(name, content, expectedRevision string) (string, error) {
+	revision, err := a.s.WriteState(context.Background(), name, content, expectedRevision)
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(map[string]any{"revision": revision})
+}
+
+func (a *App) DeleteState(name string) error {
+	return a.s.DeleteState(context.Background(), name)
+}
+
+func (a *App) Capabilities() (string, error) {
+	value, err := a.s.Capabilities(context.Background())
+	if err != nil {
+		return "", err
+	}
+	return marshalJSON(value)
+}
+
+func (a *App) Initialize() error {
+	return a.s.rt.Service.Initialize(context.Background())
+}
+
+func marshalJSON(value any) (string, error) {
+	out, err := json.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
 // HostBridge：java 侧实现的原语桥。方法面 = NativeClientPrimitives 的 IPC 方法名
 // 减去已进程内化的内核控制面。gomobile 绑定友好（全 string 进出）。
 // EventListener：java 侧事件回调实现（gomobile 绑定友好：接口而非函数类型）。
