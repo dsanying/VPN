@@ -70,7 +70,9 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
     const arguments_ = [...common]; arguments_[arguments_.indexOf('expectedVersion') + 1] = expectedVersion;
     if (!baseline || stage !== 'seed') arguments_.push('-e', 'expectedCommit', commit, '-e', 'expectedDirty', String(dirty));
     const result = act([...arguments_, '-e', 'retentionStage', stage, '-e', 'class', classes.map(name => packageId + '.' + name).join(','), runner]);
-    if (!instrumentationPassed(result)) throw new Error('Native instrumentation did not pass');
+    if (!instrumentationPassed(result)) {
+      throw new Error('Native instrumentation did not pass\n' + result.slice(-4000));
+    }
   };
   try {
     // Reset is opt-in and restricted to the dedicated emulator, before installing any artifacts.
