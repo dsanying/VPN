@@ -38,9 +38,9 @@ type RuntimeHooks struct {
 
 // stateDocumentStore：revision 跟踪的宿主状态文档存取（androidConfigRepository 等价）。
 type stateDocumentStore struct {
-	host     NativeHost
-	mu       sync.Mutex
-	revision string
+	host      NativeHost
+	mu        sync.Mutex
+	revisions map[string]string
 }
 
 func (s *stateDocumentStore) ReadDocument(name string) (string, bool, error) {
@@ -49,18 +49,22 @@ func (s *stateDocumentStore) ReadDocument(name string) (string, bool, error) {
 		return "", false, err
 	}
 	s.mu.Lock()
-	s.revision = revision
+	if s.revisions == nil {
+		s.revisions = map[string]string{}
+	}
+	s.revisions[name] = revision
 	s.mu.Unlock()
 	return content, found, nil
 }
 
 func (s *stateDocumentStore) WriteDocument(name, content string) error {
 	s.mu.Lock()
-	expected := s.revision
+	expected, known := s.revisions[name]
 	s.mu.Unlock()
-	if expected == "" {
-		// 引擎重建或宿主侧并发写入后内存 revision 未知：以服务端当前值为
-		// 乐观并发起点（TS androidConfigRepository 重建时同语义）。
+	if !known || expected == "" {
+		// 引擎重建/并发写入后该文档 revision 未知：以服务端当前值为乐观并发起点
+		// （TS androidConfigRepository 重建时同语义）。revision 必须按文档隔离，
+		// 否则写 logs/measurements 会污染 config CAS 的 expectedRevision。
 		_, _, current, err := s.host.ReadState(context.Background(), name)
 		if err != nil {
 			return err
@@ -72,7 +76,10 @@ func (s *stateDocumentStore) WriteDocument(name, content string) error {
 		return err
 	}
 	s.mu.Lock()
-	s.revision = revision
+	if s.revisions == nil {
+		s.revisions = map[string]string{}
+	}
+	s.revisions[name] = revision
 	s.mu.Unlock()
 	return nil
 }
@@ -91,6 +98,7 @@ type ServiceRuntime struct {
 	IPs           *IPInfoService
 	Updates       *ReleaseChecks
 	Live          *LiveStreams
+	Backups       *config.PortableBackups
 	Capabilities  *HostCapabilities
 
 	maintenance *MaintenanceCycle
@@ -265,6 +273,7 @@ func CreateServiceRuntime(
 		subscriptions: subscriptions,
 		rt:            rt,
 	})
+	rt.Backups = config.NewPortableBackups(repository, operations, backupDocumentHost{native: native})
 
 	// 刷新协调器。
 	refresh := NewRefreshCoordinator(repository, RefreshPorts{
@@ -426,15 +435,10 @@ func CreateServiceRuntime(
 		},
 		GenerateURL: hooks.GenerateURL,
 		ImportParse: hooks.ImportParse,
-		Commands:    rt.buildCommands(native, updates, live, ips, websites),
+		Commands:    rt.buildCommands(native, updates, live, ips, websites, rt.Backups),
+		Emit:        emit,
 	})
 	rt.Service = service
-	// emit 经服务总线（渲染端 On 订阅）：runtime 层 emit 直接走 hooks，与 TS service.emit 等价——
-	// TS 里 emit 目标就是 service 的监听集。此处把 hooks.Emit 包一层：先入 service 再出宿主。
-	if hooks.Emit != nil {
-		serviceEmit := hooks.Emit
-		hooks.Emit = serviceEmit
-	}
 
 	// 状态/配置订阅链：失效与刷新编排。
 	var networkIdentity string
@@ -448,9 +452,13 @@ func CreateServiceRuntime(
 		if next != networkIdentity {
 			networkIdentity = next
 			websites.Invalidate()
-			if err := ips.Refresh(context.Background()); err != nil {
-				report("出口检测")
-			}
+			// TS: void ips.refresh().catch(() => report('出口检测')) —— 监听器内不得同步
+			// 发起网络探测（会阻塞核心状态发布/配置持久化锁，Android 切节点即卡死）。
+			go func() {
+				if err := ips.Refresh(context.Background()); err != nil {
+					report("出口检测")
+				}
+			}()
 		}
 	})
 	var ipConfigIdentity string
@@ -460,9 +468,11 @@ func CreateServiceRuntime(
 			saved["selectedServerId"], saved["servers"], saved["dnsConfig"], saved["enableIPv6"],
 		})
 		if ipConfigIdentity != "" && next != ipConfigIdentity {
-			if err := ips.Refresh(context.Background()); err != nil {
-				report("出口检测")
-			}
+			go func() {
+				if err := ips.Refresh(context.Background()); err != nil {
+					report("出口检测")
+				}
+			}()
 		}
 		ipConfigIdentity = next
 	})
@@ -779,12 +789,52 @@ func (h *runtimeIPInfoHost) Trace(ctx context.Context, route, target string) (in
 }
 
 // buildCommands：原生命令表（service-runtime commands Map 等价）。
+type backupDocumentHost struct{ native NativeHost }
+
+func (h backupDocumentHost) ExportDocument(name, content string) (bool, error) {
+	return h.native.ExportDocument(context.Background(), name, content)
+}
+
+func (h backupDocumentHost) ImportDocument() (bool, string, error) {
+	return h.native.ImportDocument(context.Background())
+}
+
+func (h backupDocumentHost) ClientInfo() (string, string, error) {
+	info, err := h.native.ClientInfo(context.Background())
+	if err != nil {
+		return "", "", err
+	}
+	return info.AppVersion, info.Platform, nil
+}
+
+func backupCategoriesFromArgs(args any) ([]string, error) {
+	m, _ := args.(map[string]any)
+	raw, present := m["categories"]
+	if !present || raw == nil {
+		return nil, nil
+	}
+	arr, ok := raw.([]any)
+	if !ok {
+		return nil, errors.New("无效备份分类")
+	}
+	out := make([]string, 0, len(arr))
+	for _, value := range arr {
+		text, ok := value.(string)
+		if !ok {
+			return nil, errors.New("无效备份分类")
+		}
+		out = append(out, text)
+	}
+	return out, nil
+}
+
 func (rt *ServiceRuntime) buildCommands(
 	native NativeHost,
 	updates *ReleaseChecks,
 	live *LiveStreams,
 	ips *IPInfoService,
 	websites *WebsiteMeasurements,
+	backups *config.PortableBackups,
 ) map[string]func(ctx context.Context, args any) (any, error) {
 	input := func(args any) map[string]any {
 		m, _ := args.(map[string]any)
@@ -830,7 +880,11 @@ func (rt *ServiceRuntime) buildCommands(
 			return native.Permissions(ctx)
 		},
 		ChannelPermissionsRequestVPN: func(ctx context.Context, args any) (any, error) {
-			return native.RequestVPNPermission(ctx)
+			authorized, err := native.RequestVPNPermission(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"authorized": authorized}, nil
 		},
 		ChannelPermissionsOpenSettings: func(ctx context.Context, args any) (any, error) {
 			return nil, native.OpenPermissionSettings(ctx, asStr(input(args)["kind"]))
@@ -848,6 +902,26 @@ func (rt *ServiceRuntime) buildCommands(
 		},
 		ChannelUnlockRun: func(ctx context.Context, args any) (any, error) {
 			return websites.Run(ctx)
+		},
+		ChannelBackupExport: func(ctx context.Context, args any) (any, error) {
+			categories, err := backupCategoriesFromArgs(args)
+			if err != nil {
+				return nil, err
+			}
+			return backups.Export(categories)
+		},
+		ChannelBackupImportPick: func(ctx context.Context, args any) (any, error) {
+			return backups.Pick()
+		},
+		ChannelBackupImportApply: func(ctx context.Context, args any) (any, error) {
+			in := input(args)
+			return backups.Apply(asStr(in["filePath"]), in["categories"])
+		},
+		ChannelBackupGetInfo: func(ctx context.Context, args any) (any, error) {
+			return backups.Info()
+		},
+		ChannelDiagnosticExport: func(ctx context.Context, args any) (any, error) {
+			return rt.exportDiagnostics(ctx, native)
 		},
 	}
 }
@@ -929,6 +1003,9 @@ func (rt *ServiceRuntime) closePartial() {
 	rt.mu.Unlock()
 	rt.Refresh.Close()
 	rt.Updates.Close()
+	if rt.Backups != nil {
+		rt.Backups.Close()
+	}
 	rt.Nodes.Close()
 	if rt.Service != nil {
 		rt.Service.Close()

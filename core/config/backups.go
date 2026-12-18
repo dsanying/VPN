@@ -34,8 +34,8 @@ func NewPortableBackups(config *ConfigRepository, operations *PortableConfigOper
 
 // ExportResult 导出结果。Success=false 时 Error 为控制流常量（cancelled）。
 type ExportResult struct {
-	Success bool
-	Error   string
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
 }
 
 func (b *PortableBackups) categories(value any) ([]string, error) {
@@ -102,10 +102,10 @@ func (b *PortableBackups) Export(categories []string) (ExportResult, error) {
 
 // PickResult 选择结果：token 作一次性凭据 + 可用类与计数。
 type PickResult struct {
-	Canceled  bool
-	Token     string
-	Available []string
-	Counts    map[string]int
+	Canceled  bool           `json:"canceled"`
+	Token     string         `json:"filePath,omitempty"`
+	Available []string       `json:"available,omitempty"`
+	Counts    map[string]int `json:"counts,omitempty"`
 }
 
 // Pick：选择只预览；内容留在内存直至 apply。
@@ -142,9 +142,9 @@ func (b *PortableBackups) Pick() (PickResult, error) {
 
 // ApplyResult apply 结果。
 type ApplyResult struct {
-	Success bool
-	Info    map[string]any
-	Skipped []string
+	Success bool           `json:"success"`
+	Info    map[string]any `json:"info,omitempty"`
+	Skipped []string       `json:"skipped,omitempty"`
 }
 
 // Apply：一次性应用（token 即焚）。

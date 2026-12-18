@@ -122,10 +122,16 @@ type ClientInfo struct {
 	RepositoryURL  string `json:"repositoryUrl"`
 }
 
+// InstalledApplication：与 TS InstalledApplication 对齐（Android 应用列表/应用分流共用）。
 type InstalledApplication struct {
-	PackageName string `json:"packageName"`
-	Label       string `json:"label"`
-	System      bool   `json:"system,omitempty"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Path             string   `json:"path"`
+	ProcessPaths     []string `json:"processPaths"`
+	ProcessPathRegex []string `json:"processPathRegex"`
+	Coverage         string   `json:"coverage"`
+	PackageName      *string  `json:"packageName,omitempty"`
+	IconDataURL      *string  `json:"iconDataUrl,omitempty"`
 }
 
 // NodeObservation：一次经节点真实请求得到的测量（portable-node-measurements）。
@@ -139,20 +145,26 @@ type NodeObservation struct {
 // NodeProbeDetail：speed-test.ts NodeProbeDetails 的最小业务面。
 // Entry.Status ∈ ok/failed/timeout/unavailable/unsupported；Reason 可携带 ENTRY_RECHECK_REQUIRED。
 type NodeProbeDetail struct {
-	Entry   *ProbeEntry    `json:"entry,omitempty"`
-	Exit    *ProbeFact     `json:"exit,omitempty"`
-	Gateway *ProbeFact     `json:"gateway,omitempty"`
-	Extra   map[string]any `json:"-"`
+	Availability string      `json:"availability,omitempty"`
+	Entry        *ProbeEntry `json:"entry,omitempty"`
+	Exit         *ProbeFact  `json:"exit,omitempty"`
+	Gateway      *ProbeFact  `json:"gateway,omitempty"`
+	ProxyTarget  string      `json:"proxyTarget,omitempty"`
+	ProxyReason  string      `json:"proxyReason,omitempty"`
 }
 
 type ProbeEntry struct {
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
+	Status    string  `json:"status"`
+	LatencyMS float64 `json:"latencyMs,omitempty"`
+	Reason    string  `json:"reason,omitempty"`
 }
 
 type ProbeFact struct {
+	Reason      string `json:"reason,omitempty"`
 	IP          string `json:"ip"`
 	CountryCode string `json:"countryCode,omitempty"`
+	MeasuredAt  int64  `json:"measuredAt,omitempty"`
+	Provider    string `json:"provider,omitempty"`
 }
 
 // MeasureNodeResult：native measureNode 返回（测量 + 可选正文/状态码，出口检测复用）。

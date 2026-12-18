@@ -1,10 +1,11 @@
 // Package mobile 是 android gomobile 门面：Go 业务内核替代 JS 引擎的第一块垫层。
 //
 // 架构定位（rewrite/go-core）：
-//   - java 壳只保留真实 OS 原语（存储/权限/VPN 服务/网络事件/列表/更新安装），
-//     内核控制面（start/stop/status/receipt/check）在 Go 内经 runtime 包进程内直控；
-//   - 本包实现 business.NativeHost：存量 java 原语仍以 JSON 桥提供（桥面与
-//     NativeClientPrimitives 的 IPC 方法名一一对应），后续原语逐个 Go 化时桥面同步缩小；
+//   - 业务编排全部在 Go（business.ServiceRuntime）；宿主原语（存储/权限/VPN 服务/
+//     网络事件/列表/更新安装/内核启停）经 HostBridge 的 JSON 桥委托给宿主实现。
+//   - 内核控制面（start/stop/status/receipt/check）必须经宿主桥：Android 的真实 TUN
+//     只能由 VpnService + libbox CommandServer 建立（core/runtime 会在进程内把 tun
+//     替换为 localhost mixed，不能用于真机 VPN）。桌面壳在自己的桥里提供进程内实现。
 //   - 桥以字符串 JSON 往返，规避 gomobile 复杂类型绑定的两值返回/命名约束；
 //     错误经 error 返回，Java 侧统一 NativeCall.Failure(code,message) 形态。
 //
@@ -19,12 +20,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
+	"sync/atomic"
 
 	"github.com/dsanying/shadowvpn-core"
 	"github.com/dsanying/shadowvpn-core/business"
 	"github.com/dsanying/shadowvpn-core/config"
-	"github.com/dsanying/shadowvpn-core/runtime"
 )
 
 // InstallSecret：安装级随机密钥（clash api secret）。由 java 壳首次启动注入并持久化。
@@ -133,6 +133,14 @@ func (a *App) Initialize() error {
 	return a.S.rt.Service.Initialize(context.Background())
 }
 
+// ReleaseView：释放某视图持有的实时流订阅（视图关闭/重连时调用）。
+func (a *App) ReleaseView(owner string) error {
+	if a.S == nil || a.S.rt == nil || a.S.rt.Live == nil {
+		return nil
+	}
+	return a.S.rt.Live.ReleaseOwner(owner)
+}
+
 // Maintain：后台维护入口（WorkManager 六小时周期调用；TS maintain 语义）。
 // 返回 {"nextAttemptAt": 毫秒时间戳}——与 TS runMaintenance 的 runDue 返回一致。
 func (a *App) Maintain() (string, error) {
@@ -152,7 +160,8 @@ func marshalJSON(value any) (string, error) {
 }
 
 // HostBridge：java 侧实现的原语桥。方法面 = NativeClientPrimitives 的 IPC 方法名
-// 减去已进程内化的内核控制面。gomobile 绑定友好（全 string 进出）。
+// （含内核控制面 start/stop/status/checkConfig/appliedReceipt——Android 侧由
+// VpnService 承接真实 TUN）。gomobile 绑定友好（全 string 进出）。
 // EventListener：java 侧事件回调实现（gomobile 绑定友好：接口而非函数类型）。
 type EventListener interface {
 	OnEvent(payload string)
@@ -173,16 +182,7 @@ type listenerFn func(payload string)
 // Service：移动端业务门面。实现 business.NativeHost 并装配 business.ServiceRuntime。
 type Service struct {
 	bridge HostBridge
-
-	// 内核控制面进程内状态。
-	mu          sync.Mutex
-	startTime   int64
-	receipt     *business.AppliedReceipt
-	lastError   string
-	initialized bool
-	closed      bool
-
-	rt *business.ServiceRuntime
+	rt     *business.ServiceRuntime
 }
 
 // New：以 java 原语桥装配业务运行时（不启动内核）。
@@ -197,8 +197,11 @@ func NewWithEmit(bridge HostBridge, emit func(channel string, data any)) (*Servi
 		context.Background(),
 		s,
 		business.RuntimeHooks{
-			CompileCoreConfig: compileCoreConfig,
-			Emit:              emit,
+			CompileCoreConfig:  s.compileCoreConfig,
+			CompileProbeConfig: s.compileProbeConfig,
+			ImportParse:        business.ParseLocalImport,
+			GenerateURL:        core.GenerateShareURL,
+			Emit:               emit,
 		},
 		defaultInitializeConfig,
 		nil, nil,
@@ -213,67 +216,58 @@ func NewWithEmit(bridge HostBridge, emit func(channel string, data any)) (*Servi
 // Runtime：暴露装配产物（订阅/测速/日志等服务的 Go 直调入口，wails 桌面复用）。
 func (s *Service) Runtime() *business.ServiceRuntime { return s.rt }
 
-// ---- NativeHost：内核控制面（进程内 runtime 直控，不再跨桥） ----
+// ---- NativeHost：内核控制面（经宿主桥；Android VpnService / 桌面进程内 runtime 由宿主实现） ----
+
+func decodeCoreStatus(out json.RawMessage) (*business.CoreStatus, error) {
+	var status business.CoreStatus
+	if err := json.Unmarshal(out, &status); err != nil {
+		return nil, err
+	}
+	return &status, nil
+}
 
 func (s *Service) Status(ctx context.Context) (*business.CoreStatus, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	status := &business.CoreStatus{Running: runtime.Running(), Busy: false}
-	if runtime.Running() && s.startTime > 0 {
-		status.StartTime = s.startTime
+	out, err := s.invoke("status", nil)
+	if err != nil {
+		return nil, err
 	}
-	if s.lastError != "" {
-		status.Error = s.lastError
-	}
-	status.AppliedReceipt = s.receipt
-	return status, nil
+	return decodeCoreStatus(out)
 }
 
 func (s *Service) CheckConfig(ctx context.Context, configJSON string) error {
-	return runtime.ValidateConfig([]byte(configJSON))
+	_, err := s.invoke("checkConfig", map[string]any{"config": configJSON})
+	return err
 }
 
 func (s *Service) Start(ctx context.Context, configJSON string, nodes map[string]string) (*business.CoreStatus, error) {
-	s.mu.Lock()
-	s.lastError = ""
-	s.mu.Unlock()
-	if err := runtime.Start([]byte(configJSON)); err != nil {
-		s.mu.Lock()
-		s.lastError = err.Error()
-		s.mu.Unlock()
+	out, err := s.invoke("start", map[string]any{"config": configJSON, "nodes": nodes})
+	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.receipt = &business.AppliedReceipt{ConfigDigest: digestOf(configJSON), Nodes: nodes}
-	return s.statusLocked(), nil
+	return decodeCoreStatus(out)
 }
 
 func (s *Service) Stop(ctx context.Context) (*business.CoreStatus, error) {
-	if err := runtime.Stop(); err != nil {
+	out, err := s.invoke("stop", nil)
+	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.statusLocked(), nil
+	return decodeCoreStatus(out)
 }
 
 func (s *Service) AppliedReceipt(ctx context.Context) (*business.AppliedReceipt, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.receipt, nil
-}
-
-func (s *Service) statusLocked() *business.CoreStatus {
-	status := &business.CoreStatus{Running: runtime.Running()}
-	if runtime.Running() && s.startTime > 0 {
-		status.StartTime = s.startTime
+	out, err := s.invoke("appliedReceipt", nil)
+	if err != nil {
+		return nil, err
 	}
-	if s.lastError != "" {
-		status.Error = s.lastError
+	if len(out) == 0 || strings.TrimSpace(string(out)) == "null" {
+		return nil, nil
 	}
-	status.AppliedReceipt = s.receipt
-	return status
+	var receipt business.AppliedReceipt
+	if err := json.Unmarshal(out, &receipt); err != nil {
+		return nil, err
+	}
+	return &receipt, nil
 }
 
 // ---- NativeHost：状态文档存取（java 原语 readState/writeState/deleteState） ----
@@ -283,15 +277,28 @@ func (s *Service) ReadState(ctx context.Context, name string) (string, bool, str
 	if err != nil {
 		return "", false, "", err
 	}
+	// Android 原语契约返回 {content, revision}，不存在时两者为 null（无 found 字段）。
+	// 显式 found 存在时以其为准；否则由 content 是否为 null 判定存在性。
 	var value struct {
-		Content  string `json:"content"`
-		Found    bool   `json:"found"`
-		Revision string `json:"revision"`
+		Content  *string `json:"content"`
+		Found    *bool   `json:"found"`
+		Revision *string `json:"revision"`
 	}
 	if err := json.Unmarshal(out, &value); err != nil {
 		return "", false, "", err
 	}
-	return value.Content, value.Found, value.Revision, nil
+	content, revision := "", ""
+	if value.Content != nil {
+		content = *value.Content
+	}
+	if value.Revision != nil {
+		revision = *value.Revision
+	}
+	found := value.Content != nil
+	if value.Found != nil {
+		found = *value.Found
+	}
+	return content, found, revision, nil
 }
 
 func (s *Service) WriteState(ctx context.Context, name, content, expectedRevision string) (string, error) {
@@ -429,19 +436,22 @@ func (s *Service) SubscribeCoreEvents(ctx context.Context, topics []string) erro
 }
 
 func (s *Service) AddListener(ctx context.Context, event string, listener func(data any)) (business.NativeListenerHandle, error) {
+	handle := &listenerHandle{}
 	wrapped := listenerFn(func(payload string) {
+		if handle.removed.Load() {
+			return
+		}
 		var data any
 		if err := json.Unmarshal([]byte(payload), &data); err != nil {
 			return
 		}
 		listener(data)
 	})
-	registerListener(event, wrapped)
+	// 传指针：gobind 代理以 go 值为 map key，含 func 字段的 struct 值不可哈希会 panic。
 	if code := s.bridge.Listen(event, &callback{fn: wrapped}); code != 0 {
-		dropListener(event)
 		return nil, fmt.Errorf("事件订阅失败: %d", code)
 	}
-	return &listenerHandle{event: event}, nil
+	return handle, nil
 }
 
 // callback：listenerFn → EventListener 适配。
@@ -449,42 +459,18 @@ type callback struct{ fn listenerFn }
 
 func (c callback) OnEvent(payload string) { c.fn(payload) }
 
-// registered：事件回调登记（java 回调线程与装配线程并发访问，须持锁）。
-var (
-	registeredMu sync.Mutex
-	registered   = map[string][]listenerFn{}
-)
-
-func registerListener(event string, fn listenerFn) {
-	registeredMu.Lock()
-	defer registeredMu.Unlock()
-	registered[event] = append(registered[event], fn)
-}
-
-func dropListener(event string) {
-	registeredMu.Lock()
-	defer registeredMu.Unlock()
-	registered[event] = nil
-}
-
 type listenerHandle struct {
-	event string
+	removed atomic.Bool
 }
 
 func (h *listenerHandle) Remove() error {
-	dropListener(h.event)
+	h.removed.Store(true)
 	return nil
 }
 
 // ---- 工具 ----
 
 func (s *Service) invoke(method string, data any) (json.RawMessage, error) {
-	s.mu.Lock()
-	closed := s.closed
-	s.mu.Unlock()
-	if closed {
-		return nil, errors.New("mobile service is closed")
-	}
 	request := "null"
 	if data != nil {
 		encoded, err := json.Marshal(data)
@@ -503,13 +489,31 @@ func (s *Service) invoke(method string, data any) (json.RawMessage, error) {
 	return json.RawMessage(out), nil
 }
 
-func digestOf(configJSON string) string {
-	// 与 TS 侧 receipt 语义一致：轻量长度+前后缀指纹，避免引入哈希依赖破坏桥形态。
-	return fmt.Sprintf("%x", len(configJSON))
+// serviceCapabilities：装配期读取的能力快照；缺失时经桥补读。
+func (s *Service) serviceCapabilities(ctx context.Context) (*business.HostCapabilities, error) {
+	if s.rt != nil && s.rt.Capabilities != nil {
+		return s.rt.Capabilities, nil
+	}
+	return s.Capabilities(ctx)
+}
+
+// compileProbeConfig：单节点拨号探测配置（buildAndroidNodeProbeConfig 等价）。
+func (s *Service) compileProbeConfig(ctx context.Context, node map[string]any, saved map[string]any) (string, string, error) {
+	host := core.AndroidCoreHost{StateDirectory: stateDirectory}
+	caps, err := s.serviceCapabilities(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	if caps != nil {
+		host.ApplicationRouting = caps.ConnectionOwner
+	}
+	return core.BuildAndroidNodeProbeConfig(node, saved, host)
 }
 
 // compileCoreConfig：saved 配置 → sing-box 配置 JSON（android-core-config 等价）。
-func compileCoreConfig(ctx context.Context, saved map[string]any) (string, error) {
+// 宿主事实与 TS prepareHost 对齐：applicationRouting 来自能力位，smart 模式必须
+// 先确认地区并准备区域规则集（无法确认地区时明确失败，不默认任何国家）。
+func (s *Service) compileCoreConfig(ctx context.Context, saved map[string]any) (string, error) {
 	encoded, err := json.Marshal(saved)
 	if err != nil {
 		return "", err
@@ -518,9 +522,37 @@ func compileCoreConfig(ctx context.Context, saved map[string]any) (string, error
 	if err := json.Unmarshal(encoded, &config); err != nil {
 		return "", err
 	}
-	generated, err := core.BuildAndroidCoreConfig(&config, core.AndroidCoreHost{
-		StateDirectory: stateDirectory,
-	})
+	host := core.AndroidCoreHost{StateDirectory: stateDirectory}
+	caps, err := s.serviceCapabilities(ctx)
+	if err != nil {
+		return "", err
+	}
+	if caps != nil {
+		host.ApplicationRouting = caps.ConnectionOwner
+	}
+	if config.ProxyMode == "smart" {
+		country, err := s.directCountryCode(ctx)
+		if err != nil {
+			return "", err
+		}
+		if country == "" {
+			return "", errors.New("无法确认当前网络地区，请检查网络后重试")
+		}
+		out, err := s.invoke("prepareCountryRuleSet", map[string]any{"country": country, "force": false})
+		if err != nil {
+			return "", err
+		}
+		var rule struct {
+			Tag    string `json:"tag"`
+			Path   string `json:"path"`
+			Format string `json:"format"`
+		}
+		if err := json.Unmarshal(out, &rule); err != nil {
+			return "", err
+		}
+		host.LocalRegionRuleSet = &core.LocalRegionRuleSet{Tag: rule.Tag, Path: rule.Path, Format: rule.Format}
+	}
+	generated, err := core.BuildAndroidCoreConfig(&config, host)
 	if err != nil {
 		return "", err
 	}
@@ -529,6 +561,42 @@ func compileCoreConfig(ctx context.Context, saved map[string]any) (string, error
 		return "", err
 	}
 	return string(out), nil
+}
+
+// directCountryCode：直连出口地区码（TS ips.ensureCurrent 地区来源等价）。
+// 不能经 business.IPInfoService.EnsureCurrent：其 Identity 回调调用
+// CoreController.Snapshot 获取 core 锁，而本函数在 startSaved 持锁路径内被调用。
+func (s *Service) directCountryCode(ctx context.Context) (string, error) {
+	for _, target := range []string{
+		"https://cloudflare.com/cdn-cgi/trace",
+		"https://www.cloudflare.com/cdn-cgi/trace",
+	} {
+		resp, err := s.RequestText(ctx, business.TextRequestOptions{
+			ID:          "country-" + randomRequestID(),
+			URL:         target,
+			Route:       "direct",
+			UserAgent:   "ShadowVPN",
+			HeadersOnly: false,
+		})
+		if err != nil {
+			continue
+		}
+		if resp == nil || resp.Status < 200 || resp.Status >= 300 {
+			continue
+		}
+		if info := business.ParseIPTrace(resp.Body); info != nil && info.CountryCode != "" {
+			return info.CountryCode, nil
+		}
+	}
+	return "", nil
+}
+
+func randomRequestID() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b[:])
 }
 
 var _ business.NativeHost = (*Service)(nil)
@@ -566,7 +634,12 @@ func (s *Service) ClearLogs(ctx context.Context) error {
 }
 
 func (s *Service) CloseConnections(ctx context.Context, id string) error {
-	_, err := s.invoke("closeConnections", map[string]any{"id": id})
+	// Android closeConnections：id=null 表示关闭全部；空串会被 Java 校验拒绝。
+	var value any
+	if strings.TrimSpace(id) != "" {
+		value = id
+	}
+	_, err := s.invoke("closeConnections", map[string]any{"id": value})
 	return err
 }
 
@@ -619,11 +692,14 @@ func (s *Service) ListApplications(ctx context.Context) ([]business.InstalledApp
 	if err != nil {
 		return nil, err
 	}
-	var value []business.InstalledApplication
+	// Android 原语返回 {applications: [...]}（TS native-contract 同形）。
+	var value struct {
+		Applications []business.InstalledApplication `json:"applications"`
+	}
 	if err := json.Unmarshal(out, &value); err != nil {
 		return nil, err
 	}
-	return value, nil
+	return value.Applications, nil
 }
 
 func (s *Service) NetworkContext(ctx context.Context) (string, error) {
@@ -709,15 +785,20 @@ func (s *Service) PreparedSoftwareUpdate(ctx context.Context) (string, bool, boo
 	if err != nil {
 		return "", false, false, err
 	}
+	// Android 原语返回 {update: {version, verified} | null}（TS native-contract 同形）。
 	var value struct {
-		Version  string `json:"version"`
-		Verified bool   `json:"verified"`
-		Found    bool   `json:"found"`
+		Update *struct {
+			Version  string `json:"version"`
+			Verified bool   `json:"verified"`
+		} `json:"update"`
 	}
 	if err := json.Unmarshal(out, &value); err != nil {
 		return "", false, false, err
 	}
-	return value.Version, value.Verified, value.Found, nil
+	if value.Update == nil {
+		return "", false, false, nil
+	}
+	return value.Update.Version, value.Update.Verified, true, nil
 }
 
 func (s *Service) RequestVPNPermission(ctx context.Context) (bool, error) {

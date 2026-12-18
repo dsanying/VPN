@@ -124,6 +124,9 @@ type ClientPorts struct {
 	ImportParse func(text string) (any, error)
 	// Commands：原生命令表（更新/备份/权限/诊断等），键 = IPC 通道名。
 	Commands map[string]func(ctx context.Context, args any) (any, error)
+	// Emit：事件广播到宿主（渲染端订阅层）。ClientService.emit（configChanged/
+	// proxyStarted/Stopped/proxyError）必须同时投递到这里，否则宿主永远收不到。
+	Emit func(channel string, data any)
 }
 
 // ClientService：业务分发器。
@@ -222,6 +225,8 @@ func (s *ClientService) On(channel string, listener func(data any)) func() {
 }
 
 // Emit：广播（视图失败不影响已提交工作——Go 侧监听应无 panic，同 TS try 隔离语义）。
+// 同时投递宿主 Emit 端口：configChanged / proxyStarted / proxyStopped / proxyError
+// 这些 ClientService 事件此前只进了本进程 listeners，宿主桥完全收不到。
 func (s *ClientService) Emit(channel string, data any) {
 	s.mu.Lock()
 	if s.closed {
@@ -236,6 +241,9 @@ func (s *ClientService) Emit(channel string, data any) {
 	s.mu.Unlock()
 	for _, l := range listeners {
 		l(deepClone(data))
+	}
+	if s.ports.Emit != nil {
+		s.ports.Emit(channel, deepClone(data))
 	}
 }
 
@@ -515,8 +523,14 @@ func (s *ClientService) dispatch(ctx context.Context, channel string, args any) 
 		if state.StartTime != 0 {
 			out["startTime"] = isoTime(time.UnixMilli(state.StartTime))
 		}
+		if state.Uptime != 0 {
+			out["uptime"] = state.Uptime
+		}
 		if state.Error != "" {
 			out["error"] = state.Error
+		}
+		if state.AppliedReceipt != nil {
+			out["appliedReceipt"] = state.AppliedReceipt
 		}
 		if selected := asStr(saved["selectedServerId"]); selected != "" {
 			if server := findServer(saved, selected); server != nil {

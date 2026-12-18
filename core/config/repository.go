@@ -78,6 +78,11 @@ func NewConfigRepository(
 	migrate func(config map[string]any),
 	hostPolicy func(config map[string]any),
 ) *ConfigRepository {
+	// migrate/hostPolicy 允许缺省：移动端/测试不迁移旧配置，但 Update 路径
+	// 也会调用 migrate——nil 会导致每次配置写入 panic。
+	if migrate == nil {
+		migrate = func(map[string]any) {}
+	}
 	if hostPolicy == nil {
 		hostPolicy = func(map[string]any) {}
 	}

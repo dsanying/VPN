@@ -13,7 +13,8 @@
 - `core/desktop`：桌面 sing-box 配置生成全链。
 - `core/platform`：平台胶水（更新信任链/系统代理/DNS 状态机），OS 执行经接口注入。
 - `core/mobile`：gomobile 门面。`App` 是 java/wails 的唯一直调 seam（全 string 进出）；
-  `HostBridge` 是原语桥 seam（内核控制面已进程内化，不跨桥）。
+  `HostBridge` 是原语桥 seam（Android 内核控制面经桥委托 NativeClientPrimitives/VpnService；
+  桌面壳在自己的桥里提供进程内 runtime 实现）。
 
 ## 事件形状
 
