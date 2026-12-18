@@ -19,6 +19,10 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
     private volatile Consumer<JSObject> businessEvents;
     private volatile boolean destroyed;
     private String viewOwner=java.util.UUID.randomUUID().toString();
+    private boolean viewAlive(){
+        Activity activity=getActivity();
+        return !destroyed&&getBridge()!=null&&activity!=null&&!activity.isDestroyed()&&!activity.isFinishing();
+    }
         @Override public void load(){owner=NativeClientPrimitives.get(getContext());owner.attach(this);}
     @Override protected synchronized void handleOnDestroy(){
         destroyed=true;owner.detach(this);
@@ -43,7 +47,10 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
                 if(destroyed||!viewOwner.equals(lease)){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
                 Consumer<JSObject> events=businessEvents;
                 if(events==null){
-                    events=value->{if(!destroyed)notifyListeners("clientEvent",value);};
+                    events=value->{
+                        if(!viewAlive())return;
+                        try{notifyListeners("clientEvent",value);}catch(RuntimeException ignored){/* 视图销毁/重建竞态 */ }
+                    };
                     businessEvents=events;
                 }
                 if(!host.subscribe(events)){call.reject("Go业务引擎已关闭","BUSINESS_HOST_CLOSED");return;}
@@ -70,6 +77,7 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
         GoBusinessHost host=business;
         if(host==null||destroyed){call.reject("客户端尚未初始化","BUSINESS_NOT_READY");return;}
         host.invoke(call.getData(),viewOwner).whenComplete((value,error)->{
+            if(!viewAlive())return;
             if(error==null)call.resolve(value);
             else{Throwable deepest=error;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
                 String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=error.getMessage();
