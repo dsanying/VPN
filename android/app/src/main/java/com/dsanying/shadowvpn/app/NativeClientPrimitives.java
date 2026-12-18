@@ -397,7 +397,7 @@ final class NativeClientPrimitives implements AutoCloseable {
         });
     }
     public void readState(NativeCall call) {
-        worker.execute(() -> { try { NativeStateStore.publicDocument(call.getString("name")); String value = store.read(call.getString("name")); JSObject result = new JSObject(); result.put("content", value == null ? org.json.JSONObject.NULL : value); String revision = NativeStateStore.revision(value); result.put("revision", revision == null ? org.json.JSONObject.NULL : revision); call.resolve(result); } catch (Exception e) { call.reject(e.getMessage(), e); } });
+        worker.execute(() -> { try { NativeStateStore.publicDocument(call.getString("name")); String value = store.read(call.getString("name")); JSObject result = new JSObject(); result.put("content", value == null ? org.json.JSONObject.NULL : value); result.put("found", value != null); String revision = NativeStateStore.revision(value); result.put("revision", revision == null ? org.json.JSONObject.NULL : revision); call.resolve(result); } catch (Exception e) { call.reject(e.getMessage(), e); } });
     }
     public void writeState(NativeCall call) {
         worker.execute(() -> {

@@ -4,7 +4,10 @@
 // 处理与调度器冲突必然 crash。本桥把业务门面并入 libbox 单次 gomobile bind：
 //   - java 侧经 Libbox.MobileSetBridge 注册原语桥（实现 MobileBridge 接口）；
 //   - 业务调用走 Libbox.MobileInvoke(channel, payloadJson) 等 string 进出函数；
-//   - 内核控制面在 Go 内进程内直控（core/runtime），不再跨桥。
+//   - 内核控制面（start/stop/status/receipt/checkConfig）经桥委托给
+//     NativeClientPrimitives + VpnService：真机 TUN 只能由 VpnService 建立，
+//     core/runtime 的进程内 tun 只是 localhost mixed 替身，不能用于 Android；
+//   - 业务事件（configChanged/proxy*/stats/*）经 Emit 反向推送到 Java 桥。
 package libbox
 
 import (
@@ -19,6 +22,8 @@ import (
 type MobileBridge interface {
 	Invoke(method string, request string) (string, error)
 	Listen(event string, listener MobileEventListener) int64
+	// Emit：业务事件反向推送到宿主（channel + data JSON，对应 clientEvent）。
+	Emit(channel string, data string)
 }
 
 // MobileEventListener：java 事件回调。
@@ -56,7 +61,13 @@ func MobileSetBridge(bridge MobileBridge) error {
 		return fmt.Errorf("bridge is nil")
 	}
 	mobileBridge = bridge
-	svc, err := mobile.New(mobileBridgeAdapter{inner: bridge})
+	svc, err := mobile.NewWithEmit(mobileBridgeAdapter{inner: bridge}, func(channel string, data any) {
+		payload, err := json.Marshal(data)
+		if err != nil {
+			return
+		}
+		bridge.Emit(channel, string(payload))
+	})
 	if err != nil {
 		return fmt.Errorf("装配业务门面失败: %w", err)
 	}
@@ -101,7 +112,7 @@ func MobileStatus() (string, error) {
 	return app.Status()
 }
 
-// MobileStart：以配置 JSON 启动内核（进程内直控）。
+// MobileStart：启动内核（经桥委托 VpnService/NativeRuntime）。
 func MobileStart(configJSON string, nodesJSON string) (string, error) {
 	app, err := mobileAppOrError()
 	if err != nil {
@@ -162,6 +173,15 @@ func MobileCapabilities() (string, error) {
 		return "", err
 	}
 	return app.Capabilities()
+}
+
+// MobileReleaseView：释放视图订阅（视图关闭/重连时调用）。
+func MobileReleaseView(owner string) error {
+	app, err := mobileAppOrError()
+	if err != nil {
+		return err
+	}
+	return app.ReleaseView(owner)
 }
 
 // MobileMaintain：后台维护（WorkManager 周期入口）→ {nextAttemptAt}。

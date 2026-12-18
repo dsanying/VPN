@@ -43,11 +43,25 @@ const overlayDigest = crypto.createHash('sha256');
 for (const name of overlayFiles) overlayDigest.update(name).update(fs.readFileSync(path.join(overlay, name)));
 const overlaySha256 = overlayDigest.digest('hex');
 let coreCommit = '';
+let coreDirtyHash = '';
 if (process.env.SHADOW_CORE_DIR) {
-  coreCommit = spawnSync('git', ['-C', process.env.SHADOW_CORE_DIR, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const coreDir = process.env.SHADOW_CORE_DIR;
+  coreCommit = spawnSync('git', ['-C', coreDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
   if (!/^[a-f0-9]{40}$/.test(coreCommit)) throw new Error('SHADOW_CORE_DIR is not a git worktree; cannot fingerprint the Go business core');
+  // 本地开发常带未提交核心改动：只按 HEAD 指纹会静默复用旧 AAR（真机测到旧 Go 代码）。
+  // 将 tracked diff + 未跟踪源文件内容一并纳入，CI 干净检出时该摘要为空、行为不变。
+  const dirty = crypto.createHash('sha256');
+  const diff = spawnSync('git', ['-C', coreDir, 'diff', 'HEAD', '--binary'], { encoding: 'utf8' }).stdout || '';
+  dirty.update(diff);
+  const untracked = (spawnSync('git', ['-C', coreDir, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' }).stdout || '')
+    .split('\n').filter(Boolean).sort();
+  for (const name of untracked) {
+    const full = path.join(coreDir, name);
+    if (fs.existsSync(full)) dirty.update(name).update(fs.readFileSync(full));
+  }
+  coreDirtyHash = dirty.digest('hex');
 }
-const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).update(coreCommit).digest('hex');
+const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).update(coreCommit).update(coreDirtyHash).digest('hex');
 function digest(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 if (fs.existsSync(aar) && fs.existsSync(receipt)) {
   const previous = JSON.parse(fs.readFileSync(receipt));

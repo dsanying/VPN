@@ -16,26 +16,49 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
     private final ConcurrentMap<String,CompletableFuture<JSObject>> pending=new ConcurrentHashMap<>();
     private NativeClientPrimitives owner;
     private volatile GoBusinessHost business;
+    private volatile Consumer<JSObject> businessEvents;
     private volatile boolean destroyed;
     private String viewOwner=java.util.UUID.randomUUID().toString();
         @Override public void load(){owner=NativeClientPrimitives.get(getContext());owner.attach(this);}
-    @Override protected synchronized void handleOnDestroy(){destroyed=true;owner.detach(this);pending.values().forEach(future->future.completeExceptionally(new IllegalStateException("授权界面已关闭")));pending.clear();worker.shutdown();super.handleOnDestroy();}
+    @Override protected synchronized void handleOnDestroy(){
+        destroyed=true;owner.detach(this);
+        GoBusinessHost host=business;Consumer<JSObject> events=businessEvents;
+        if(host!=null){if(events!=null)host.unsubscribe(events);host.releaseView(viewOwner);}
+        business=null;businessEvents=null;
+        pending.values().forEach(future->future.completeExceptionally(new IllegalStateException("授权界面已关闭")));
+        pending.clear();worker.shutdown();super.handleOnDestroy();
+    }
     @PluginMethod public synchronized void clientBootstrap(PluginCall call){
         if(destroyed){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
+        GoBusinessHost host=business;Consumer<JSObject> events=businessEvents;
+        if(host!=null){if(events!=null)host.unsubscribe(events);host.releaseView(viewOwner);}
+        business=null;businessEvents=null;
         viewOwner=java.util.UUID.randomUUID().toString();
-        bootstrap(call,viewOwner,0);
+        bootstrap(call,viewOwner);
     }
-    private void bootstrap(PluginCall call,String lease,int attempt){
+    private void bootstrap(PluginCall call,String lease){
         GoBusinessHost.get(getContext()).whenComplete((host,error)->{
             if(error!=null){call.reject("Go业务引擎不可用","BUSINESS_HOST_FAILED");return;}
             synchronized(this){
                 if(destroyed||!viewOwner.equals(lease)){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
+                Consumer<JSObject> events=businessEvents;
+                if(events==null){
+                    events=value->{if(!destroyed)notifyListeners("clientEvent",value);};
+                    businessEvents=events;
+                }
+                if(!host.subscribe(events)){call.reject("Go业务引擎已关闭","BUSINESS_HOST_CLOSED");return;}
                 business=host;
             }
             host.bootstrap().whenComplete((value,failure)->{
                 synchronized(this){
                     if(destroyed||!viewOwner.equals(lease)){call.reject("授权界面已关闭","BUSINESS_VIEW_CLOSED");return;}
-                    if(failure==null)call.resolve(new JSObject());
+                    if(failure==null){
+                        try{
+                            JSObject result=new JSObject();
+                            result.put("capabilities",JSObject.fromJSONObject(new org.json.JSONObject(host.capabilities())));
+                            call.resolve(result);
+                        }catch(Exception capabilitiesError){call.reject("无法读取客户端能力","BUSINESS_CAPABILITIES_FAILED");}
+                    }
                     else{Throwable deepest=failure;while(deepest.getCause()!=null&&deepest.getCause()!=deepest)deepest=deepest.getCause();
                         String text=deepest.getMessage();if(text==null||text.trim().isEmpty())text=failure.getMessage();
                         call.reject(text==null||text.trim().isEmpty()?"客户端初始化失败":text,"BUSINESS_BOOTSTRAP_FAILED");}
@@ -54,7 +77,11 @@ public final class ShadowVpnPlugin extends Plugin implements NativeClientPrimiti
         });
     }
     @PluginMethod public synchronized void clientDisconnect(PluginCall call){
-        // Go 引擎进程内常驻：无视图租约要释放，仅作幂等应答。
+        // Go 引擎进程内常驻；解绑本视图事件监听并释放其实时流订阅，重连由 clientBootstrap 重新订阅。
+        GoBusinessHost host=business;Consumer<JSObject> events=businessEvents;
+        if(host!=null){if(events!=null)host.unsubscribe(events);host.releaseView(viewOwner);}
+        business=null;businessEvents=null;
+        viewOwner=java.util.UUID.randomUUID().toString();
         call.resolve();
     }
     @Override public CompletableFuture<JSObject> invoke(String method,JSObject data){

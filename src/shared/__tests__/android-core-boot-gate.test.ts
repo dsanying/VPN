@@ -97,11 +97,18 @@ async function bootKernel(cfg: SingBoxConfig | MutableConfig, tag: string): Prom
     inbounds?: Record<string, unknown>[];
     services?: Record<string, unknown>[];
   };
-  cloned.inbounds = (cloned.inbounds ?? []).map((inbound) =>
-    inbound.type === 'tun'
-      ? { type: 'mixed', tag: inbound.tag, listen: '127.0.0.1', listen_port: portBase }
-      : inbound
-  );
+  let mixedPortOffset = 0;
+  cloned.inbounds = (cloned.inbounds ?? []).map((inbound) => {
+    if (inbound.type === 'tun') {
+      return { type: 'mixed', tag: inbound.tag, listen: '127.0.0.1', listen_port: portBase };
+    }
+    // 生成配置本身还带一个 mixed 入站（固定 7890）；测试机可能已有代理占用该端口，
+    // 同样替换为随机高位端口，保留入站构造路径且避免环境冲突。
+    if (inbound.type === 'mixed') {
+      return { ...inbound, listen: '127.0.0.1', listen_port: portBase + 2 + mixedPortOffset++ };
+    }
+    return inbound;
+  });
   for (const service of cloned.services ?? []) {
     if (service.type === 'api') service.listen_port = portBase + 1;
   }
