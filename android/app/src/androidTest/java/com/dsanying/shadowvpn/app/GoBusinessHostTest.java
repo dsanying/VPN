@@ -107,6 +107,8 @@ public final class GoBusinessHostTest {
     @Test public void realVpnServiceStartsAndStopsThroughGoKernelControl() throws Exception {
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
         GoBusinessHost host=GoBusinessHost.get(context).get(120,TimeUnit.SECONDS);
+        JSObject before=host.invoke(new JSObject().put("channel","config:get")).get(30,TimeUnit.SECONDS);
+        JSObject originalConfig=before.getJSObject("data");
         JSObject added=host.invoke(new JSObject().put("channel","server:add").put("args",
             new JSObject().put("name","Example SS").put("protocol","shadowsocks")
                 .put("address","127.0.0.1").put("port",8388)
@@ -128,8 +130,10 @@ public final class GoBusinessHostTest {
             JSObject after=host.invoke(new JSObject().put("channel","proxy:getStatus")).get(30,TimeUnit.SECONDS);
             assertFalse(after.getJSObject("data").getBoolean("running",true));
         } finally {
+            try { host.invoke(new JSObject().put("channel","proxy:stop")).get(30,TimeUnit.SECONDS); } catch(Exception ignored) { /* already stopped */ }
             host.invoke(new JSObject().put("channel","server:delete")
                 .put("args",new JSObject().put("serverId",serverId))).get(30,TimeUnit.SECONDS);
+            host.invoke(new JSObject().put("channel","config:save").put("args",originalConfig)).get(30,TimeUnit.SECONDS);
         }
     }
 

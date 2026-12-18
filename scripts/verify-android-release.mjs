@@ -88,8 +88,9 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
     act(['install', '-r', tests]);
     instrument('seed', ['NativeSignedReleaseTest'], baseline?.version ?? version);
     act(['install', '-r', apk]);
-    instrument('verify', ['NativeSignedReleaseTest', 'NativeBackendTest', 'NativeNetworkDeviceTest', 'NativeBackgroundEngineTest', 'GoBusinessHostTest', 'NativeVpnLaunchTest', 'NativeBackgroundLifecycleTest']);
+    // GoBusinessHostTest 覆盖 Go 控制面真实 VpnService 启停；专用模拟器上先授权 VPN，避免启动即被系统授权框拦截。
     act(['shell', 'appops', 'set', packageId, 'ACTIVATE_VPN', 'allow']);
+    instrument('verify', ['NativeSignedReleaseTest', 'NativeBackendTest', 'NativeNetworkDeviceTest', 'NativeBackgroundEngineTest', 'GoBusinessHostTest', 'NativeVpnLaunchTest', 'NativeBackgroundLifecycleTest']);
     instrument('verify', ['NativeVpnDeviceTest', 'NativeUpdateChannelsTest']);
     fs.writeFileSync(path.join(output, 'signed-native-checks.json'), JSON.stringify({
       version, commit, dirty, certificate, checkedAt: new Date().toISOString(),
