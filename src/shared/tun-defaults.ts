@@ -11,7 +11,7 @@
  * 暗影VPN 对 stack 与 mtu **都**引入 `auto` 默认档（仅活在存储/UI 层）：经 resolveTunStack / resolveTunMtu
  * 解析成【具体】值下发给核——暗影VPN 始终显式 pin，绝不吃 sing-box 的编译期/平台默认（stack：编进 gvisor
  * 则默认漂成 mixed，否则只有 system；mtu：桌面 65535 / Android 9000 / Apple NE 4064）。默认由编译期与
- * 平台决定、会漂，产品语义不能随之漂。完整依据见 docs/design/tun-stack-option.md。
+ * 平台决定、会漂，产品语义不能随之漂。
  *
  * **为什么 mtu 也要走 `auto`**：把具体数值写进存储会派生一串问题——需要哨兵去猜「这个数是用户设的还是
  * 历史默认」（旧实现用 `mtu === 9000` 当哨兵）、UI 因此不敢暴露该项、平台默认散落多处、且改了默认也惠及
@@ -47,7 +47,7 @@ export const PLATFORM_DEFAULT_STACK: Record<string, ConcreteTunStack> = {
  * 优化：Linux 的 GSO 要求 gvisor 且 `mtu < 49152`，macOS 的 multiPendingPackets 要求 gvisor `< 32768` /
  * system·mixed `<= 9000`——取值越界会静默关掉这些优化。
  *
- * 每格取值的独立依据（均非拍脑袋，实测机器见 docs/design/networking/shadowvpn-win-tun-mtu-benchmark.md）：
+ * 每格取值的独立依据（均非拍脑袋，来自实测机器）：
  *   · **Windows gvisor 65535** —— 三平台中唯一没有 MTU 门槛型上游优化的平台（GSO 仅 Linux、
  *     multiPendingPackets 仅 Darwin），207 实测 65535 + gvisor = 845–919 Mbps 为最优档；
  *   · **macOS gvisor 9000** —— multiPendingPackets 要求 gvisor `< 32768`，9000 同时满足非 gvisor 的

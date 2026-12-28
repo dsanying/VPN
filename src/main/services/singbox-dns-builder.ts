@@ -308,7 +308,7 @@ export function buildDnsConfig(
   // winLoopRisk 解耦（T2）：死环源于 Win strict_route(WFP) + type:local 本身，与系统 DNS 是否被改无关（Win
   // setDns 收敛 no-op，见 SystemDnsManager）→ 按「Win + TUN」恒判，不以任何 DNS 开关为代理键。
   // ⚠️ 真机待验（推理可判但 DNS 运行期须实证）：Win + TUN 下 nslookup 内网/银行域名走 dns-domestic
-  //    不成环、内网 NXDOMAIN 不挂（见 docs/design/dns-ipv6-takeover.md §A）。
+  //    不成环、内网 NXDOMAIN 不挂。
   const winLoopRisk = process.platform === 'win32' && config.proxyModeType === 'tun';
   // 内网/反查/captive 解析器：优先 dns-lan(直连放行的 LAN IP)；无则 Win 退 dns-domestic(避免 type:local 死环、
   // 内网域名 NXDOMAIN 但不挂)，非 Win 退 dns-local(系统解析器=真实 LAN，正常)。

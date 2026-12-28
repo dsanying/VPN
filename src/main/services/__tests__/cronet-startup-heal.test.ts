@@ -1,5 +1,5 @@
 /**
- * libcronet 启动失败自愈闭环单测（T2，docs/design/cronet-lib-self-healing.md §4.3）。
+ * libcronet 启动失败自愈闭环单测（T2）。
  *
  * 覆盖：
  *  - isCronetLibError：`cronet: library not found` / Windows `Place libcronet.dll ...` / dlopen 文案命中；普通错误不误命中。

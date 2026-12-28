@@ -68,56 +68,65 @@ function Preferences({ compact, items = [] }: { compact?: boolean; items?: MenuP
   const toggle = useThemeStore((state) => state.toggle);
   const language = i18n.language === 'en-US' ? 'zh-CN' : 'en-US';
   // 软件更新整包安装需退出 App——先由主进程在代理空闲时自动应用（见 index.ts 自动安装闸门）；
-  // 代理在跑或自动安装失败时,这里保留兜底入口。core/data/订阅(restart=proxy)由
-  // GlobalUpdateNotice 自动应用,不占常驻入口。设置页 GlobalUpdatePanel 为完整面板。
+  // 代理在跑或自动安装失败时,这里保留兜底入口。代理侧更新(restart=proxy)仅在代理未运行时由
+  // GlobalUpdateNotice 自动应用；运行中（或等待手动重启）时这里保留显式重启代理入口。
+  // 设置页 GlobalUpdatePanel 为完整面板。
   // selector 必须返回稳定引用:zustand v5 走 useSyncExternalStore,这里若 .filter() 会在
   // 每次 getSnapshot 产生新数组 → 「getSnapshot should be cached」无限重渲染(整页抽搐级)。
   const updateItems = useUpdateStore((state) => state.snapshot.items);
-  const pending = updateItems.filter(
-    (item) => item.status === 'ready' && item.restart === 'software'
-  );
+  const pending = updateItems
+    .filter(
+      (item) =>
+        item.status === 'ready' && (item.restart === 'software' || item.restart === 'proxy')
+    )
+    .filter(
+      (item, index, items) =>
+        items.findIndex((entry) => entry.restart === item.restart) === index
+    )
+    .sort((a, b) => (a.restart === 'software' ? -1 : b.restart === 'software' ? 1 : 0));
   const [busy, setBusy] = useState<string | null>(null);
   return (
     <div className="ds-basic-layout__sider-footer">
       {items?.length ? (
         <SidebarMenu mode="inline" inlineCollapsed={compact} selectable={false} items={items} />
       ) : null}
-      {pending.length > 0
-        ? (() => {
-            const item = pending[0];
-            const restartLabel = t(
-              clientHost().bundledCore ? 'vpn.installSoftwareUpdate' : 'vpn.restartSoftwareUpdate'
-            );
-            return (
-              <Tooltip title={compact ? restartLabel : undefined}>
-                <Button
-                  type="text"
-                  size="small"
-                  className="ds-basic-layout__sider-update"
-                  aria-label={restartLabel}
-                  icon={<SyncOutlined aria-hidden />}
-                  loading={busy === item.kind}
-                  disabled={busy !== null && busy !== item.kind}
-                  onClick={() => {
-                    setBusy(item.kind);
-                    void api.update
-                      .apply(item.kind)
-                      .then(reportUpdateApply)
-                      .catch((error) => notifyActionFailed('update', error))
-                      .finally(() => setBusy(null));
-                  }}
-                >
-                  {compact ? null : (
-                    <span>
-                      {t('vpn.siderRestartUpdate')}
-                      {item.version ? ` · ${item.version}` : ''}
-                    </span>
-                  )}
-                </Button>
-              </Tooltip>
-            );
-          })()
-        : null}
+      {pending.map((item) => {
+        const restartLabel = t(
+          item.restart === 'proxy'
+            ? 'vpn.restartProxyUpdate'
+            : clientHost().bundledCore
+              ? 'vpn.installSoftwareUpdate'
+              : 'vpn.restartSoftwareUpdate'
+        );
+        return (
+          <Tooltip key={item.restart} title={compact ? restartLabel : undefined}>
+            <Button
+              type="text"
+              size="small"
+              className="ds-basic-layout__sider-update"
+              aria-label={restartLabel}
+              icon={<SyncOutlined aria-hidden />}
+              loading={busy === item.kind}
+              disabled={busy !== null && busy !== item.kind}
+              onClick={() => {
+                setBusy(item.kind);
+                void api.update
+                  .apply(item.kind)
+                  .then(reportUpdateApply)
+                  .catch((error) => notifyActionFailed('update', error))
+                  .finally(() => setBusy(null));
+              }}
+            >
+              {compact ? null : (
+                <span>
+                  {t('vpn.siderRestartUpdate')}
+                  {item.version ? ` · ${item.version}` : ''}
+                </span>
+              )}
+            </Button>
+          </Tooltip>
+        );
+      })}
       <div className="ds-basic-layout__sider-prefs">
         <IconButton
           type="text"

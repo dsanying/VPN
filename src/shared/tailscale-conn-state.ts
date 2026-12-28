@@ -1,7 +1,7 @@
 /**
  * Tailscale 单例「连接」卡的状态派生（纯函数，便于单测）。
  *
- * 按认证形态分流（见 docs/design/tailscale-connection-redesign.md）：
+ * 按认证形态分流：
  *  - authKey 形态 = 静态凭据，等同 WireGuard，不参与登录态 → 恒 'key-ready'；
  *  - 交互登录形态 = 有登录态，按 loggedIn / authUrl 派生。
  *

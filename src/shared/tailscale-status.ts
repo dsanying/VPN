@@ -3,7 +3,6 @@
  *
  * 数据链：sing-box 1.14 管理 API `SubscribeTailscaleStatus` 流 → 主进程解码(userGroups 摊平)→ 本类型 →
  *   ① 实时：EVENT_TAILSCALE_STATUS 事件推送；② 兜底：TAILSCALE_GET_STATUS invoke 拉缓存末帧。
- * 设计见 docs/design/tailscale-peers-exit-node-ui.md。
  */
 
 /** 对端节点的 lean 形态（只含 UI 需要的字段）。 */

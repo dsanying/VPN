@@ -294,8 +294,7 @@ export function buildInbounds(
       }
     }
 
-    // 「连入来源排除」（本机作服务端被 off-subnet 私网连入 → 回包被 TUN 用户态栈误劫持的治本项，见
-    // docs/design/shadowvpn-tun-lan-exclusion-scenarios.md）：把用户声明的来源网段追加进 route_exclude_address，
+    // 「连入来源排除」（本机作服务端被 off-subnet 私网连入 → 回包被 TUN 用户态栈误劫持的治本项）：把用户声明的来源网段追加进 route_exclude_address，
     // 使该段（出/入双向）绕过 TUN、走物理网卡。减【生效】组网 force-route 段（mesh 优先，否则误伤组网）/ fakeip 段；
     // macOS 额外减本机物理 LAN 段（排除物理 LAN 会触发 NE 反向路由丢 TUN 回包，见本函数顶部 line ~130 注释）。
     // 仅在用户声明了段时才进入本块（空/未设 → 跳过 getOwnLanCidrs 接口枚举 + computeUserTunExclude）。
@@ -389,7 +388,7 @@ export function buildInbounds(
     // TUN 网络栈：经 resolveTunStack 把用户选择（含 'auto' 默认档）解析成下发给核的【具体】栈。暗影VPN 始终显式
     // pin，绝不吃 sing-box build-tag 默认（编进 gvisor→默认漂成 mixed）。'auto'/缺省→平台默认（mac·Win gvisor /
     // Linux system）；显式 system/gvisor/mixed 原样下发（honor 用户选择，零强制回退——旧 darwin&&system→gvisor
-    // 强制回退已移除，它把"用户选 system"与"未设置"混为一谈）。依据/置信度见 docs/design/tun-stack-option.md。
+    // 强制回退已移除，它把"用户选 system"与"未设置"混为一谈）。依据见 shared/tun-defaults 的平台默认映射。
     const effectiveStack = resolveTunStack(config.tunConfig?.stack, process.platform);
 
     // MTU 同款 'auto' 语义（shared/tun-defaults#resolveTunMtu）：'auto'/缺省 → (平台 × 具体栈) 映射；显式数值
@@ -400,7 +399,7 @@ export function buildInbounds(
     const autoRoute = config.tunConfig?.autoRoute ?? true;
     // 刻意不设 sing-box 1.14 inbound 的 dns_mode → 内核取默认 `hijack`（= native + 端口 53 拦截）。不显式 pin 的理由：
     //  · macOS 命令行/独立二进制形态下 `native` 是 no-op（sing-tun darwin TUN 不设系统 per-interface DNS；上游 #4183
-    //    以 not_planned 关闭、明确不为 CLI 实现——见 docs/design/dns-native-p2a.md NO-GO 评估）。真正的 :53 捕获靠
+    //    以 not_planned 关闭、明确不为 CLI 实现）。真正的 :53 捕获靠
     //    route 层 {port:53→hijack-dns} 规则（singbox-route-builder），macOS 系统 DNS 由 SystemDnsManager 指向 off-link
     //    8.8.8.8 使其进 TUN 被捕获——故 inbound dns_mode 对 macOS 冗余、对 Win/Linux 与默认 hijack 一致。
     //  · 不 pin "hijack" 字面量避免 alpha 枚举/默认演进时漂移成 check FATAL（route 层 hijack-dns 才是捕获的单一真值）。

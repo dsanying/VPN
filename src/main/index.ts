@@ -2073,6 +2073,14 @@ if (gotTheLock) {
         core: async () => {
           await coreUpdateService.runAutoUpdateCycle();
           const status = await coreUpdateService.getAutoStatus();
+          if (status.staged && status.stagedError) {
+            return {
+              kind: 'core',
+              status: 'error',
+              version: status.staged.version,
+              error: status.stagedError,
+            };
+          }
           return {
             kind: 'core',
             status: status.staged ? 'ready' : status.crossBandLatest ? 'incompatible' : 'latest',
@@ -2139,15 +2147,28 @@ if (gotTheLock) {
         // One explicit restart applies all prepared proxy-side changes together.
         const wasRunning = updateProxy.getStatus().running;
         if (wasRunning) await updateProxy.stop();
+        let applyError: unknown;
         try {
           await updateRoutingData.applyPrepared();
           if ((await coreUpdateService.getAutoStatus()).staged) {
             const result = await coreUpdateService.tryApplyStaged('manual-apply');
-            if (result !== 'applied') throw new Error(`Core update: ${result}`);
+            if (result !== 'applied') {
+              const status = await coreUpdateService.getAutoStatus();
+              throw new Error(status.stagedError ?? `Core update: ${result}`);
+            }
           }
-        } finally {
-          if (wasRunning) await updateProxy.start(await configManager.loadConfig());
+        } catch (error) {
+          applyError = error;
         }
+        // 恢复代理失败不得掩盖原始落位/应用失败；无原始失败时则如实抛出恢复失败。
+        if (wasRunning) {
+          try {
+            await updateProxy.start(await configManager.loadConfig());
+          } catch (restartError) {
+            if (!applyError) applyError = restartError;
+          }
+        }
+        if (applyError) throw applyError;
         pendingUpdateConfig = false;
         return ['core', 'data', 'subscriptions'];
       },

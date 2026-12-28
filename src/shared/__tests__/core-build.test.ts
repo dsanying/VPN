@@ -1,6 +1,6 @@
 /**
  * 内核构建来源判定（classifyCoreBuild）单测。
- * 检测口径为 runtime/外部二进制语义，须以「样本字符串 + 纯函数断言」固化（见 docs/design/nonofficial-core-update-guard.md §1）。
+ * 检测口径为 runtime/外部二进制语义，须以「样本字符串 + 纯函数断言」固化。
  * 样本：官方基线（1.13.13 实测）+ 官方预发布/dev + fork 后缀（reF1nd/nekolsd，源码确证）+ 边界（官方跨版本不误报）。
  */
 

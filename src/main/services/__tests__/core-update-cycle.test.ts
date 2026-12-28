@@ -24,6 +24,7 @@ import * as fs from 'fs';
 import { setTimeout as realSetTimeout } from 'timers';
 
 import { CoreUpdateService } from '../CoreUpdateService';
+import type { CoreAutoUpdateState } from '../core-update-state-store';
 
 // M1 修复：jest30 + node26 组合下 useFakeTimers() 会删除 globalThis.setTimeout，且 useRealTimers() 不恢复
 // （typeof globalThis.setTimeout === 'undefined'）。applyStagedNow 内裸用 setTimeout(2000) 会 ReferenceError。
@@ -451,6 +452,140 @@ describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
     expect(r).toBe('applied');
     expect(proxy.stop).toHaveBeenCalled();
     expect(proxy.start).toHaveBeenCalled();
+  });
+});
+
+describe('CoreUpdateService stagedError 持久化与传播', () => {
+  const os = require('os');
+  const realPath = require('path');
+  const { createHash } = require('crypto');
+  const coreName = process.platform === 'win32' ? 'sing-box.exe' : 'sing-box';
+  const stagedDir = fs.mkdtempSync(realPath.join(os.tmpdir(), 'shadowvpn-staged-err-'));
+  fs.writeFileSync(realPath.join(stagedDir, coreName), 'fake-core-err');
+  const STAGED = {
+    version: '1.13.14',
+    dir: stagedDir,
+    stagedAt: 'now',
+    coreSha256: createHash('sha256').update('fake-core-err').digest('hex'),
+  };
+  const PIN_ERROR = 'pin-mismatch: 该内核不在提权助手的安装白名单内，请先更新/修复提权助手';
+
+  interface CoreInternals {
+    loadAutoState: () => CoreAutoUpdateState;
+    saveAutoState: (patch: Partial<CoreAutoUpdateState>) => void;
+    getStagedDir: () => string;
+    getCurrentVersion: () => Promise<string>;
+    isKnownBad: (version: string) => boolean;
+    preflightValidate: (
+      corePath: string
+    ) => Promise<{ ok: boolean; version?: string; versionLine?: string; reason?: string }>;
+    installCoreFromDir: (
+      dir: string,
+      version: string | null,
+      onBackupDone?: () => void
+    ) => Promise<void>;
+    restoreBackup: () => Promise<void>;
+    stageCore: (sourceDir: string, version: string) => unknown;
+  }
+
+  afterAll(() => {
+    try {
+      fs.rmSync(stagedDir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+  });
+
+  function makeSvc(initialState: CoreAutoUpdateState, installImpl?: () => Promise<void>) {
+    let state: CoreAutoUpdateState = initialState;
+    const svc = new CoreUpdateService(makeLogManager());
+    const proxy = {
+      getStatus: () => ({ running: false }),
+      getCoreVersion: jest.fn().mockResolvedValue('1.13.13'),
+      getCoreVersionLine: jest.fn().mockResolvedValue('sing-box version 1.13.13'),
+      buildPreflightConfigJson: () => null,
+      hasNaiveNodes: () => false,
+      setAutoRestartSuppressed: jest.fn(),
+      setCoreSwapInProgress: jest.fn(),
+      stop: jest.fn().mockResolvedValue(undefined),
+      start: jest.fn().mockResolvedValue(undefined),
+    };
+    svc.setProxyManager(proxy as unknown as Parameters<CoreUpdateService['setProxyManager']>[0]);
+    const internals = svc as unknown as CoreInternals;
+    jest.spyOn(internals, 'loadAutoState').mockImplementation(() => state);
+    jest.spyOn(internals, 'saveAutoState').mockImplementation((patch) => {
+      state = { ...state, ...patch };
+    });
+    jest.spyOn(internals, 'getStagedDir').mockReturnValue(stagedDir);
+    jest.spyOn(internals, 'getCurrentVersion').mockResolvedValue('1.13.13');
+    jest.spyOn(internals, 'isKnownBad').mockReturnValue(false);
+    jest.spyOn(internals, 'preflightValidate').mockResolvedValue({
+      ok: true,
+      version: '1.13.14',
+      versionLine: 'sing-box version 1.13.14',
+    });
+    jest.spyOn(internals, 'restoreBackup').mockResolvedValue(undefined);
+    jest.spyOn(internals, 'installCoreFromDir').mockImplementation(installImpl ?? (async () => {}));
+    return { svc, internals, getState: () => state };
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('helper pin-mismatch → failed、保留 staged 并持久化 stagedError，getAutoStatus 暴露', async () => {
+    const { svc, getState } = makeSvc({ staged: { ...STAGED } }, async () => {
+      throw new Error(PIN_ERROR);
+    });
+    const r = await svc.tryApplyStaged('manual-apply');
+    expect(r).toBe('failed');
+    expect(getState().staged?.version).toBe('1.13.14');
+    expect(getState().stagedError).toBe(PIN_ERROR);
+    await expect(svc.getAutoStatus()).resolves.toMatchObject({
+      staged: { version: '1.13.14', stagedAt: 'now' },
+      stagedError: PIN_ERROR,
+    });
+  });
+
+  it('落位成功 → clearStaged 同时清除 staged 与 stagedError', async () => {
+    const { svc, getState } = makeSvc({
+      staged: { ...STAGED },
+      stagedError: PIN_ERROR,
+    });
+    const r = await svc.tryApplyStaged('manual-apply');
+    expect(r).toBe('applied');
+    expect(getState().staged).toBeUndefined();
+    expect(getState().stagedError).toBeUndefined();
+    await expect(svc.getAutoStatus()).resolves.toMatchObject({
+      staged: null,
+      stagedError: null,
+    });
+  });
+
+  it('staged 作废（已不再领先）→ clearStaged 清除旧 stagedError', async () => {
+    const { svc, internals, getState } = makeSvc({
+      staged: { ...STAGED },
+      stagedError: PIN_ERROR,
+    });
+    jest.spyOn(internals, 'getCurrentVersion').mockResolvedValue('1.13.14');
+    const r = await svc.tryApplyStaged('manual-apply');
+    expect(r).toBe('discarded');
+    expect(getState().staged).toBeUndefined();
+    expect(getState().stagedError).toBeUndefined();
+  });
+
+  it('重新暂存新内核 → 清除上一轮 stagedError', () => {
+    const sourceDir = fs.mkdtempSync(realPath.join(os.tmpdir(), 'shadowvpn-restage-'));
+    fs.writeFileSync(realPath.join(sourceDir, coreName), 'new-core');
+    try {
+      const { internals, getState } = makeSvc({
+        staged: { ...STAGED },
+        stagedError: PIN_ERROR,
+      });
+      internals.stageCore(sourceDir, '1.13.15');
+      expect(getState().staged?.version).toBe('1.13.15');
+      expect(getState().stagedError).toBeUndefined();
+    } finally {
+      fs.rmSync(sourceDir, { recursive: true, force: true });
+    }
   });
 });
 

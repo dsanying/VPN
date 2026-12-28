@@ -2,7 +2,7 @@
  * TUN「连入来源排除」纯逻辑：本机作服务端被 off-subnet 私网连入时（如经 ZeroTier→路由器 DNAT），
  * 回包目的地落在本机直连子网之外 → 被 TUN 捕获 → 用户态栈误当新连接重拨 → 连接断（且重连仍断）。
  *
- * 第一性原理（承 docs/design/shadowvpn-tun-lan-exclusion-scenarios.md 的 spike 复查）：
+ * 第一性原理（经 spike 复查确认）：
  *  - 这**不是**「排除本机自己所在子网」——sing-tun 的策略路由（Linux suppress_prefixlength / darwin 最长前缀）
  *    本就把本机直连子网留在物理网卡、不进 TUN。真正会断的是**off-subnet 的连入来源**（本机路由不到、
  *    只能靠默认路由的地址）。暗影VPN 无法自动探测「谁会从哪个 off-subnet 私网段连进来」→ 只能由用户显式声明。

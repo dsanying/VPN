@@ -1,7 +1,7 @@
 /**
  * sing-box 1.14 管理 API（daemon.StartedService）gRPC 客户端 —— 管理面统一入口（非仅 Tailscale）。
  * 含：Tailscale 状态订阅 + 原生登出，以及 clash 等价管理方法（选节点 / 关连接 / 订阅 Status / 订阅 Connections）。
- * 取代 1.13.x 的「state 目录存在性 + stdout 日志解析」启发式（见 docs/design/tailscale-1.14-management-api.md）。
+ * 取代 1.13.x 的「state 目录存在性 + stdout 日志解析」启发式。
  *
  * 官方 proto 定义单独维护（避免打包路径依赖），字段与消息均使用 sing-box
  * v1.14.2 官方完整定义；升级核时同步官方 schema。

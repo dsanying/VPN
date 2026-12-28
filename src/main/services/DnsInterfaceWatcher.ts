@@ -20,7 +20,7 @@
  *
  * 门控不在本类内（本类只管「探到变化 → 去抖 → 调 onTrigger」）；是否真 reconcile 由 ProxyManager 注入的 onTrigger
  * 内部按 shouldReconcileDns() 判定。平台差异（监听命令、行判定、触发后做什么）全部经注入下沉到 ProxyManager 薄接线层，
- * 本类不内嵌 platform 检查（保持可测、可在任意平台单测）。设计见 docs/design/dns-takeover-dynamic-interface.md §四 4.2。
+ * 本类不内嵌 platform 检查（保持可测、可在任意平台单测）。
  */
 
 import type { LogLevel, UserConfig } from '../../shared/types';

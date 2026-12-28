@@ -1,7 +1,6 @@
 /**
  * 系统 DNS 接管（TUN 模式）纯逻辑——命令参数构造 / 平台输出解析 / 防自指原始值计算。
  * 可单测、无 electron/node-fs 依赖；副作用（exec / marker IO）在 main/services/SystemDnsManager.ts。
- * 设计见 docs/design/dns-ipv6-takeover.md。
  */
 
 import { CONTROLLED_TUN_DNS_IP, isBootstrapDirectDnsIp } from './dns';

@@ -81,7 +81,7 @@ export function buildTailscaleEndpoint(
   if (hostname) ep.hostname = hostname;
   // exit_node 仅在节点「承载全隧道」时下发：关外网→不下发。**TS 的 exit_node 与 system 模式正交**——exit_node
   // 是 tailnet 层概念（选 peer 经 tailnet 出），不落 0/0 OS 默认路由，故不触发结论A 的 0/0 冲突，system:true 下也下发
-  // （与 WG 0/0 受 system 约束不同；见 meshNodeCarriesFullTunnel 协议口径 + docs/design/mesh-mode-exit-redesign.md）。
+  // （与 WG 0/0 受 system 约束不同；见 meshNodeCarriesFullTunnel 协议口径）。
   // 节点仍承载 tailnet/routes 段（force-route）。system_interface 由下方 meshUsesSystemInterface 单独下发。
   const exitNode = meshNodeCarriesFullTunnel(server) ? ts.exitNode?.trim() : undefined;
   if (exitNode) {

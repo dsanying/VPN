@@ -1,5 +1,5 @@
 /**
- * 换核覆盖跨平台统一 — Windows 单测（设计见 docs/design/core-override-cross-platform-unify）。
+ * 换核覆盖跨平台统一 — Windows 单测。
  *
  * 修复前：Windows 上 ensureWritableCore 是 no-op（reseed 不执行），升级带来更新随包核时旧可写核永不被替换、
  * 需手动「重置出厂」；且 getSingBoxPath/UpdateTargetPath 只在 portable 才用 userData，安装版现役核耦合安装目录。

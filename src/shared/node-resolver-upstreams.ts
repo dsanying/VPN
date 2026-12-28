@@ -1,7 +1,7 @@
 /**
  * 节点域名解析上游模型（issue #147 多源 race）。纯逻辑、无 I/O，UI 校验 + 主进程 race server 共用、可逐项单测。
  *
- * 设计 docs/design/issue147-node-dns-race-resolver.md §9：
+ * 设计要点：
  *  - 内置上游单一真值（ali/dnspod/system），IP 派生自 shared/dns 的 DOH_*_IP（杜绝硬编漂移）。
  *  - 自定义上游强制纯 IP（parseDnsServerSpec.isDomain 拒绝）：零 bootstrap + route 直连放行确定。
  *  - Tier1（加密 DoH/DoT）抢跑、上限 3；Tier2（明文 UDP / system）兜底不占额度、不与 DoH 抢跑。

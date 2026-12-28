@@ -8,7 +8,7 @@ import { assertPersistentHelperProfile } from '../validation-profile';
  *       unix socket 零提权驱动 sing-box 启停。helper 收到 start 后 setuid 回**发起的登录用户** + AmbientCaps=
  *       CAP_NET_ADMIN 拉核——能力挂进程 ambient set 不挂文件，故换核/软件更新后**无需再次授权、无需 setcap**。
  *
- * 与 macOS HelperManager 的差异（见 docs/design/shadowvpn-linux-privileged-helper.md）：
+ * 与 macOS HelperManager 的差异：
  *   - 无 token：Linux 用 SO_PEERCRED（内核背书对端 uid）鉴权，HTTP JSON-RPC 2.0首行即命令、无鉴权行。
  *   - **核在 root-owned 受管目录**（/usr/local/lib/shadowvpn/core，安装时播种、install-core hash 校验更新），与 macOS
  *     受保护目录一致：核不可被普通用户篡改，一份共享、版本一致。helper 只跑锁定 coreDir/sing-box（路径锁）→ 根除

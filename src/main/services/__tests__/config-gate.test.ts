@@ -2,7 +2,7 @@
  * 启动前配置校验 gate（坏节点不拖垮 sing-box 整体启动）单测。
  * 本项目铁律：runtime 语义改动 code review 判不准，须以生成物 + 纯函数 + mock check 行为断言验证。
  *
- * 覆盖（对应 docs/design/config-validation-startup-gate.md 测试计划）：
+ * 覆盖：
  *  - parseCheckOutboundIndex：两种 stderr 格式（复数 outbounds[i] / 单数 outbound[i]）/ 不命中 / 越界宽容。
  *  - checkAndPruneConfig 剔除算法：坏节点 + detour 引用方 + 好节点 → 断言 outbounds/selector/default/route/
  *    idToTagMap/gateInvalidNodes/事件。

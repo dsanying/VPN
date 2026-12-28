@@ -17,6 +17,8 @@ export interface StagedCoreInfo {
 export interface CoreAutoUpdateState {
   lastCheckAt?: number;
   staged?: StagedCoreInfo;
+  /** 最近一次 staged 落位失败原因（如 helper pin-mismatch）。staged 保留待重试；成功/作废/重新暂存时清除。 */
+  stagedError?: string;
   crossBandNotifiedVersion?: string; // 已就此跨带版本提示过，避免每轮重复弹
   // 启动期已就此随包版本弹过 macOS 孤儿态 osascript 授权（授权成功 → 下次 decideCoreOverride 判 keep 本不进；
   // 用户取消 → 本版本不再自动弹，防每启弹）。随包版本升级后清零重弹。同 crossBandNotifiedVersion 的一次性防重弹语义。

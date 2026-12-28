@@ -121,7 +121,7 @@ export type Network = 'tcp' | 'ws' | 'grpc' | 'http' | 'httpupgrade' | 'xhttp';
 export type Security = 'none' | 'tls' | 'reality';
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 // 'auto' = 默认档：跟随平台映射（macOS·Windows→gvisor / Linux→system），经 shared/tun-defaults#resolveTunStack
-// 解析成下发给核的具体栈。system/gvisor/mixed = 显式高级兜底。详见 docs/design/tun-stack-option.md。
+// 解析成下发给核的具体栈。system/gvisor/mixed = 显式高级兜底。
 export type TunStack = 'auto' | 'system' | 'gvisor' | 'mixed';
 // 'auto' = 默认档：跟随 (平台 × 具体栈) 映射，经 shared/tun-defaults#resolveTunMtu 解析成下发给核的具体数值；
 // 数值 = 用户显式指定（原样下发）。与 TunStack 同形——存储存意图、解析期落平台值，故无需哨兵猜「是否用户所设」。
@@ -313,14 +313,14 @@ export interface TunModeConfig {
   // 「连入来源排除」网段（CIDR，v4/v6）：本机作服务端被 off-subnet 私网连入时（如经 ZeroTier→路由器 DNAT），
   // 声明这些来源段绕过 TUN 捕获（追加进 route_exclude_address），使回包走物理网卡、不被 TUN 用户态栈误劫持。
   // 区别于 bypassLANList（route.rules 直连偏好，不影响是否进 TUN）。生成期减 mesh force-route 段 / fakeip 段；
-  // macOS 额外减本机物理 LAN 段（NE 反向路由 guard）。详见 docs/design/shadowvpn-tun-lan-exclusion-scenarios.md。
+  // macOS 额外减本机物理 LAN 段（NE 反向路由 guard）。
   inboundExcludeCidrs?: string[];
 }
 
 export interface DnsConfig {
   domesticDns: string; // 国内 DNS，默认 https://doh.pub/dns-query
   foreignDns: string; // 海外 DNS，默认 https://dns.google/dns-query
-  // ── 节点域名解析上游选择（issue #147 多源 race，取代 #57 单选档位 + 烧 IP）。设计 docs/design/issue147-node-dns-race-resolver.md ──
+  // ── 节点域名解析上游选择（issue #147 多源 race，取代 #57 单选档位 + 烧 IP）。──
   // @deprecated 旧单选档位，仅供迁移读取（auto→pool[ali,dnspod] / dnspod→[dnspod] / system→[system]）；
   // 迁移后不再写入，新逻辑读 nodeResolverPool/nodeResolverSingle。旧配置无此字段 → 视为 'auto'。
   nodeDomainResolver?: 'auto' | 'dnspod' | 'system';
@@ -346,7 +346,7 @@ export interface DnsConfig {
 }
 
 // issue #147：自定义节点解析上游（强制纯 IP，DoH/DoT/UDP）。spec 经 shared/dns.parseDnsServerSpec 校验
-// （isDomain=true 拒绝，保证零 bootstrap + route 直连放行确定）。详见 docs/design/issue147-node-dns-race-resolver.md §9.1。
+// （isDomain=true 拒绝，保证零 bootstrap + route 直连放行确定）。
 export interface CustomDnsUpstream {
   id: string; // 稳定 id，供 DnsConfig.nodeResolverPool / nodeResolverSingle 引用
   spec: string; // 'https://223.5.5.5/dns-query'(DoH) | 'tls://<IP>:853'(DoT) | '<IP>'(裸 IP=UDP:53)

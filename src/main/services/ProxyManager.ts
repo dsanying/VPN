@@ -2302,7 +2302,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
    * 207 补测：wintun 下 gvisor/mixed/system 三栈各 3 次切换 × 持续打流均 21/21 零失败、无环路 → 与 Windows
    * 默认栈改 gvisor 同批删除（留着等于全体 Windows 用户换节点从零断流降级成重启核）。
    * **该补测用的是裸 sing-box 最小配置**，没有 暗影VPN 的 FakeIP、DNS 劫持、规则集、auto_detect_interface
-   * 交互、helper 提权路径 —— 本体回归见 docs/design/networking/shadowvpn-win-tun-mtu-benchmark.md 的 0.5。
+   * 交互、helper 提权路径 —— 本体回归须在真实客户端路径单独验证。
    */
   private planHotSwitch(newConfig: UserConfig): {
     kind: 'none' | 'global' | 'rules' | 'both';
@@ -4039,7 +4039,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
    * 启动前配置校验 gate：对已写盘配置跑 `sing-box check`，把会致整体启动 FATAL 的坏节点（未知 cipher /
    * ss2022 坏 key / 未知 plugin / naive alpn 等字段级问题）迭代剔除后重写盘，直到 check 通过或触上限。
    *
-   * 设计要点（见 docs/design/config-validation-startup-gate.md）：
+   * 设计要点：
    * - 插在 writeSingBoxConfig 后、retry(startSingBoxProcess) 前 → 抛错由 start() catch 收口，不进 retry。
    * - check fail-fast 一次报一个下标 → 逐轮剔除收敛；上限 min(50, 节点数)。
    * - 选中节点被 check 标中 → throw「请更换节点」（决策①，不自动回退，与 naive M1 同语义）。

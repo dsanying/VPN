@@ -8,6 +8,7 @@ import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/ipc';
 import { useUpdateStore } from '@/store/update-store';
+import { useAppStore } from '@/store/app-store';
 import { ContentStack, ResponsiveActions } from '@/components/client';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 
@@ -54,15 +55,17 @@ export function UpdateActions() {
 }
 
 export function GlobalUpdateNotice() {
-  // store 同步（状态轮询 + 进度推送）+ 非软件更新自动应用。策略：
-  //  - core/data/subscriptions（restart=proxy）：发现 ready 即自动 apply，换核/数据刷新由主进程
-  //    自动重启代理完成，全自动无提示；软件（restart=software）需退出 App，留给侧边栏
-  //    左下角常驻按钮手动触发——那是全应用唯一保留的重启提示。
+  // store 同步（状态轮询 + 进度推送）+ 代理侧更新自动应用。策略：
+  //  - core/data/subscriptions（restart=proxy）：仅代理**已确认未运行**时自动 apply（此时不打断连接）；
+  //    代理运行中或运行态未知时保持 ready，由侧边栏/设置页的显式「重启代理应用更新」入口触发。
+  //    代理随后停止时本 effect 依赖 running 变化自动落位。软件（restart=software）需退出 App，留给侧边栏
+  //    左下角常驻按钮手动触发。
   //  - apply 走串行队列：主进程同时只允许一个 apply（GlobalUpdateService.applying 互斥），
   //    并发第二个会抛 busy；按 kind:version|revision 指纹去重。
   //  - 失败语义：busy（检查/另一 apply 在飞）→ 摘除指纹，随下次 publish 重试；其余失败
   //    保留指纹不再自动重试（防失败风暴），设置页更新面板（GlobalUpdatePanel）可手动重试。
   const snapshot = useUpdateStore((s) => s.snapshot);
+  const proxyRunning = useAppStore((s) => s.connectionStatus?.proxyCore.running);
   const autoApplied = useRef<Set<string>>(new Set());
   const autoQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
@@ -78,23 +81,29 @@ export function GlobalUpdateNotice() {
     return off;
   }, []);
   useEffect(() => {
-    for (const item of snapshot.items) {
-      if (item.status !== 'ready' || item.restart === 'software') continue;
-      const fingerprint = `${item.kind}:${item.version ?? item.revision ?? ''}`;
-      if (autoApplied.current.has(fingerprint)) continue;
-      autoApplied.current.add(fingerprint);
-      autoQueue.current = autoQueue.current.then(async () => {
-        try {
-          const result = await api.update.apply(item.kind);
-          if (!result.success) throw new Error(result.error ?? 'apply failed');
-        } catch (error) {
-          if (error instanceof Error && error.message.includes('busy')) {
-            autoApplied.current.delete(fingerprint);
-          }
+    if (proxyRunning !== false) return;
+    const pending = snapshot.items.filter(
+      (item) => item.status === 'ready' && item.restart === 'proxy'
+    );
+    if (pending.length === 0) return;
+    // 一次 apply 由主进程合并应用全部准备好的代理侧内容；按整组指纹去重，避免对同批更新逐项重复调用。
+    const fingerprint = pending
+      .map((item) => `${item.kind}:${item.version ?? item.revision ?? ''}`)
+      .sort()
+      .join('|');
+    if (autoApplied.current.has(fingerprint)) return;
+    autoApplied.current.add(fingerprint);
+    autoQueue.current = autoQueue.current.then(async () => {
+      try {
+        const result = await api.update.apply(pending[0]!.kind);
+        if (!result.success) throw new Error(result.error ?? 'apply failed');
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('busy')) {
+          autoApplied.current.delete(fingerprint);
         }
-      });
-    }
-  }, [snapshot]);
+      }
+    });
+  }, [snapshot, proxyRunning]);
   return null;
 }
 

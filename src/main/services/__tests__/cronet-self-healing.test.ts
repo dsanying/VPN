@@ -1,5 +1,5 @@
 /**
- * libcronet 缺失/损坏自愈单测（T1，docs/design/cronet-lib-self-healing.md §6 全用例，三平台 mock）。
+ * libcronet 缺失/损坏自愈单测（T1 全用例，三平台 mock）。
  *
  * 验 ResourceManager.ensureCronetHealthy / cronetNeedsRestore / atomicCopy / getCronetLibStatus 的
  * 完整性感知判据（size 快筛热路径 + sha256 冷路径），及 mac-x64（内置无库）不误触发自愈=死代码的反向约束。

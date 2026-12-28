@@ -6,8 +6,7 @@ import { resolveUpdateProxyTarget } from '../../shared/update-proxy';
  *
  * 取代「裸 net.request 走 default session」——改用独立 partition 会话：
  *  - viaProxy=true → pin 到本机 **socks** 入站。Phase 1 pin mixedPort；Phase 2 改 pin 专用 `update-in`
- *    inbound 动态端口（归属 100% 确定，route 头部钉死按 proxyMode 决策）。net.request 经 socks 不挂死
- *    （Phase 0 V2 实证，docs/design/update-network-unification.md §9）。
+ *    inbound 动态端口（归属 100% 确定，route 头部钉死按 proxyMode 决策）。net.request 经 socks 不挂死（已实证）。
  *  - viaProxy=false → 强制 `mode:direct`（绕开 default session 的代理 pin）。
  *
  * 复用 SubscriptionService 的 getDirectSession/getProxiedSession 成熟模式（懒加载 + 端口变化重设——

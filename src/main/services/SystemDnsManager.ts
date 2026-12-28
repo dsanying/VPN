@@ -5,9 +5,8 @@
  * 治本：TUN 启动时把系统 DNS 强制设为「受控、可路由、不在 bootstrap-direct」的 IP（8.8.8.8），使其经 TUN 被
  * hijack（真进 sing-box → FakeIP/远程解析）；停止/退出/崩溃恢复还原原始。
  * 完全沿用 SystemProxyManager 的 marker + single-writer + 防自指 + sync 退出 + 启动恢复五件套。
- * 设计见 docs/design/dns-ipv6-takeover.md。
  *
- * 残留面收敛（2026-10-29，真实泄漏事故后加固）：
+ * 残留面收敛：
  *  - macOS 只接管「设备存在且链路活跃」的网络服务（filterMacActiveTargets）——休眠服务（未插的
  *    USB 网卡、空 Thunderbolt Bridge）无流量无解析器，接管它们只会放大崩溃残留面（事故：休眠
  *    USB LAN ×2 + 雷电桥残留 8.8.8.8 过夜）；
@@ -634,7 +633,7 @@ export class WindowsSystemDns extends SystemDnsBase {
   // 根因：① sing-box TUN `strict_route`(WFP) 已在路由层把所有 :53(含 DHCP/系统分配 DNS)强制逼进 TUN → 被 hijack，
   //   不需要也不应再改系统 DNS 设置项；② `netsh set dnsservers` 需管理员，暗影VPN GUI 非提权 → 真机每次 ACCESS DENIED
   //   失败，且 set 前已写 marker → 失败后 marker 卡死 → 每次启动反复「还原 netsh 失败、保留 marker」刷错误日志。
-  // 故 setDns/restoreDns/sync 收敛为 no-op（READ 机制保留供方案B）。详见 docs/design/dns-ipv6-takeover.md §A。
+  // 故 setDns/restoreDns/sync 收敛为 no-op（READ 机制保留供方案B）。
   async setDns(): Promise<void> {
     this.log(
       'info',

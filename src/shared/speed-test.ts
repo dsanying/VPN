@@ -14,7 +14,7 @@ import type { ServerConfig } from './types';
  * 为何不用 cp.cloudflare.com（曾用，issue #154）：CF-Workers / 优选IP 节点（暗影VPN 用户里占大头）对 cp.cloudflare
  * 这个 Cloudflare 自家端点测速会失败——reporter 实证「把测速地址换成非 CF 端点即恢复正常」。
  * 为何 gstatic 的国内 CDN 镜像在此不成问题：测速目标域名由【每个被测节点的出口】远程解析，**不经本机 AliDNS**
- * （localhost 实验确证 sing-box 把域名 ATYP=domain 透传给出站，见 docs/design/speedtest-remote-resolve-154.md）——
+ * （localhost 实验确证 sing-box 把域名 ATYP=domain 透传给出站）——
  * 故各节点拿到本区域 IP，目标是否任播 / 有无国内镜像均与测速无关，海外出口绝不会被钉到国内镜像 IP。
  * 应用端点由统一运行策略管理，不读取旧用户配置。
  */

@@ -3,8 +3,7 @@
  *
  * 唯一可靠强信号 = `sing-box version` 第一行的版本字符串后缀：fork 刻意在 git tag 打标识
  * （-reF1nd / -nekolsd / -nekolsd-test）。Tags 行不可靠（reF1nd 的 Tags 与官方同构、snell 无条件
- * 编入不产生 with_snell tag），Revision 离线无法比对。判定细节与边界见
- * docs/design/nonofficial-core-update-guard.md §1。
+ * 编入不产生 with_snell tag），Revision 离线无法比对。判定细节与边界以本模块测试固化。
  */
 
 import { compareSemver } from './version';

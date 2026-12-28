@@ -71,7 +71,6 @@ export function parseBackupContent(
 /**
  * 跨平台 sanitize：进程规则（processName/processPath）平台特定（chrome.exe / Google Chrome / chrome），跨平台会
  * 静默失效 → 禁用而非移除（enabled=false，保留供用户重映射）。原地改 config.customRules，返回被禁用条数。
- * 详见 docs/design/config-portability.md §3。
  */
 export function sanitizeCrossPlatformRules(
   config: UserConfig,

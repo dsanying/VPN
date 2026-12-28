@@ -70,6 +70,7 @@ export type StagedApplyResult = 'applied' | 'discarded' | 'deferred' | 'failed' 
 export interface CoreAutoStatus {
   lastCheckAt: number | null;
   staged: { version: string; stagedAt: string } | null;
+  stagedError: string | null; // 最近一次 staged 落位失败原因；无则 null
   crossBandLatest: string | null; // 检测到但跨 minor、不自动的最新版本
 }
 
@@ -662,7 +663,7 @@ export class CoreUpdateService {
   private clearStaged(): void {
     const st = this.loadAutoState();
     const dir = st.staged?.dir;
-    this.saveAutoState({ staged: undefined });
+    this.saveAutoState({ staged: undefined, stagedError: undefined });
     if (dir) {
       try {
         if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
@@ -683,6 +684,7 @@ export class CoreUpdateService {
     return {
       lastCheckAt: st.lastCheckAt ?? null,
       staged: st.staged ? { version: st.staged.version, stagedAt: st.staged.stagedAt } : null,
+      stagedError: st.stagedError ?? null,
       crossBandLatest: st.crossBandNotifiedVersion ?? null,
     };
   }
@@ -714,7 +716,7 @@ export class CoreUpdateService {
       stagedAt: new Date().toISOString(),
       coreSha256: sha256File(path.join(dir, coreName)),
     };
-    this.saveAutoState({ staged });
+    this.saveAutoState({ staged, stagedError: undefined });
     this.logManager.addLog(
       'info',
       `新内核 ${version} 已下载预检通过，暂存待代理停止后落位`,
@@ -974,7 +976,9 @@ export class CoreUpdateService {
       // 渲染端更新反馈统一经 GlobalUpdateService 快照（UPDATE_CHECK statusOnly）；内核落位成功无独立 banner。
       return 'applied';
     } catch (e) {
-      this.logManager.addLog('error', `staged 落位失败: ${e}`, 'CoreUpdateService');
+      const message = e instanceof Error ? e.message : String(e);
+      this.saveAutoState({ stagedError: message });
+      this.logManager.addLog('error', `staged 落位失败: ${message}`, 'CoreUpdateService');
       return 'failed';
     } finally {
       if (!lockHeld) this.isUpdating = false;

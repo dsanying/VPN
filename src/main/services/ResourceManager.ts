@@ -54,7 +54,7 @@ export class ResourceManager {
     const filename = this.platform === 'win32' ? 'sing-box.exe' : 'sing-box';
 
     // Windows（portable + 安装版统一）：优先 userData 可写核——换核覆盖跨平台统一模型：现役核恒为可写核、随包核
-    // 只是种子（见 docs/design/core-override-cross-platform-unify）。存在才用、缺失回落随包种子，故首启/迁移永不 brick；
+    // 只是种子。存在才用、缺失回落随包种子，故首启/迁移永不 brick；
     // 现役核与安装目录种子解耦后，NSIS 重装覆盖种子不再降级用户已更新到的更新核。
     if (this.platform === 'win32') {
       const fs = require('fs');
@@ -406,7 +406,7 @@ export class ResourceManager {
     }
     // Linux + Windows：userData 可写核（种子 + 版本感知 reseed），其它平台无可写核 → 回落 getSingBoxPath。
     // Windows 曾在此 no-op（reseed 不执行 → 升级带来更新随包核时旧可写核永不被替换、需手动「重置出厂」）——
-    // 本处统一补齐换核执行（设计见 docs/design/core-override-cross-platform-unify）。原子 rename 规避运行中 .exe
+    // 本处统一补齐换核执行。原子 rename 规避运行中 .exe
     // 文件锁（reseed 在 core spawn 之前 + #150 version 探测串行，撞锁概率极低；真失败则诚实 reseedError）。
     if (this.platform !== 'linux' && this.platform !== 'win32') {
       return this.getSingBoxPath();
