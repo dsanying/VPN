@@ -22,12 +22,17 @@ for (const file of reports) {
   if (report.version !== result.version || report.commit !== result.commit) throw new Error('Mixed native versions or commits');
   // CI 上传保留项目内 artifacts/ 与安装包目录，相对引用以该平台的上传根为基准。
   const uploadRoot = path.dirname(path.dirname(file));
+  const realUploadRoot = fs.realpathSync(uploadRoot);
   for (const target of report.targets) {
     if (result.targets.some(row => row.platform === target.platform && row.arch === target.arch)) throw new Error('Duplicate platform report');
     result.targets.push({ ...target, files: (target.files ?? []).map(ref => {
       if (typeof ref !== 'string' || path.isAbsolute(ref)) throw new Error('Invalid evidence reference');
       const actual = path.resolve(uploadRoot, ref);
-      if (!actual.startsWith(uploadRoot + path.sep) || !fs.statSync(actual).isFile()) throw new Error('Evidence artifact escapes upload root or is missing');
+      let realActual;
+      try { realActual = fs.realpathSync(actual); }
+      catch { throw new Error('Evidence artifact is missing'); }
+      if (!realActual.startsWith(realUploadRoot + path.sep) || !fs.statSync(realActual).isFile())
+        throw new Error('Evidence artifact escapes upload root or is missing');
       return path.relative(process.cwd(), actual);
     }) });
   }

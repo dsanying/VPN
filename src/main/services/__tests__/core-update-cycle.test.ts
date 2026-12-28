@@ -555,6 +555,55 @@ describe('CoreUpdateService stagedError 持久化与传播', () => {
     expect(getState().stagedError).toBeUndefined();
   });
 
+  it('preflightValidate writes a unique 0600 temp config and cleans it up', async () => {
+    const childProcess = require('child_process') as typeof import('child_process');
+    const fsSync = require('fs') as typeof import('fs');
+    const svc = new CoreUpdateService(makeLogManager());
+    svc.setProxyManager({
+      buildPreflightConfigJson: () => '{"log":{"level":"info"}}',
+    } as unknown as Parameters<CoreUpdateService['setProxyManager']>[0]);
+    jest
+      .spyOn(
+        svc as unknown as {
+          getBinaryVersion: (p: string) => Promise<{ version: string | null; versionLine: string }>;
+        },
+        'getBinaryVersion'
+      )
+      .mockResolvedValue({ version: '1.13.14', versionLine: 'sing-box version 1.13.14' });
+    const seen: Array<{ path: string; mode: number }> = [];
+    const execSpy = jest.spyOn(childProcess, 'execFile').mockImplementation(((
+      _file: unknown,
+      args: unknown,
+      opts: unknown,
+      cb?: unknown
+    ) => {
+      const callback = (typeof opts === 'function' ? opts : cb) as (
+        err: Error | null,
+        stdout: string,
+        stderr: string
+      ) => void;
+      const cfgPath = Array.isArray(args) ? String(args[2]) : '';
+      seen.push({ path: cfgPath, mode: fsSync.statSync(cfgPath).mode & 0o777 });
+      callback(null, '', '');
+      return {} as ReturnType<typeof childProcess.execFile>;
+    }) as typeof childProcess.execFile);
+    try {
+      const internals = svc as unknown as {
+        preflightValidate: (path: string) => Promise<{ ok: boolean }>;
+      };
+      expect((await internals.preflightValidate('/fake/core')).ok).toBe(true);
+      expect((await internals.preflightValidate('/fake/core')).ok).toBe(true);
+      expect(seen).toHaveLength(2);
+      expect(seen[0].path).not.toBe(seen[1].path);
+      if (process.platform !== 'win32') {
+        for (const item of seen) expect(item.mode).toBe(0o600);
+      }
+      for (const item of seen) expect(fsSync.existsSync(item.path)).toBe(false);
+    } finally {
+      execSpy.mockRestore();
+    }
+  });
+
   it('重新暂存新内核 → 清除上一轮 stagedError', () => {
     const sourceDir = fs.mkdtempSync(realPath.join(os.tmpdir(), 'shadowvpn-restage-'));
     fs.writeFileSync(realPath.join(sourceDir, coreName), 'new-core');

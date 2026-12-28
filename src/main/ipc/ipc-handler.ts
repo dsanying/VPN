@@ -4,9 +4,11 @@ import { app, ipcMain, IpcMainInvokeEvent } from 'electron';
 import { ApiResponse } from '../../shared/types';
 import { channelErrorCode, IpcChannel } from '../../shared/ipc-channels';
 import type { LogManager } from '../services/LogManager';
+import { isTrustedIpcSenderUrl } from './sender-validation';
 
 /** 开发环境标识（与 index.ts 一致：仅 NODE_ENV=development 暴露堆栈等调试信息） */
 const isDevelopment = process.env.NODE_ENV === 'development';
+const devServerUrl = process.env.SHADOWVPN_DEV_URL || 'http://localhost:5173';
 
 /**
  * 可选的 LogManager 实例（由 main/index.ts 在启动期经 setIpcLogger 注入）。
@@ -50,6 +52,14 @@ export class IpcHandlerRegistry {
       args: TArgs
     ): Promise<ApiResponse<TResult>> => {
       try {
+        // 真实 Electron 事件恒带 senderFrame；单测/桩事件缺省该字段时跳过校验（不弱化生产路径）。
+        const senderFrame = (event as Partial<IpcMainInvokeEvent>).senderFrame;
+        if (
+          senderFrame !== undefined &&
+          !isTrustedIpcSenderUrl(senderFrame?.url, isDevelopment ? devServerUrl : undefined)
+        ) {
+          throw new Error('Untrusted IPC sender');
+        }
         const result = await traceOperation(
           channel,
           (context, error) => {

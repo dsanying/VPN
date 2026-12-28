@@ -220,12 +220,41 @@ exit 0
 }
 
 export class PlatformPrivilegeService {
+  private wrapperScriptPath: string | null = null;
+  private windowsWatchdogScriptPath: string | null = null;
   constructor(
     private readonly ctx: PrivilegeContext,
     // macOS launchd daemon 管理器：killOrphanedProcessesMac 优先委托 helper.cleanup()（零提权），不可用回退 osascript。
     // 可 null（helper 未装）。
     private readonly helperManager: HelperManager | null
   ) {}
+
+  /** 写 root 提权将执行的脚本：0700 私有目录 + 随机名 + O_EXCL，防同用户进程预置/替换脚本提权。 */
+  private writePrivilegedScript(
+    prefix: string,
+    content: string,
+    mode: number,
+    extension = '.sh'
+  ): string {
+    const privDir = path.join(getUserDataPath(), 'priv');
+    fs.mkdirSync(privDir, { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(privDir, 0o700);
+    } catch {
+      /* best effort */
+    }
+    const scriptPath = path.join(
+      privDir,
+      `${prefix}-${randomBytes(12).toString('hex')}${extension}`
+    );
+    const fd = fs.openSync(scriptPath, 'wx', mode);
+    try {
+      fs.writeFileSync(fd, content);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return scriptPath;
+  }
 
   // ─── 工具方法（迁自 ProxyManager；曾公开供 ProxyManager delegate，现仅 ensureCapabilities 内部用 → 收回 private）──
 
@@ -317,21 +346,12 @@ echo shadowvpn-linux-tun-setup-ok
   // ─── 看护脚本生成（迁自 ProxyManager.writeWrapperScript / writeWindowsWatchdogScript）────────
 
   /**
-   * macOS root 看护脚本路径（osascript 以 root 执行它来托管 sing-box）。
-   * 字面与 ProxyManager.getWrapperScriptPath 恒一致——本服务自算路径避免循环依赖，
-   * ProxyManager.getWrapperScriptPath 留原处供 startSingBoxProcess 读取（调用点零改动）。
-   */
-  private getWrapperScriptPath(): string {
-    return path.join(getUserDataPath(), 'singbox-wrapper.sh');
-  }
-
-  /**
    * 写出 macOS root 看护脚本。设计：osascript 一次授权后以 root 跑此脚本 → 它起 sing-box 并循环监听
    * stopflag(普通用户可写)与父进程(Electron)存活；二者任一触发即 TERM→(等待)→KILL sing-box 并清理。
    * 收益：停止/退出/崩溃回收均无需再次管理员授权（仅启动那一次）。app 退出时父进程消失 → 不留孤儿。
    * 迁自 ProxyManager.writeWrapperScript。
    */
-  writeWrapperScript(): void {
+  writeWrapperScript(): string {
     const script = `#!/bin/bash
 # 暗影VPN 看护脚本（osascript 以 root 执行）；勿手改。
 SB="$1"; CFG="$2"; LOG="$3"; PIDFILE="$4"; STOPFLAG="$5"; PARENT="$6"; FWD="$7"
@@ -357,22 +377,39 @@ if [ -n "$OWNER" ] && [ "$OWNER" != "0" ]; then
 fi
 rm -f "$STOPFLAG"
 `;
-    require('fs').writeFileSync(this.getWrapperScriptPath(), script, { mode: 0o755 });
-  }
-
-  /**
-   * Windows 提权看护脚本路径（UAC 提权的 PowerShell 以 -File 执行它来托管 sing-box）。
-   * 字面与 ProxyManager.getWindowsWatchdogScriptPath 恒一致（同上避免循环依赖）。
-   */
-  private getWindowsWatchdogScriptPath(): string {
-    return path.join(getUserDataPath(), 'shadowvpn-win-watchdog.ps1');
+    const scriptPath = this.writePrivilegedScript('singbox-wrapper', script, 0o700);
+    const previous = this.wrapperScriptPath;
+    this.wrapperScriptPath = scriptPath;
+    if (previous && previous !== scriptPath) {
+      try {
+        fs.unlinkSync(previous);
+      } catch {
+        /* ignore */
+      }
+    }
+    return scriptPath;
   }
 
   /**
    * 迁自 ProxyManager.writeWindowsWatchdogScript。UAC 提权 PowerShell 以 -File 执行此脚本托管 sing-box。
    */
-  writeWindowsWatchdogScript(): void {
-    require('fs').writeFileSync(this.getWindowsWatchdogScriptPath(), windowsWatchdogScriptText());
+  writeWindowsWatchdogScript(): string {
+    const scriptPath = this.writePrivilegedScript(
+      'shadowvpn-win-watchdog',
+      windowsWatchdogScriptText(),
+      0o600,
+      '.ps1'
+    );
+    const previous = this.windowsWatchdogScriptPath;
+    this.windowsWatchdogScriptPath = scriptPath;
+    if (previous && previous !== scriptPath) {
+      try {
+        fs.unlinkSync(previous);
+      } catch {
+        /* ignore */
+      }
+    }
+    return scriptPath;
   }
 
   // ─── 文件权限 / 提权复制（迁自 ProxyManager.fixFilePermissions / CoreUpdateService.copyFileElevatedWindows）──
@@ -503,8 +540,9 @@ rm -f "$STOPFLAG"
 
       try {
         // 使用 Start-Process -Verb RunAs 触发 UAC 提权并用 -Wait 阻塞直到完成
+        const psScriptPath = scriptPath.replace(/'/g, "''");
         execSync(
-          `"${powershellPath()}" -Command "Start-Process '${powershellPath()}' -ArgumentList '-ExecutionPolicy Bypass -WindowStyle Hidden -File \\"${scriptPath}\\"' -Verb RunAs -Wait"`,
+          `"${powershellPath()}" -Command "Start-Process '${powershellPath()}' -ArgumentList '-ExecutionPolicy Bypass -WindowStyle Hidden -File \\"${psScriptPath}\\"' -Verb RunAs -Wait"`,
           {
             stdio: 'pipe',
             timeout: 60000,
@@ -542,18 +580,21 @@ rm -f "$STOPFLAG"
       '',
     ].join('\n');
     // SecAudit M1：0700 私有目录 + 随机目录名 + O_EXCL 独占创建，杜绝预置/改写 TOCTOU（同 runPkexecScript 口径）。
-    const scriptDir = fs.mkdtempSync(path.join(app.getPath('temp'), 'shadowvpn-core-install-'));
-    fs.chmodSync(scriptDir, 0o700);
-    const finalScriptPath = path.join(scriptDir, 'core-install.sh');
-    const fd = fs.openSync(finalScriptPath, 'wx', 0o700);
-    fs.writeFileSync(fd, script);
-    fs.closeSync(fd);
+    let scriptDir: string | null = null;
+    let fd: number | null = null;
     try {
+      scriptDir = fs.mkdtempSync(path.join(app.getPath('temp'), 'shadowvpn-core-install-'));
+      fs.chmodSync(scriptDir, 0o700);
+      const finalScriptPath = path.join(scriptDir, 'core-install.sh');
+      fd = fs.openSync(finalScriptPath, 'wx', 0o700);
+      fs.writeFileSync(fd, script);
+      fs.closeSync(fd);
+      fd = null;
       await new Promise<void>((resolve, reject) => {
-        // 路径单引号包裹容忍空格；暗影VPN 路径不含单/双引号（同 runRootScript 约束）。
+        // 路径经 shell 单引号 + AppleScript 转义嵌入，容忍空格/撇号/引号。
         const proc = spawn('/usr/bin/osascript', [
           '-e',
-          `do shell script "/bin/bash '${finalScriptPath}'" with administrator privileges`,
+          `do shell script "/bin/bash ${this.osaShellArg(finalScriptPath)}" with administrator privileges`,
         ]);
         let stderr = '';
         proc.stderr?.on('data', (d) => (stderr += d.toString()));
@@ -565,10 +606,19 @@ rm -f "$STOPFLAG"
         proc.on('error', (err) => reject(err));
       });
     } finally {
-      try {
-        fs.rmSync(scriptDir, { recursive: true, force: true });
-      } catch {
-        /* ignore */
+      if (fd !== null) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (scriptDir) {
+        try {
+          fs.rmSync(scriptDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
       }
     }
   }
@@ -944,23 +994,50 @@ rm -f "$STOPFLAG"
       'Linux TUN 首次配置：请求一次管理员授权（赋核心网络权限 + 安装 DNS polkit 规则）...'
     );
 
-    const scriptPath = path.join(getUserDataPath(), 'shadowvpn-linux-tun-setup.sh');
+    let scriptDir: string | null = null;
+    let scriptPath: string;
+    let fd: number | null = null;
     try {
-      fs.writeFileSync(scriptPath, this.buildLinuxTunSetupScript(corePath, user, rulesFile), {
-        mode: 0o755,
-      });
+      const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'shadowvpn-linux-tun-'));
+      scriptDir = dir;
+      fs.chmodSync(dir, 0o700);
+      scriptPath = path.join(dir, 'setup.sh');
+      fd = fs.openSync(scriptPath, 'wx', 0o700);
+      fs.writeFileSync(fd, this.buildLinuxTunSetupScript(corePath, user, rulesFile));
+      fs.closeSync(fd);
+      fd = null;
     } catch (e) {
+      if (fd !== null) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (scriptDir) {
+        try {
+          fs.rmSync(scriptDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
+      }
       throw new Error(
         `TUN 模式需要管理员权限：无法写入提权脚本 (${e instanceof Error ? e.message : String(e)})`,
         { cause: e }
       );
     }
 
-    const result = await this.runPkexecScript(scriptPath);
+    let result: { success: boolean; error?: string };
     try {
-      fs.unlinkSync(scriptPath);
-    } catch {
-      /* 忽略 */
+      result = await this.runPkexecScript(scriptPath);
+    } finally {
+      if (scriptDir) {
+        try {
+          fs.rmSync(scriptDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
+      }
     }
 
     // 脚本失败(授权取消/pkexec 不可用/写入错误)必须判失败——即使核心此前已有 caps:
@@ -991,12 +1068,10 @@ rm -f "$STOPFLAG"
    */
   generateWatchdogScript(): { path: string; isWindows: boolean } {
     if (process.platform === 'win32') {
-      this.writeWindowsWatchdogScript();
-      return { path: this.getWindowsWatchdogScriptPath(), isWindows: true };
+      return { path: this.writeWindowsWatchdogScript(), isWindows: true };
     }
     // macOS 走 bash 看护脚本（Linux TUN 走 setcap 直起，不进提权看护）
-    this.writeWrapperScript();
-    return { path: this.getWrapperScriptPath(), isWindows: false };
+    return { path: this.writeWrapperScript(), isWindows: false };
   }
 
   /**

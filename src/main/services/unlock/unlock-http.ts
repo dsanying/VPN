@@ -91,15 +91,16 @@ export function fetchUnlock(session: Session, req: UnlockRequest): Promise<Unloc
       });
     };
 
-    // 兜底超时：net.request 在连接被静默吞掉时可能长时间不触发任何事件 → 超时后 abort + 落 timeout。
+    // 兜底超时：net.request 在连接被静默吞掉时可能长时间不触发任何事件 → 超时后落 timeout + abort。
+    // Settle before abort: abort() may emit 'error' synchronously and must not replace the timeout reason.
     // 默认 REQ_TIMEOUT_MS；调用方可经 req.timeoutMs 按整轮总预算收紧（issue 1，防单探测冲破 wall-clock 上限）。
     const timer = setTimeout(() => {
+      done({ status: 0, error: 'timeout' });
       try {
         request?.abort();
       } catch {
         /* ignore */
       }
-      done({ status: 0, error: 'timeout' });
     }, req.timeoutMs ?? REQ_TIMEOUT_MS);
 
     try {
@@ -114,9 +115,19 @@ export function fetchUnlock(session: Session, req: UnlockRequest): Promise<Unloc
       return;
     }
 
-    request.setHeader('Cache-Control', 'no-cache');
-    if (req.headers) {
-      for (const [k, v] of Object.entries(req.headers)) request.setHeader(k, v);
+    try {
+      request.setHeader('Cache-Control', 'no-cache');
+      if (req.headers) {
+        for (const [k, v] of Object.entries(req.headers)) request.setHeader(k, v);
+      }
+    } catch (e) {
+      done({ status: 0, error: e instanceof Error ? e.message : String(e) });
+      try {
+        request?.abort();
+      } catch {
+        /* ignore */
+      }
+      return;
     }
 
     // redirect:'manual' → 每个 3xx 都 emit，必须显式 followRedirect 才继续，否则请求悬停。
@@ -131,24 +142,24 @@ export function fetchUnlock(session: Session, req: UnlockRequest): Promise<Unloc
       }
       redirectChain.push({ status: statusCode, location: redirectUrl });
       if (redirectChain.length > maxRedirects) {
+        done({ status: statusCode, error: 'too_many_redirects' });
         try {
           request?.abort();
         } catch {
           /* ignore */
         }
-        done({ status: statusCode, error: 'too_many_redirects' });
         return;
       }
       try {
         request?.followRedirect();
       } catch (e) {
-        // L3：followRedirect 抛出（请求已终态/被 abort）→ 先 abort 释放底层连接，再收口，避免悬挂请求。
+        // L3：followRedirect 抛出（请求已终态/被 abort）→ 先收口，再 abort 释放底层连接，避免悬挂请求。
+        done({ status: statusCode, error: e instanceof Error ? e.message : String(e) });
         try {
           request?.abort();
         } catch {
           /* ignore */
         }
-        done({ status: statusCode, error: e instanceof Error ? e.message : String(e) });
       }
     });
 
@@ -192,8 +203,17 @@ export function fetchUnlock(session: Session, req: UnlockRequest): Promise<Unloc
 
     request.on('error', (err: Error) => done({ status: 0, error: err.message }));
 
-    if (req.method === 'POST' && req.body != null) request.write(req.body);
-    request.end();
+    try {
+      if (req.method === 'POST' && req.body != null) request.write(req.body);
+      request.end();
+    } catch (e) {
+      done({ status: 0, error: e instanceof Error ? e.message : String(e) });
+      try {
+        request?.abort();
+      } catch {
+        /* ignore */
+      }
+    }
   });
 }
 

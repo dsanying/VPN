@@ -195,6 +195,23 @@ describe('ProxyManager 生命周期竞态', () => {
     expect(fsSync.existsSync(MARKER_PATH)).toBe(true);
   });
 
+  it('ensureSystemProxyCleared：读取状态失败 → 不 disable、保留 marker 待重试', async () => {
+    writeProxyMarker({ ourHostPort: '127.0.0.1:7890' });
+    const svc = makeSvc();
+    const disableProxy = jest.fn(async () => {});
+    svc.systemProxyManager = {
+      getProxyStatus: jest.fn(async () => {
+        throw new Error('networksetup boom');
+      }),
+      disableProxy,
+    };
+
+    await svc.ensureSystemProxyCleared();
+
+    expect(disableProxy).not.toHaveBeenCalled();
+    expect(fsSync.existsSync(MARKER_PATH)).toBe(true);
+  });
+
   it('ensureSystemProxyCleared：同 host 不同端口的用户代理 → 不 disable，只清失效 marker', async () => {
     writeProxyMarker({ ourHostPort: '127.0.0.1:7890' });
     const svc = makeSvc();

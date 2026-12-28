@@ -46,8 +46,7 @@ export default function SettingsPage() {
   const helperAction = async () => {
     setHelperBusy(true);
     try {
-      const result = await api.helper.install();
-      useAppStore.setState({ helperStatus: result.status });
+      const result = await useAppStore.getState().installHelper();
       if (!result.success) throw new Error(result.error);
       notifyActionSuccess('install', t('common.vocab.helper'));
     } catch (e) {

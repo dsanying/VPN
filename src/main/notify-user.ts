@@ -11,6 +11,8 @@
 import { Notification } from 'electron';
 
 let enabled = true;
+/** 保留带点击回调的通知对象引用，防被 GC 后系统点击事件无法回调。 */
+const activeNotifications = new Set<InstanceType<typeof Notification>>();
 
 /** 同步应用级总开关（config.desktopNotifications，缺省/非 false 视为开）。启动加载 + CONFIG_CHANGED 调用。 */
 export function setDesktopNotificationsEnabled(value: boolean | undefined): void {
@@ -33,8 +35,25 @@ export function notifyUser(title: string, body: string, onClick?: () => void): v
   try {
     if (!Notification.isSupported()) return;
     const n = new Notification({ title, body });
-    if (onClick) n.on('click', onClick);
-    n.show();
+    if (onClick) {
+      activeNotifications.add(n);
+      const release = () => activeNotifications.delete(n);
+      n.on('click', () => {
+        release();
+        try {
+          onClick();
+        } catch {
+          /* 点击回调异常不得冒泡成主进程 uncaughtException */
+        }
+      });
+      n.on('close', release);
+    }
+    try {
+      n.show();
+    } catch (error) {
+      activeNotifications.delete(n);
+      throw error;
+    }
   } catch {
     /* 通知失败不影响主流程 */
   }

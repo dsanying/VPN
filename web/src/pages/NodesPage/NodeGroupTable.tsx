@@ -169,32 +169,44 @@ export function NodeGroupTable({
     let eventSeen = false;
     // 只展示「当前网络」一条结果：强制直连探针属于后台同步路径选择，不再对用户展示双结果。
     const apply = (records: Record<string, SubscriptionConnectivity>) => {
-      if (!disposed) setLoadError(undefined);
-      if (!disposed)
-        setResults((old) =>
-          Object.fromEntries(
-            subscriptions.flatMap((sub) =>
-              records[sub.id]
-                ? [
-                    [
-                      sub.id,
-                      {
-                        url: sub.url,
-                        value:
-                          startedRef.current[sub.id] &&
-                          Date.parse(records[sub.id].checkedAt) < startedRef.current[sub.id] &&
-                          old[sub.id]?.url === sub.url
-                            ? old[sub.id].value
-                            : records[sub.id],
-                      },
-                    ],
-                  ]
-                : old[sub.id]?.url === sub.url && startedRef.current[sub.id]
-                  ? [[sub.id, old[sub.id]]]
-                  : []
-            )
+      if (disposed) return;
+      setLoadError(undefined);
+      setPending((old) => {
+        const remaining = old.filter((id) => {
+          const startedAt = startedRef.current[id];
+          const record = records[id];
+          return !(
+            record &&
+            startedAt !== undefined &&
+            Date.parse(record.checkedAt) >= startedAt
+          );
+        });
+        return remaining.length === old.length ? old : remaining;
+      });
+      setResults((old) =>
+        Object.fromEntries(
+          subscriptions.flatMap((sub) =>
+            records[sub.id]
+              ? [
+                  [
+                    sub.id,
+                    {
+                      url: sub.url,
+                      value:
+                        startedRef.current[sub.id] &&
+                        Date.parse(records[sub.id].checkedAt) < startedRef.current[sub.id] &&
+                        old[sub.id]?.url === sub.url
+                          ? old[sub.id].value
+                          : records[sub.id],
+                    },
+                  ],
+                ]
+              : old[sub.id]?.url === sub.url && startedRef.current[sub.id]
+                ? [[sub.id, old[sub.id]]]
+                : []
           )
-        );
+        )
+      );
     };
     const unsubscribe = api.subscription.onMeasurements((records) => {
       eventSeen = true;
@@ -208,26 +220,29 @@ export function NodeGroupTable({
         return;
       eventSeen = true;
       if (event.startedAt !== undefined) startedRef.current[event.subscriptionId] = event.startedAt;
-      // 探针进度只驱动「检测中」态：任一路径在途即 pending（后台仍双路径并发，进度原样驱动状态）。
-      setPending((old) => {
-        const active =
-          event.startedAt !== undefined || (event.route && !event.probe) || !event.route;
-        const has = old.includes(event.subscriptionId);
-        if (active && !has) return [...old, event.subscriptionId];
-        if (!active && has && event.probe) {
-          // 单条路径结果到达只代表部分完成；真正完成由 measurements 事件确认，这里不提前摘除。
-          return old;
-        }
-        return old;
-      });
-      if (event.route && event.probe)
-        setResults((old) => ({
-          ...old,
-          [event.subscriptionId]: {
-            url: event.url,
-            value: { ...old[event.subscriptionId]?.value, [event.route!]: event.probe },
-          },
-        }));
+      // 探针进度只驱动「检测中」态：started（或旧协议的 route 在途帧）才置 pending；
+      // 单路径结果/失败帧不代表整轮在途，完成由 measurements 事件确认。
+      const active =
+        event.startedAt !== undefined || (event.route !== undefined && event.probe === undefined);
+      if (active) {
+        setPending((old) =>
+          old.includes(event.subscriptionId) ? old : [...old, event.subscriptionId]
+        );
+      }
+      if (event.probe)
+        setResults((old) => {
+          const previous = old[event.subscriptionId];
+          const value = previous?.url === event.url ? previous.value : {};
+          return {
+            ...old,
+            [event.subscriptionId]: {
+              url: event.url,
+              value: event.route
+                ? { ...value, [event.route]: event.probe }
+                : { ...value, direct: event.probe, current: event.probe },
+            },
+          };
+        });
     });
     void api.subscription
       .measurements()

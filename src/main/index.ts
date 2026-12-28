@@ -130,6 +130,9 @@ import { IPC_CHANNELS, type StatsTopic } from '../shared/ipc-channels';
 import { ProxyErrorCode } from '../shared/types/runtime';
 import { LOGIN_ITEMS_SETTINGS_URL } from '../shared/constants';
 import { resolveAutoLanguage, resolveEffectiveLanguage } from '../shared/language';
+import { safeHttpUrl } from '../shared/url';
+import { isAllowedAppNavigation } from './utils/navigation-guard';
+import { pathToFileURL } from 'url';
 
 // ── 启动计时探针（真机量化用，纯日志、零行为改动）─────────────────────────────
 // 从「本模块加载」到「窗口首次可见」的各阶段 ms，window-shown 时一行汇总到 app.log（[startup-timing]）。
@@ -215,11 +218,24 @@ if (process.platform === 'linux') {
 }
 
 const gotTheLock = app.requestSingleInstanceLock();
+let startupComplete = false;
+let pendingSecondInstanceShow = false;
 if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, _commandLine, _workingDirectory) => {
-    showWindow();
+    if (!startupComplete) {
+      // whenReady 初始化尚未完成（configManager/logManager 未就绪）→ 记下意图，启动完成后再唤出。
+      pendingSecondInstanceShow = true;
+      return;
+    }
+    void showWindow().catch((error) => {
+      logManager?.addLog(
+        'error',
+        `处理第二实例唤出失败: ${error instanceof Error ? error.message : String(error)}`,
+        'Main'
+      );
+    });
   });
 }
 
@@ -755,6 +771,12 @@ async function createWindow(forceShow = false) {
 
   const isMac = process.platform === 'darwin';
   const isWindows = process.platform === 'win32';
+  // 应用内容目标（导航白名单 + loadAppContent 共用）：dev=dev server origin，prod=本地 index.html（含热更覆盖）。
+  const devServerUrl = process.env.SHADOWVPN_DEV_URL || 'http://localhost:5173';
+  const hotIndexPath = isDevelopment ? null : getActiveHotRendererIndexPath();
+  const prodIndexPath = path.join(__dirname, '../../renderer/index.html');
+  const appContentPath = hotIndexPath ?? prodIndexPath;
+  const appContentUrl = isDevelopment ? devServerUrl : pathToFileURL(appContentPath).toString();
   // 集成标题栏覆盖层（Windows）：透明底融进内容/Mica、随主题切换重设按钮符号色。height 32 = Win11 原生标题栏高。
   const overlayColors = (dark: boolean) => ({
     color: '#00000000', // 透明：覆盖层融进内容/Mica，避免突兀的底块
@@ -839,41 +861,62 @@ async function createWindow(forceShow = false) {
     ...(!isMac && !isWindows && { frame: false }),
   });
 
+  const createdWindow = mainWindow;
+  // 安全边界：主窗只允许停留在应用自身内容源；跨源导航拦截并交系统浏览器，window.open 一律拒绝
+  // （防止远端页面进入带 preload 的窗口后调用特权 IPC）。
+  const openExternalSafely = (url: string) => {
+    const safe = safeHttpUrl(url);
+    if (safe) void shell.openExternal(safe).catch(() => {});
+  };
+  createdWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafely(url);
+    return { action: 'deny' };
+  });
+  const guardMainNavigation = (event: { preventDefault(): void }, url: string) => {
+    if (!isAllowedAppNavigation(url, appContentUrl)) {
+      event.preventDefault();
+      openExternalSafely(url);
+    }
+  };
+  createdWindow.webContents.on('will-navigate', guardMainNavigation);
+  createdWindow.webContents.on('will-redirect', guardMainNavigation);
+
   // Windows: 监听系统主题变化，同步原生窗口背景色
   // 这是修复 GPU 待机后圆角处出现黑色伪影的关键：
   // 当 Chromium 合成器层缓存失效时，原生窗口背景会短暂露出，
   // 如果颜色和 sidebar 不匹配就会看到黑点。
-  if (!isMac && mainWindow) {
+  if (!isMac && createdWindow) {
     const { nativeTheme } = require('electron');
     // 命名 handler + 'closed' 时移除：否则每次 createWindow 累积一个全局监听器，
     // 自动轻量(销毁) × ensureWindow(重建) 的销毁-重建循环下无界累积（~10 轮 MaxListenersExceededWarning）。
     const onThemeUpdated = () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
+      if (createdWindow && !createdWindow.isDestroyed()) {
         const isDark = nativeTheme.shouldUseDarkColors;
         // 实色底：Win/Linux 同步原生窗口背景（深色取 macOS 风格中灰 #1F252E），修 GPU 待机后圆角黑色伪影。
-        mainWindow.setBackgroundColor(isDark ? '#1F252E' : '#E9EEF3');
+        createdWindow.setBackgroundColor(isDark ? '#1F252E' : '#E9EEF3');
         // Windows 集成标题栏：覆盖层按钮颜色随主题切换重设。
         if (isWindows) {
-          mainWindow.setTitleBarOverlay(overlayColors(isDark));
+          createdWindow.setTitleBarOverlay(overlayColors(isDark));
         }
       }
     };
     nativeTheme.on('updated', onThemeUpdated);
-    mainWindow.once('closed', () => nativeTheme.removeListener('updated', onThemeUpdated));
+    createdWindow.once('closed', () => nativeTheme.removeListener('updated', onThemeUpdated));
   }
 
   // ── 窗口尺寸记忆：监听 resize 并防抖保存 ──
   let resizeTimer: NodeJS.Timeout | null = null;
-  mainWindow.on('resize', () => {
+  createdWindow.on('resize', () => {
     if (resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(async () => {
       try {
-        const cfg = await configManager.loadConfig();
-        if (cfg.rememberWindowSize && mainWindow && !mainWindow.isDestroyed()) {
-          const [w, h] = mainWindow.getSize();
-          cfg.windowBounds = { width: w, height: h };
-          await configManager.saveConfig(cfg);
-        }
+        if (!configManager.get<boolean>('rememberWindowSize')) return;
+        if (createdWindow.isDestroyed()) return;
+        const [w, h] = createdWindow.getSize();
+        // 走 mutateConfig 临界区，避免整份 load→save 覆盖并发写方（订阅同步/节点编辑）的字段。
+        await configManager.mutateConfig((cfg) => {
+          if (cfg.rememberWindowSize) cfg.windowBounds = { width: w, height: h };
+        });
       } catch {
         // 保存失败不影响使用
       }
@@ -882,15 +925,15 @@ async function createWindow(forceShow = false) {
 
   // Linux frameless 自绘标题栏：最大化态变更（含 WM 双击标题/拖顶等非按钮操作）推渲染端，同步 max/restore 图标。
   const sendMaximizeState = () => {
-    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send(
+    if (!createdWindow.isDestroyed() && !createdWindow.webContents.isDestroyed()) {
+      createdWindow.webContents.send(
         IPC_CHANNELS.EVENT_WINDOW_MAXIMIZE_CHANGED,
-        mainWindow.isMaximized()
+        createdWindow.isMaximized()
       );
     }
   };
-  mainWindow.on('maximize', sendMaximizeState);
-  mainWindow.on('unmaximize', sendMaximizeState);
+  createdWindow.on('maximize', sendMaximizeState);
+  createdWindow.on('unmaximize', sendMaximizeState);
 
   // ── 窗口拖动门控（T2，issue #225）── 仅 Windows
   // 拖动 frameless 窗口走 OS move modal loop（主线程），期间整窗逐帧重绘 + RDP 全帧重编码；若同时有日志/流量/连接
@@ -942,7 +985,13 @@ async function createWindow(forceShow = false) {
   // （给 ready-to-show 先手 300ms，正常机器上 ready-to-show 先到、无闪现；被拖延时由 did-finish-load 兜住）。
   let windowPresented = false;
   const presentWindow = async () => {
-    if (windowPresented || !mainWindow || mainWindow.isDestroyed()) return;
+    if (
+      windowPresented ||
+      !createdWindow ||
+      createdWindow.isDestroyed() ||
+      createdWindow !== mainWindow
+    )
+      return;
     windowPresented = true; // 同步占位，防 ready-to-show + did-finish-load 并发双进入
     // 消费 pendingForceShow（显式唤出在途 silent 启动时强制显示）
     const wantShow = forceShow || pendingForceShow;
@@ -950,11 +999,12 @@ async function createWindow(forceShow = false) {
     try {
       const cfg = await configManager.loadConfig();
       const isHiddenArg = process.argv.includes('--hidden');
+      if (createdWindow.isDestroyed() || createdWindow !== mainWindow) return;
 
       // forceShow：用户显式唤出窗口（托盘「打开主窗口」/ activate / 窗口被销毁后重建）时绕过静默启动门控，
       // 否则 silentStart=true 时点了没反应。仅应用初始启动（forceShow=false）才尊重 silentStart。
       if (wantShow || (!cfg.silentStart && !isHiddenArg)) {
-        mainWindow?.show();
+        createdWindow.show();
         logManager.addLog('info', 'Main window shown', 'Main');
         // Part C：本次 createWindow 从入口到首帧呈现的耗时（冷重建/首启）。app.log 随诊断导出自然带出。
         logManager.addLog('info', `[window-recreate-timing] ${Date.now() - createT0}ms`, 'Main');
@@ -966,17 +1016,18 @@ async function createWindow(forceShow = false) {
       }
     } catch {
       // 如果配置加载失败，默认显示窗口
-      mainWindow?.show();
+      if (!createdWindow.isDestroyed() && createdWindow === mainWindow) createdWindow.show();
       logStartupTimingOnce();
     }
   };
-  mainWindow.once('ready-to-show', () => {
+  createdWindow.once('ready-to-show', () => {
     startupMark('readyToShow');
     void presentWindow();
   });
   // 兜底：did-finish-load 稳定到达后给 ready-to-show 先手 300ms 再呈现（覆盖 Linux ready-to-show 被拖延数十秒）。
-  mainWindow.webContents.once('did-finish-load', () => {
-    setTimeout(() => void presentWindow(), 300);
+  let presentFallbackTimer: NodeJS.Timeout | null = null;
+  createdWindow.webContents.once('did-finish-load', () => {
+    presentFallbackTimer = setTimeout(() => void presentWindow(), 300);
   });
 
   // 加载真实应用内容（初始 + 终局兜底「重新加载」复用）：dev 走 vite dev server，prod 走打包 index.html。
@@ -984,17 +1035,15 @@ async function createWindow(forceShow = false) {
   // 开不了。（原注释自述「devTools 仍 enable、可用快捷键打开」与代码矛盾，已更正。）
   const loadAppContent = (win: BrowserWindow) => {
     if (isDevelopment) {
-      win.loadURL(process.env.SHADOWVPN_DEV_URL || 'http://localhost:5173').catch((err) => {
+      win.loadURL(devServerUrl).catch((err) => {
         logManager.addLog('error', `Failed to load dev server: ${err.message}`, 'Main');
       });
     } else {
       // 渲染端热替换覆盖：存在有效热更（版本领先磁盘）→ 从 userData 外置目录加载新界面（主进程不动）。
-      const hotIndex = getActiveHotRendererIndexPath();
-      const indexPath = hotIndex ?? path.join(__dirname, '../../renderer/index.html');
-      if (hotIndex) {
-        logManager.addLog('info', `加载热更新渲染端（免重启覆盖）: ${hotIndex}`, 'Main');
+      if (hotIndexPath) {
+        logManager.addLog('info', `加载热更新渲染端（免重启覆盖）: ${hotIndexPath}`, 'Main');
       }
-      win.loadFile(indexPath).catch((err) => {
+      win.loadFile(appContentPath).catch((err) => {
         logManager.addLog('error', `Failed to load index.html: ${err.message}`, 'Main');
       });
     }
@@ -1159,7 +1208,7 @@ async function createWindow(forceShow = false) {
   // 首次主 frame 加载失败自动 reload 一次（覆盖瞬态失败）；二次仍失败 → 终局静态错误页 + 对话框（GAP-3），
   // 避免旧实现「二次失败只记日志、窗口持续空白」。首次 reload / 二次终局两态由 mainFrameLoadRetried 协调。
   let mainFrameLoadRetried = false;
-  mainWindow.webContents.on(
+  createdWindow.webContents.on(
     'did-fail-load',
     (_event, errorCode, errorDescription, _url, isMainFrame) => {
       if (!isMainFrame || errorCode === -3 /* ERR_ABORTED */) return;
@@ -1168,11 +1217,13 @@ async function createWindow(forceShow = false) {
         `Window failed to load: ${errorDescription} (${errorCode})`,
         'Main'
       );
-      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (createdWindow !== mainWindow || createdWindow.isDestroyed()) return;
       if (!mainFrameLoadRetried) {
         mainFrameLoadRetried = true;
         setTimeout(() => {
-          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
+          if (createdWindow === mainWindow && !createdWindow.isDestroyed()) {
+            createdWindow.webContents.reload();
+          }
         }, 500);
       } else if (!isDevelopment) {
         // 二次主 frame 失败（生产）：不再空转 reload，落终局兜底（与 GAP-1a 二次超时共用 enterTerminalFallback）。
@@ -1255,8 +1306,8 @@ async function createWindow(forceShow = false) {
   // 的收益已冗余，代价是 100% reopen 冷重建，见 #251）。仅当 shouldQuitOnAllWindowsClosed
   // （minimizeToTray=false / 无托盘非 mac）才 destroy + 退出（避免无窗口无托盘的僵尸进程）；是否退出在销毁的
   // 这一刻就算好存进 pendingQuitOnAllClosed（仅 destroy 分支写），供 window-all-closed 消费。
-  mainWindow.on('close', (event) => {
-    const window = mainWindow;
+  createdWindow.on('close', (event) => {
+    const window = createdWindow;
     if (!window || window.isDestroyed()) return;
 
     // 退出管线（Cmd+Q/Dock/托盘退出 → app.quit() → before-quit 置 isQuitting）：放行默认销毁，
@@ -1283,7 +1334,16 @@ async function createWindow(forceShow = false) {
     }
   });
 
-  mainWindow.on('closed', () => {
+  createdWindow.on('closed', () => {
+    if (resizeTimer) {
+      clearTimeout(resizeTimer);
+      resizeTimer = null;
+    }
+    if (presentFallbackTimer) {
+      clearTimeout(presentFallbackTimer);
+      presentFallbackTimer = null;
+    }
+    if (mainWindow !== createdWindow) return;
     mainWindow = null;
     if (trayManager) {
       trayManager.setMainWindow(null);
@@ -1378,12 +1438,12 @@ async function runCleanup(): Promise<void> {
     // 2. 清理系统代理设置（marker 门控：仅关 暗影VPN 自己设置的系统代理；TUN 模式 / 用户自配的企业/第三方
     //    代理无 marker → 不动，符合通用-E「仅 暗影VPN 自己设置的才被强关」不变量。跨会话残留由 marker 兜）。
     try {
-      const proxyStatus = await systemProxyManager.getProxyStatus();
+      const proxyStatus = await systemProxyManager?.getProxyStatus();
       const marker = SystemProxyBase.readMarker();
-      if (marker && isSystemProxyOwnedByMarker(proxyStatus, marker)) {
-        logManager.addLog('info', 'Disabling system proxy...', 'Main');
+      if (marker && proxyStatus && isSystemProxyOwnedByMarker(proxyStatus, marker)) {
+        logManager?.addLog('info', 'Disabling system proxy...', 'Main');
         await systemProxyManager.disableProxy();
-        logManager.addLog('info', 'System proxy disabled', 'Main');
+        logManager?.addLog('info', 'System proxy disabled', 'Main');
       } else if (marker) {
         // 当前代理不是我们（用户已改走第三方本地代理等）→ 只清失效 marker，绝不动系统设置；
         // 同时避免后续 syncCleanupOnExit 仅凭 marker 存在就同步强关用户代理。
@@ -1392,7 +1452,7 @@ async function runCleanup(): Promise<void> {
     } catch (error) {
       // 系统代理清理失败不应阻止应用退出
       const errorMessage = error instanceof Error ? error.message : String(error);
-      logManager.addLog('warn', `Failed to disable system proxy: ${errorMessage}`, 'Main');
+      logManager?.addLog('warn', `Failed to disable system proxy: ${errorMessage}`, 'Main');
       console.warn('Failed to disable system proxy:', error);
     }
 
@@ -1406,13 +1466,13 @@ async function runCleanup(): Promise<void> {
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      logManager.addLog('warn', `Failed to restore system DNS: ${errorMessage}`, 'Main');
+      logManager?.addLog('warn', `Failed to restore system DNS: ${errorMessage}`, 'Main');
     }
 
-    logManager.addLog('info', 'Resource cleanup completed', 'Main');
+    logManager?.addLog('info', 'Resource cleanup completed', 'Main');
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    logManager.addLog('error', `Error during cleanup: ${errorMessage}`, 'Main');
+    logManager?.addLog('error', `Error during cleanup: ${errorMessage}`, 'Main');
     console.error('Error during cleanup:', error);
   }
 }
@@ -1465,7 +1525,7 @@ async function updateTrayMenuState(isProxyRunning: boolean, hasError?: boolean):
 if (gotTheLock) {
   // app ready 前注册图标代理 scheme（privileged）：renderer 外部图标 <img> 经 shadowvpn-icon:// 由 main update-in 拉取
   registerIconProtocolSchemes();
-  app.whenReady().then(async () => {
+  const startupTask = app.whenReady().then(async () => {
     startupMark('whenReady');
     // Windows 便携自更新遗留的 .exe.old（旧版本被 stub 锁、上次 rename 挪开的）→ 启动期清理（此刻无进程占用，可删）。
     if (process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -2681,9 +2741,32 @@ if (gotTheLock) {
     // 旧逻辑只判 getAllWindows().length===0，隐藏窗口仍计入 → 关窗后点 Dock 无反应（根因）。
     app.on('activate', (_event, hasVisibleWindows) => {
       if (!hasVisibleWindows) {
-        void showWindow();
+        void showWindow().catch((error) => {
+          logManager.addLog(
+            'error',
+            `activate 唤出窗口失败: ${error instanceof Error ? error.message : String(error)}`,
+            'Main'
+          );
+        });
       }
     });
+
+    startupComplete = true;
+    if (pendingSecondInstanceShow) {
+      pendingSecondInstanceShow = false;
+      void showWindow().catch((error) => {
+        logManager.addLog(
+          'error',
+          `处理第二实例唤出失败: ${error instanceof Error ? error.message : String(error)}`,
+          'Main'
+        );
+      });
+    }
+  });
+  startupTask.catch((error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    logManager?.addLog('fatal', `Startup initialization failed: ${message}`, 'Main');
+    dialog.showErrorBox('启动失败 / Startup failed', message);
   });
 }
 

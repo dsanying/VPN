@@ -582,14 +582,17 @@ describe('StatsService 流式门控（gRPC streams）', () => {
  * Status 流恒不受影响；且停用态不被 30min 周期重建复活（#210 周期仅作用活跃流）。
  */
 describe('StatsService.setConnectionsStreamEnabled（batch2：Connections 上游流按需开关）', () => {
-  it('运行期 disable → cancel Connections 流；Status 流不受影响', () => {
+  it('运行期 disable → cancel Connections 流并清零活跃连接数；Status 流不受影响', () => {
     const { service, mock } = setup();
     activeServices.add(service);
     service.start();
     expect(mock.calls.subscribeConnections).toBe(1);
     expect(mock.hasConnCb()).toBe(true);
+    mock.pushConn({ reset: true, events: [{ type: 'NEW', id: 'conn-1', connection: RAW_CONN }] });
+    expect(service.getSnapshot().activeConnections).toBe(1);
 
     service.setConnectionsStreamEnabled(false);
+    expect(service.getSnapshot().activeConnections).toBe(0);
     expect(mock.calls.connStop).toBe(1); // Connections 流被 cancel
     expect(mock.hasConnCb()).toBe(false);
     expect(mock.calls.statusStop).toBe(0); // Status 流不动（内部状态同步需要）

@@ -107,13 +107,17 @@ export class ConfigManager implements IConfigManager {
     return this.configPath;
   }
 
-  /** 如果文件不存在或损坏，返回默认配置。先等在途写链落盘，读到的一定是链上最新态。 */
+  /** 如果文件不存在或损坏，返回默认配置。排在写链上，读与迁移落盘都不会和并发写交错。 */
   async loadConfig(): Promise<UserConfig> {
-    await this.opChain;
-    return this.doLoadConfig();
+    const op = this.opChain.then(() => this.doLoadConfig());
+    this.opChain = op.then(
+      () => undefined,
+      () => undefined
+    );
+    return op;
   }
 
-  private async doLoadConfig(): Promise<UserConfig> {
+  private async doLoadConfig(strict = false): Promise<UserConfig> {
     void this.sweepStaleTmpFiles(); // 首次加载清扫原子写孤儿 tmp（fire-and-forget，不阻塞）
     try {
       // 检查配置文件是否存在
@@ -138,7 +142,11 @@ export class ConfigManager implements IConfigManager {
       // 验证配置（内含旧规则 → 新规则迁移）
       const retiredDataRemoved = clearRetiredConfigData(config);
       this.validateConfig(config);
-      if (retiredDataRemoved) await this.doSaveConfig(config);
+      if (retiredDataRemoved) {
+        await this.doSaveConfig(config).catch((e) =>
+          this.log('warn', `废弃字段清理落盘失败（不阻断，下次重试）: ${e}`)
+        );
+      }
 
       // Save the untouched on-disk configuration before any migration writes occur.
       let bypassBackupReady = false;
@@ -208,7 +216,9 @@ export class ConfigManager implements IConfigManager {
       const takeover = prepareAutomaticTakeover(config);
       if (takeover !== config) {
         Object.assign(config, takeover);
-        await this.doSaveConfig(config);
+        await this.doSaveConfig(config).catch((e) =>
+          this.log('warn', `自动接管策略落盘失败（不阻断，下次重试）: ${e}`)
+        );
       }
 
       // 缓存配置
@@ -239,6 +249,9 @@ export class ConfigManager implements IConfigManager {
       } else {
         this.log('error', `配置验证失败: ${errorMessage}`);
       }
+
+      // mutateConfig 必须拒绝损坏配置上的默认值写入，否则会把磁盘上可恢复的真实配置整份覆盖掉。
+      if (strict && !isMissing) throw error;
 
       const defaultConfig = this.createDefaultConfig();
       this.currentConfig = defaultConfig;
@@ -292,7 +305,7 @@ export class ConfigManager implements IConfigManager {
    */
   async mutateConfig(mutator: (config: UserConfig) => void | Promise<void>): Promise<UserConfig> {
     const op = this.opChain.then(async () => {
-      const config = await this.doLoadConfig();
+      const config = await this.doLoadConfig(true);
       await mutator(config);
       await this.doSaveConfig(config);
       return config;
@@ -338,6 +351,9 @@ export class ConfigManager implements IConfigManager {
   }
 
   async set(key: keyof UserConfig, value: any): Promise<void> {
+    if (['__proto__', 'constructor', 'prototype'].includes(String(key))) {
+      throw new Error('Invalid configuration key');
+    }
     // 走 mutateConfig 临界区：读到的一定是链上最新配置（含其他写方刚落盘的改动），
     // 单键覆盖不会再把并发写方的字段改回旧值（原 load→改→save 模式存在 lost-update）。
     await this.mutateConfig((config) => {

@@ -86,11 +86,18 @@ export function checkPlatforms(root, { release = false, evidencePath, gitRunner 
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
-  const rootAt = args.indexOf('--project');
-  const evidenceAt = args.indexOf('--evidence');
+  const optionValue = name => {
+    const at = args.indexOf(name);
+    if (at < 0) return undefined;
+    const value = args[at + 1];
+    if (!value || value.startsWith('--')) throw new Error(`Missing value for ${name}`);
+    return value;
+  };
   try {
-    const errors = checkPlatforms(path.resolve(rootAt < 0 ? '.' : args[rootAt + 1]), {
-      release: args.includes('--release'), evidencePath: evidenceAt < 0 ? undefined : args[evidenceAt + 1]
+    const project = optionValue('--project');
+    const evidence = optionValue('--evidence');
+    const errors = checkPlatforms(path.resolve(project ?? '.'), {
+      release: args.includes('--release'), evidencePath: evidence
     });
     if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
     else console.log('Declared client platform contract passed; this gate does not replace native testing.');

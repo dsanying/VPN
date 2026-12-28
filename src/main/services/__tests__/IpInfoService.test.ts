@@ -353,6 +353,27 @@ describe('IpInfoService 传输层', () => {
       expect(snap.loading).toBe(false);
       expect(snap.error).toBeUndefined();
     });
+    it('markProxyConnecting clears a previous probe error while detecting', () => {
+      const { svc } = makeService();
+      svc.markProxyBlocked('ts-exit-device-offline');
+      svc.markProxyConnecting();
+      expect(svc.getSnapshot()).toMatchObject({
+        loading: true,
+        error: undefined,
+        proxyBlocked: undefined,
+      });
+    });
+    it('a late exit block wins over an in-flight successful proxy probe', async () => {
+      let calls = 0;
+      const gate = (): 'ts-exit-device-offline' | null =>
+        ++calls >= 3 ? 'ts-exit-device-offline' : null;
+      const { svc } = makeService({ proxyExitBlock: gate });
+      routeByHost({ 'cloudflare.com': respondOk(TRACE_OK) });
+      const snap = await svc.refreshProxy();
+      expect(snap.proxy).toBeNull();
+      expect(snap.proxyBlocked).toBe('ts-exit-device-offline');
+      expect(snap.error).toBeUndefined();
+    });
   });
 
   describe('出口伴测 hook（onProxyProbeSuccess：代理出口探测成功后触发，供伴测更新节点延迟）', () => {

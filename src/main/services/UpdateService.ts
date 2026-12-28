@@ -415,8 +415,14 @@ export class UpdateService {
 
       await this.downloadFile(updateInfo.downloadUrl, filePath, updateInfo.fileSize);
 
+      const previousReady = this.readyUpdate;
       this.readyUpdate = { info: updateInfo, filePath, attempted: false };
-      this.savePending();
+      try {
+        this.savePending();
+      } catch (error) {
+        this.readyUpdate = previousReady;
+        throw error;
+      }
       this.logManager.addLog('info', `更新下载完成: ${filePath}`, 'UpdateService');
       this.updateProgress({ status: 'downloaded', percentage: 100, message: '下载完成' });
 

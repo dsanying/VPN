@@ -59,7 +59,10 @@ export class ConfigRepository {
       !ids.includes(config.selectedServerId)
     )
       throw new Error('Selected server does not exist');
-    if (!['global', 'smart', 'direct'].includes(config.proxyMode))
+    if (
+      typeof config.proxyMode !== 'string' ||
+      !['global', 'smart', 'direct'].includes(config.proxyMode.toLowerCase())
+    )
       throw new Error('Invalid routing mode');
   }
 

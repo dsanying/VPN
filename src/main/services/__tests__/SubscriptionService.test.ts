@@ -182,6 +182,62 @@ describe('HIGH-1 + M5 — 0 节点必须 throw（不穿仓）', () => {
     const r = await svc.fetchSubscription('https://sub.example.com/envelope', SUB_ID);
     expect(r.servers).toHaveLength(1);
   });
+
+  it('BOM-prefixed JSON envelope unwraps and BOM-prefixed providers still mark hasProviders', async () => {
+    const log = new FakeLog();
+    const svc = newService(log);
+    mockFetch.mockResolvedValue(
+      makeResponse({
+        body: `\uFEFF${JSON.stringify({
+          data: {
+            proxies: [{ name: 'ok', type: 'vless', server: '1.2.3.4', port: 443, uuid: 'u' }],
+          },
+        })}`,
+      })
+    );
+    expect(
+      (await svc.fetchSubscription('https://sub.example.com/bom-envelope', SUB_ID)).servers
+    ).toHaveLength(1);
+
+    const providerBody = [
+      'proxies:',
+      '  - { name: prov, type: vless, server: 2.2.2.2, port: 443, uuid: p }',
+    ].join('\n');
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes('/provider')
+        ? makeResponse({ body: providerBody })
+        : makeResponse({
+            body: `\uFEFFproxy-providers:\n  remote:\n    type: http\n    url: https://prov.example.com/provider`,
+          })
+    );
+    const r = await svc.fetchSubscription('https://sub.example.com/bom-providers', SUB_ID);
+    expect(r.hasProviders).toBe(true);
+    expect(r.servers.map((s) => s.name)).toEqual(['prov']);
+  });
+
+  it('a failed fetch never inherits the previous subscription usage header', async () => {
+    const log = new FakeLog();
+    const svc = newService(log);
+    mockFetch.mockResolvedValueOnce(
+      makeResponse({
+        body: JSON.stringify({
+          proxies: [{ name: 'ok', type: 'vless', server: '1.2.3.4', port: 443, uuid: 'u' }],
+        }),
+        headers: { 'subscription-userinfo': 'upload=10; download=20; total=100' },
+      })
+    );
+    await svc.fetchSubscription('https://sub.example.com/first', SUB_ID);
+    mockFetch.mockRejectedValueOnce(new Error('network down'));
+    const error: Error & { userInfo?: unknown } = await svc
+      .fetchSubscription('https://sub.example.com/second', SUB_ID)
+      .then(
+        () => {
+          throw new Error('expected failure');
+        },
+        (failure: Error & { userInfo?: unknown }) => failure
+      );
+    expect(error.userInfo).toBeUndefined();
+  });
 });
 
 describe('partial → merge-only（reconcile 不删 leftover）', () => {

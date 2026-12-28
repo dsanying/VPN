@@ -89,6 +89,91 @@ test('shared reconciliation preserves stable identity and only retains failed pr
   ).toEqual(['failed']);
 });
 
+test('Sing-box ws early-data and ECH config survive JSON parsing', () => {
+  const nodes = parseSingboxOutbounds(
+    [
+      {
+        type: 'vless',
+        tag: 'ws-ed',
+        server: 'example.com',
+        server_port: 443,
+        uuid,
+        transport: {
+          type: 'ws',
+          path: '/fixture',
+          max_early_data: 2048,
+          early_data_header_name: 'Sec-WebSocket-Protocol',
+        },
+        tls: {
+          enabled: true,
+          server_name: 'example.com',
+          ech: { enabled: true, config: ['-----BEGIN ECH-----', 'fixture', '-----END ECH-----'] },
+          utls: { enabled: false, fingerprint: 'chrome' },
+        },
+      },
+    ],
+    'group',
+    { addLog: jest.fn() }
+  );
+  expect(nodes[0]).toMatchObject({
+    wsSettings: {
+      path: '/fixture',
+      maxEarlyData: 2048,
+      earlyDataHeaderName: 'Sec-WebSocket-Protocol',
+    },
+    tlsSettings: {
+      serverName: 'example.com',
+      ech: true,
+      echConfig: '-----BEGIN ECH-----\nfixture\n-----END ECH-----',
+    },
+  });
+  expect(nodes[0].tlsSettings?.fingerprint).toBeUndefined();
+});
+
+test('Sing-box Hysteria2 retains bandwidth, BBR, gecko and port-hopping fields', () => {
+  const nodes = parseSingboxOutbounds(
+    [
+      {
+        type: 'hysteria2',
+        tag: 'hy2',
+        server: 'example.com',
+        server_port: 443,
+        server_ports: ['20000:30000'],
+        hop_interval: '30s',
+        password: 'fictional',
+        up_mbps: 50,
+        down_mbps: 200,
+        bbr_profile: 'aggressive',
+        network: 'udp',
+        disable_chrome_parrot: true,
+        obfs: {
+          type: 'gecko',
+          password: 'obfs',
+          min_packet_size: 512,
+          max_packet_size: 1024,
+        },
+      },
+    ],
+    'group',
+    { addLog: jest.fn() }
+  );
+  expect(nodes[0].hysteria2Settings).toEqual({
+    upMbps: 50,
+    downMbps: 200,
+    obfs: {
+      type: 'gecko',
+      password: 'obfs',
+      minPacketSize: 512,
+      maxPacketSize: 1024,
+    },
+    bbrProfile: 'aggressive',
+    network: 'udp',
+    serverPorts: '20000:30000',
+    hopInterval: '30s',
+    disableChromeParrot: true,
+  });
+});
+
 test('unknown Sing-box transport is reported and cannot become a plain TCP node', () => {
   const log = { addLog: jest.fn() };
   expect(

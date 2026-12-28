@@ -180,6 +180,8 @@ describe('buildMacUpdateScript', () => {
     expect(s).toContain('xattr -dr com.apple.quarantine');
     expect(s).toContain('rm -f "$DMG"'); // 删 DMG 避免累积
     expect(s).toContain('open "$DEST"');
+    // 失败回滚（旧 DEST 复原 + BAK 消失）时 STAGE 仍在 → 不能被误判为成功而删 DMG/打开旧版。
+    expect(s).toContain('if [ -d "$DEST" ] && [ ! -d "$BAK" ] && [ ! -d "$STAGE" ]; then');
   });
 
   it('无 .app 路径：回退原行为仅 open DMG', () => {

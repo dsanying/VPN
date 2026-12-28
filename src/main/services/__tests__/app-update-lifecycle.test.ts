@@ -170,6 +170,19 @@ it('writes startup confirmation only for a validated update token', () => {
   }
 });
 
+it('rolls back the ready update when persisting pending state fails', async () => {
+  const s = service();
+  s.downloadFile = jest.fn(async (_url: string, dest: string) => {
+    fs.writeFileSync(dest, bytes);
+    s.verifiedDownloads.set(dest, digest);
+  });
+  s.savePending = jest.fn(() => {
+    throw new Error('disk full');
+  });
+  expect(await s.downloadUpdate(info)).toBeNull();
+  expect(s.readyUpdate).toBeNull();
+});
+
 it('discards corrupt state and still checks for new updates', async () => {
   fs.mkdirSync(path.join(TMP, 'updates'), { recursive: true });
   fs.writeFileSync(path.join(TMP, 'updates', 'pending.json'), '{broken');

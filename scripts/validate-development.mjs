@@ -119,9 +119,12 @@ export function validateDevelopment(root, options = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   try {
+    const onlyAt = args.indexOf('--only');
+    if (onlyAt >= 0 && (!args[onlyAt + 1] || args[onlyAt + 1].startsWith('--')))
+      throw new Error('Missing value for --only');
     validateDevelopment(path.resolve(import.meta.dirname, '..'), {
       full: args.includes('--full'), plan: args.includes('--plan'),
-      only: args.includes('--only') ? args[args.indexOf('--only') + 1]?.split(',') : undefined,
+      only: onlyAt >= 0 ? args[onlyAt + 1].split(',') : undefined,
     });
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

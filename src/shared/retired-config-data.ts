@@ -52,7 +52,8 @@ export function clearRetiredConfigData(config: UserConfig): boolean {
       changed = true;
     }
   }
-  for (const subscription of config.subscriptions ?? []) {
+  for (const subscription of Array.isArray(config.subscriptions) ? config.subscriptions : []) {
+    if (!subscription || typeof subscription !== 'object') continue;
     const source = subscription as unknown as Record<string, unknown>;
     for (const key of ['updateViaProxy', 'userAgent', 'protocolPreference']) {
       if (key in source) {
@@ -61,34 +62,45 @@ export function clearRetiredConfigData(config: UserConfig): boolean {
       }
     }
   }
-  const rules = (config.customRules ?? []).filter(
-    (rule) =>
-      !ruleConditions(rule).some((condition) =>
+  const rawRules = Array.isArray(config.customRules) ? config.customRules : [];
+  const rules = rawRules.filter((rule) => {
+    if (!rule || typeof rule !== 'object') return true; // Leave malformed entries to validateConfig.
+    const conditions = ruleConditions(rule);
+    return !conditions.some(
+      (condition) =>
+        condition &&
+        typeof condition === 'object' &&
         ['geosite', 'geoip', 'ruleSet'].includes(condition.type)
-      )
-  );
-  if (rules.length !== (config.customRules ?? []).length) {
+    );
+  });
+  if (rules.length !== rawRules.length) {
     config.customRules = rules;
     changed = true;
   }
-  if (config.customRuleSets?.length) {
+  if (Array.isArray(config.customRuleSets) && config.customRuleSets.length) {
     config.customRuleSets = [];
     changed = true;
   }
-  const presets = (config.customAppPresets ?? [])
-    .filter((preset) => preset.installedApplication)
+  const rawPresets = Array.isArray(config.customAppPresets) ? config.customAppPresets : [];
+  const presets = rawPresets
+    .filter((preset) => preset && typeof preset === 'object' && preset.installedApplication)
     .map((preset) => {
-      if ((preset.geositeTags ?? []).length || preset.geoipTags?.length) {
+      const geosite = Array.isArray(preset.geositeTags) ? preset.geositeTags : [];
+      const geoip = Array.isArray(preset.geoipTags) ? preset.geoipTags : [];
+      if (geosite.length || geoip.length) {
         changed = true;
         return { ...preset, geositeTags: [], geoipTags: undefined };
       }
       return preset;
     });
-  if (presets.length !== (config.customAppPresets ?? []).length) changed = true;
+  if (presets.length !== rawPresets.length) changed = true;
   if (changed && config.customAppPresets) config.customAppPresets = presets;
   const installedIds = new Set(presets.map((preset) => preset.id));
-  const apps = (config.appRules ?? []).filter((rule) => installedIds.has(rule.appId));
-  if (apps.length !== (config.appRules ?? []).length) {
+  const rawApps = Array.isArray(config.appRules) ? config.appRules : [];
+  const apps = rawApps.filter(
+    (rule) => rule && typeof rule === 'object' && installedIds.has(rule.appId)
+  );
+  if (apps.length !== rawApps.length) {
     config.appRules = apps;
     changed = true;
   }

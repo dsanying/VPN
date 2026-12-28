@@ -72,6 +72,17 @@ function makeSvc(opts: { startedViaHelper?: boolean; lastDnsFlush?: unknown } = 
  * 平台**，绝不吃宿主平台的默认值——否则本地 Linux 全绿、Windows CI runner 上必挂（已实际踩过）。
  */
 
+describe('DiagnosticService — readTail truncation', () => {
+  it('drops a partial first line, including a window with no newline at all', async () => {
+    const svc = makeSvc();
+    const file = path.join(TMP, `tail-${Date.now()}.log`);
+    fsSync.writeFileSync(file, 'x'.repeat(100));
+    expect(await svc.readTail(file, 10)).toBe('');
+    fsSync.writeFileSync(file, '0123456789\nrest');
+    expect(await svc.readTail(file, 10)).toBe('rest');
+  });
+});
+
 describe('DiagnosticService — 日志取数路径收口', () => {
   it('三段日志各读各的文件，startup log 走 getSingBoxStartupLogPath()（不与 singbox.log 同源）', async () => {
     // pin 非 Windows：Windows 会多收一段看护脚本日志，seen 就不是三条了

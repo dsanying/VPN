@@ -10,7 +10,7 @@ import { emulatorIdentity, instrumentationPassed } from './verify-android-releas
 const serial = process.env.ANDROID_SERIAL;
 const sdk = process.env.ANDROID_HOME;
 if (!serial || !sdk) throw new Error('Explicit ANDROID_SERIAL and ANDROID_HOME are required');
-const adb = path.join(sdk, 'platform-tools/adb');
+const adb = path.join(sdk, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 const logs = [];
 const device = (args, timeout = 60_000) => {
   const result = spawnSync(adb, ['-s', serial, ...args], { encoding: 'utf8', timeout });

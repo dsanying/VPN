@@ -35,6 +35,20 @@ test('does not fabricate native evidence from an installer alone', () => fixture
   assert.notEqual(collect(root).status, 0);
   assert.equal(fs.existsSync(path.join(root, 'client-platform-evidence.json')), false);
 }));
+test('native evidence collection rejects symlinked artifacts escaping the upload root', { skip: process.platform === 'win32' }, () => fixture(root => {
+  report(root, 'macos');
+  const outside = path.join(os.tmpdir(), `shadow-collect-outside-${crypto.randomUUID()}.txt`);
+  fs.writeFileSync(outside, 'unrelated evidence');
+  try {
+    const reportFile = path.join(root, 'macos', 'artifacts', 'client-platform-evidence.json');
+    const value = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+    fs.symlinkSync(outside, path.join(root, 'macos', 'artifacts', 'native-check.txt.link'));
+    value.targets[0].files = ['artifacts/native-check.txt.link'];
+    fs.writeFileSync(reportFile, JSON.stringify(value));
+    assert.notEqual(collect(root).status, 0);
+    assert.equal(fs.existsSync(path.join(root, 'client-platform-evidence.json')), false);
+  } finally { fs.rmSync(outside, { force: true }); }
+}));
 function releaseFixture(root) {
   fs.writeFileSync(path.join(root, 'client-platforms.json'), JSON.stringify({
     schemaVersion: 1, version: '1.0.0', commit: 'a'.repeat(40),

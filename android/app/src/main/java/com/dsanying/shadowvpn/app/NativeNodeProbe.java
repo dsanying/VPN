@@ -23,7 +23,12 @@ final class NativeNodeProbe {
                 active = Libbox.newAndroidNodeProbe(platform);
             }
             try {
-                AndroidProbeResult result = active.run(config, tag, target, address, port);
+                AndroidProbeResult result;
+                try { result = active.run(config, tag, target, address, port); }
+                catch (Exception error) {
+                    synchronized (this) { if (cancelled) throw new CancellationException(); }
+                    throw error;
+                }
                 synchronized (this) { if (cancelled) throw new CancellationException(); }
                 if (!platform.hasPhysicalNetwork()) throw new IllegalStateException("物理网络已断开");
                 JSObject entry = new JSObject();

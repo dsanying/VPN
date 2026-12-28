@@ -289,7 +289,11 @@ export class SpeedTestService {
     // §15 主核路径（主核运行 + 池就绪）：经**已运行的主核** probe 池测全部节点——同 endpoint tag=同 WG 会话，
     // 结构性消除临时核双会话超时（G1）。复用现成 measureViaTunnel（warm-TTFB 保真），selectOutbound 热切 probe 槽。
     const mainCoreProbe = this.getMainCoreProbe?.();
-    if (mainCoreProbe?.available() && mainCoreProbe.isRunning()) {
+    if (
+      mainCoreProbe?.available() &&
+      mainCoreProbe.isRunning() &&
+      mainCoreProbe.poolPorts.length > 0
+    ) {
       this.logManager.addLog(
         'info',
         `开始测速: ${servers.length} 个节点（经主核探测池，${mainCoreProbe.poolPorts.length} 槽）`,
@@ -1016,21 +1020,47 @@ export class SpeedTestService {
     // ── Hysteria2 ──
     if (protocol === 'hysteria2') {
       outbound.password = server.password;
+      const hy2 = server.hysteria2Settings;
 
-      if (server.hysteria2Settings?.upMbps) {
-        outbound.up_mbps = server.hysteria2Settings.upMbps;
+      if (hy2?.upMbps) {
+        outbound.up_mbps = hy2.upMbps;
       }
-      if (server.hysteria2Settings?.downMbps) {
-        outbound.down_mbps = server.hysteria2Settings.downMbps;
+      if (hy2?.downMbps) {
+        outbound.down_mbps = hy2.downMbps;
       }
-      if (server.hysteria2Settings?.obfs?.type && server.hysteria2Settings?.obfs?.password) {
-        outbound.obfs = {
-          type: server.hysteria2Settings.obfs.type,
-          password: server.hysteria2Settings.obfs.password,
+      if (hy2?.obfs?.type && hy2?.obfs?.password) {
+        const obfs: Record<string, unknown> = {
+          type: hy2.obfs.type,
+          password: hy2.obfs.password,
         };
+        if (hy2.obfs.type === 'gecko') {
+          if (typeof hy2.obfs.minPacketSize === 'number' && hy2.obfs.minPacketSize > 0) {
+            obfs.min_packet_size = hy2.obfs.minPacketSize;
+          }
+          if (typeof hy2.obfs.maxPacketSize === 'number' && hy2.obfs.maxPacketSize > 0) {
+            obfs.max_packet_size = hy2.obfs.maxPacketSize;
+          }
+        }
+        outbound.obfs = obfs;
       }
-      if (server.hysteria2Settings?.network) {
-        outbound.network = server.hysteria2Settings.network;
+      if (hy2?.bbrProfile) {
+        outbound.bbr_profile = hy2.bbrProfile;
+      }
+      if (hy2?.disableChromeParrot === true) {
+        outbound.disable_chrome_parrot = true;
+      }
+      if (hy2?.network) {
+        outbound.network = hy2.network;
+      }
+      if (hy2?.serverPorts) {
+        const ports = hy2.serverPorts
+          .split(',')
+          .map((port) => port.trim())
+          .filter(Boolean);
+        if (ports.length > 0) {
+          outbound.server_ports = ports;
+          if (hy2.hopInterval) outbound.hop_interval = hy2.hopInterval;
+        }
       }
     }
 

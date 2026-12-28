@@ -212,6 +212,19 @@ describe('DnsInterfaceWatcher', () => {
     expect(onTrigger).not.toHaveBeenCalled();
   });
 
+  it('④ stop 后迟到 data / 子进程 close 不排去抖、不降级轮询', () => {
+    const { watcher, fakeChild, onTrigger, onWarn } = setup({
+      fallbackPollIntervalMs: 60_000,
+    });
+    watcher.start();
+    watcher.stop();
+    fakeChild.emitData(TRIGGER_LINE);
+    fakeChild.emitClose(0, null);
+    jest.advanceTimersByTime(DEBOUNCE + 60_000);
+    expect(onTrigger).not.toHaveBeenCalled();
+    expect(onWarn).not.toHaveBeenCalledWith('warn', expect.stringContaining('降级'));
+  });
+
   it('④ stop 幂等：未 start 直接 stop 不抛、重复 stop 安全', () => {
     const { watcher, fakeChild } = setup();
     expect(() => watcher.stop()).not.toThrow();

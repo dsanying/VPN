@@ -600,11 +600,23 @@ function mapNode(rawProxy: unknown, subscriptionId: string, now: string): NodeOu
       }
       config.snellSettings = snell;
     } else if (protocol === 'socks') {
-      // socks5：可选用户名/密码；指纹凭据取 username。
+      // socks5：可选用户名/密码；指纹凭据取 username。mihomo 允许 socks 走 TLS，不能静默降级明文。
       config.username = str(p['username']);
       config.password = str(p['password']);
       config.network = 'tcp';
-      config.security = 'none';
+      const isTls = bool(p['tls']) === true;
+      config.security = isTls ? 'tls' : 'none';
+      if (isTls) {
+        const tls: NonNullable<ServerConfig['tlsSettings']> = {};
+        const sni = str(p['sni']) ?? str(p['servername']);
+        tls.serverName = sni || server;
+        if (bool(p['skip-cert-verify']) === true) tls.allowInsecure = true;
+        const alpn = toAlpn(p['alpn']);
+        if (alpn) tls.alpn = alpn;
+        const fp = str(p['client-fingerprint']);
+        if (fp) tls.fingerprint = fp;
+        config.tlsSettings = tls;
+      }
     } else if (protocol === 'http') {
       const isTls = bool(p['tls']) === true;
       config.username = str(p['username']);
@@ -616,6 +628,10 @@ function mapNode(rawProxy: unknown, subscriptionId: string, now: string): NodeOu
         const sni = str(p['sni']) ?? str(p['servername']);
         tls.serverName = sni || server;
         if (bool(p['skip-cert-verify']) === true) tls.allowInsecure = true;
+        const alpn = toAlpn(p['alpn']);
+        if (alpn) tls.alpn = alpn;
+        const fp = str(p['client-fingerprint']);
+        if (fp) tls.fingerprint = fp;
         config.tlsSettings = tls;
       }
     } else if (protocol === 'ssh') {
@@ -627,15 +643,23 @@ function mapNode(rawProxy: unknown, subscriptionId: string, now: string): NodeOu
       if (password) ssh.password = password;
       const pk = str(p['private-key']);
       if (pk) ssh.privateKey = pk;
+      const passphrase = str(p['private-key-passphrase']);
+      if (passphrase) ssh.privateKeyPassphrase = passphrase;
       const hostKey = p['host-key'];
       if (Array.isArray(hostKey)) {
         const hk = hostKey.map((x) => str(x)).filter((x): x is string => !!x);
         if (hk.length > 0) ssh.hostKey = hk;
+      } else {
+        const hk = str(hostKey);
+        if (hk) ssh.hostKey = [hk];
       }
       const hka = p['host-key-algorithms'];
       if (Array.isArray(hka)) {
         const a = hka.map((x) => str(x)).filter((x): x is string => !!x);
         if (a.length > 0) ssh.hostKeyAlgorithms = a;
+      } else {
+        const a = str(hka);
+        if (a) ssh.hostKeyAlgorithms = [a];
       }
       const cv = str(p['client-version']);
       if (cv) ssh.clientVersion = cv;
@@ -889,7 +913,8 @@ export async function resolveProxyProviders(
         return { ok: false, name, reason: '配置非对象', permanent: true };
       }
       const prov = rawProvider as Record<string, unknown>;
-      const type = str(prov['type'])?.toLowerCase();
+      // Clash/mihomo providers default to http when type is omitted (common in subscriptions).
+      const type = str(prov['type'])?.toLowerCase() || 'http';
 
       if (type === 'file') {
         return { ok: false, name, reason: 'type:file 不支持（安全面，忽略）', permanent: true };

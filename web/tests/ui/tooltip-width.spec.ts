@@ -26,6 +26,9 @@ for (const width of [320, 960, 1440])
       });
       await page.goto('/#/nodes');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // 等节点测量数据注入完成再聚焦：否则首次聚焦命中的占位图标可能在异步数据/列表重排时被替换或卸载，
+      // 导致 Ant Tooltip 随之关闭，后续几何测量偶发读到已关闭状态（lines=0）。
+      await expect(page.getByText('42 ms', { exact: true }).first()).toBeVisible();
       const trigger = page.locator('.ds-application-icon[role="img"][tabindex="0"]').first();
       await trigger.focus();
       const popup = page.locator('.client-help-popup:visible');
@@ -43,18 +46,20 @@ for (const width of [320, 960, 1440])
               range.selectNodeContents(node);
               for (const r of range.getClientRects()) if (r.width) tops.add(Math.round(r.top));
             }
-          return { x: rect.x, right: rect.right, lines: tops.size, viewport: innerWidth };
+          const settled =
+            getComputedStyle(root).opacity === '1' &&
+            !root.className.includes('appear') &&
+            !root.className.includes('enter');
+          return { x: rect.x, right: rect.right, lines: tops.size, viewport: innerWidth, settled };
         });
-      // Ant Design animates the popup after mounting; measure its settled text
-      // rather than a frame where the container exists but text has no boxes.
+      // Ant Design animates the popup after mounting; wait for both the final motion state and the
+      // settled geometry (content boxes + viewport fit + expected line count), then assert once.
+      // Measuring before the appear-start transition applies can catch a transient full-opacity frame.
       await expect.poll(async () => {
         const value = await measure();
-        return value.lines > 0 && value.x >= 0 && value.right <= value.viewport + 1
+        return value.settled && value.lines > 0 && value.x >= 0 && value.right <= value.viewport + 1
           && (width >= 960 ? value.lines === 1 : value.lines > 1);
       }).toBe(true);
-      await popup.evaluate(async (root) => {
-        await Promise.all(root.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined)));
-      });
       const geometry = await measure();
       expect(geometry.x).toBeGreaterThanOrEqual(0);
       expect(geometry.right).toBeLessThanOrEqual(geometry.viewport + 1);

@@ -1,6 +1,25 @@
 import { expect, test } from './console-guard';
 import { installDesktopMock } from './desktop-mock';
 
+test('移动端抽屉导航后返回原路由不会自动重新打开', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
+  const mock = await installDesktopMock(page);
+  await page.goto('/#/nodes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('节点');
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('link', { name: '规则', exact: true }).click();
+  await expect(page).toHaveURL(/#\/rules$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('规则');
+  await expect(drawer).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/nodes$/);
+  await expect(drawer).toBeHidden();
+  await mock.expectNoUnexpectedRequests();
+});
+
 for (const language of ['zh-CN', 'en-US']) {
   for (const height of [440, 720]) {
     test(`节点负责操作，连接集中展示 ${language} ${height}px`, async ({ page }) => {

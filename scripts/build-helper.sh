@@ -21,6 +21,7 @@ build() {
   local arch="$1" goarch="$2"
   local out="$ROOT/resources/mac-$arch/$OUT_NAME"
   echo "[build-helper] mac-$arch ($goarch) → $out"
+  mkdir -p "$ROOT/resources/mac-$arch"
   ( cd "$SRC" && GOOS=darwin GOARCH="$goarch" CGO_ENABLED=0 \
       go build -trimpath -ldflags="-s -w" -o "$out" . )
   chmod 755 "$out"

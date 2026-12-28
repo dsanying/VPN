@@ -30,8 +30,8 @@ export function scheduleStartupTasks(deps: StartupTaskDeps): void {
 
   // 启动时自动连接（延迟 2 秒，等待窗口和服务初始化完成）
   setTimeout(async () => {
-    const proxyManager = getProxyManager();
     try {
+      const proxyManager = getProxyManager();
       const config = prepareAutomaticTakeover(await configManager.loadConfig());
 
       // 内核自动更新：App 启动序列的安全窗口（代理尚未 autoConnect）→ 先尝试落位上轮暂存的 staged 内核，
@@ -59,7 +59,12 @@ export function scheduleStartupTasks(deps: StartupTaskDeps): void {
       // 更新重启状态恢复：autoConnect 关着的用户，升级前代理在跑 → 重启后也恢复连接（一次性，消费标记）。
       // 标记由 UpdateService 在安装退出前（停代理之前）写入；新鲜窗口 15 分钟，错过窗口按常规逻辑。
       // 无论走哪个分支都先消费（删除文件），开 autoConnect 的用户已由下方恢复，不留陈旧标记。
-      const restartState = deps.consumeUpdateRestart?.() ?? null;
+      let restartState: UpdateRestartState | null = null;
+      try {
+        restartState = deps.consumeUpdateRestart?.() ?? null;
+      } catch (restartErr) {
+        logManager.addLog('warn', `消费更新重启标记异常: ${restartErr}`, 'Main');
+      }
 
       // 更新重启收尾（一次性，标记已消费防每启重复）：macOS app 更新携带新 helper → 统一引导重装修复。
       if (restartState) {
@@ -103,6 +108,10 @@ export function scheduleStartupTasks(deps: StartupTaskDeps): void {
   // 与「成功注册 WARP 后」并为两个触发点；无常驻定时器——不重开 app 者既不 drain 也不产生新孤儿（副作用自洽）。
   // 复用进程内单例（与 server-handlers 同实例）：串行链覆盖启动 drain 与删除入队，杜绝跨实例并发写同一队列文件。
   setTimeout(() => {
-    getWarpDeregisterQueue(logManager).drainInBackground();
+    try {
+      getWarpDeregisterQueue(logManager).drainInBackground();
+    } catch (drainErr) {
+      logManager.addLog('warn', `启动期 WARP 注销队列清理异常: ${drainErr}`, 'Main');
+    }
   }, 8000);
 }

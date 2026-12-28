@@ -33,6 +33,9 @@ import type { ConnectionSelection } from './ConnectionGraph';
 import { ServiceAvailability } from './ServiceAvailability';
 import { buildConnectionColumns } from './columns';
 
+const optionSignature = (options: { value: string; label: string }[]) =>
+  options.map((option) => `${option.value}\u0000${option.label}`).join('\u0001');
+
 export default function ConnectionsPage() {
   const { t } = useTranslation();
   const { applications: installedApplications } = useInstalledApplications();
@@ -140,11 +143,12 @@ export default function ConnectionsPage() {
   // antd Select 不再逐秒 reconcile。
   const applicationOptions = useStable(
     computedApplicationOptions,
-    computedApplicationOptions.map((option) => option.value).join('\u0001')
+    optionSignature(computedApplicationOptions)
   );
+  const applicationSelectionOptions = withSelected(applicationOptions, selectedApplications);
   const applicationSelectOptions = useStable(
-    withSelected(applicationOptions, selectedApplications),
-    `${applicationOptions.map((option) => option.value).join('\u0001')}#${selectedApplications.join('\u0001')}`
+    applicationSelectionOptions,
+    optionSignature(applicationSelectionOptions)
   );
   const computedOutboundOptions = useMemo(
     () =>
@@ -153,11 +157,12 @@ export default function ConnectionsPage() {
   );
   const outboundOptions = useStable(
     computedOutboundOptions,
-    computedOutboundOptions.map((option) => option.value).join('\u0001')
+    optionSignature(computedOutboundOptions)
   );
+  const outboundSelectionOptions = withSelected(outboundOptions, selectedOutbounds);
   const outboundSelectOptions = useStable(
-    withSelected(outboundOptions, selectedOutbounds),
-    `${outboundOptions.map((option) => option.value).join('\u0001')}#${selectedOutbounds.join('\u0001')}`
+    outboundSelectionOptions,
+    optionSignature(outboundSelectionOptions)
   );
   const computedNetworks = useMemo(
     () =>
@@ -168,10 +173,10 @@ export default function ConnectionsPage() {
       ].map((value) => ({ value, label: value.toUpperCase() })),
     [all]
   );
-  const networks = useStable(
-    computedNetworks,
-    computedNetworks.map((option) => option.value).join('\u0001')
-  );
+  const networks = useStable(computedNetworks, optionSignature(computedNetworks));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / size));
+  const currentPage = Math.min(page, pageCount);
+  if (page !== currentPage) setPage(currentPage);
   // 列定义随 applications（已锁引用）memo 化：实时帧期间 antd Table 不再每秒重建列。
   const columns = useMemo(() => buildConnectionColumns(t, applications), [t, applications]);
   return (
@@ -280,7 +285,7 @@ export default function ConnectionsPage() {
             orderBy={(row) => {const value=connectionDestination(row);return value===UNKNOWN_DESTINATION?'':value;}}
             columns={columns}
             pagination={buildTablePagination({
-              current: Math.min(page, Math.max(1, Math.ceil(filtered.length / size))),
+              current: currentPage,
               pageSize: size,
               total: filtered.length,
               onChange: (p, s) => {

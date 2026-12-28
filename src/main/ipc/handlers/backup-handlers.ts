@@ -6,6 +6,7 @@ import { requestMeasurementRefresh } from '../../services/measurement-refresh';
 
 import { IpcMainInvokeEvent, dialog, app } from 'electron';
 import * as fs from 'fs/promises';
+import { writeFileAtomic } from '../../utils/atomic-write';
 import { IPC_CHANNELS } from '../../../shared/ipc-channels';
 import { isEndpointProtocol } from '../../../shared/endpoint-routes';
 import {
@@ -35,6 +36,20 @@ const IMPORT_FILTERS = [
   { name: '所有文件', extensions: ['*'] },
 ];
 
+const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
+
+function parseBackupCategories(value: unknown, emptyMeansAll: boolean): BackupCategory[] {
+  if (value === undefined && emptyMeansAll) return [...BACKUP_CATEGORIES];
+  if (!Array.isArray(value) || value.length === 0) {
+    if (emptyMeansAll) return [...BACKUP_CATEGORIES];
+    throw new Error('无效备份分类');
+  }
+  if (value.some((category) => !BACKUP_CATEGORIES.includes(category as BackupCategory))) {
+    throw new Error('无效备份分类');
+  }
+  return [...new Set(value as BackupCategory[])];
+}
+
 export function registerBackupHandlers(
   configManager: ConfigManager,
   prepareRoutingData: () => Promise<void>
@@ -48,7 +63,7 @@ export function registerBackupHandlers(
   >(IPC_CHANNELS.BACKUP_EXPORT, async (_event: IpcMainInvokeEvent, args) => {
     try {
       const config = await configManager.loadConfig();
-      const selected = args?.categories?.length ? args.categories : [...BACKUP_CATEGORIES];
+      const selected = parseBackupCategories(args?.categories, true);
       const picked = pickCategories(config, selected);
 
       const backup: BackupFileFormat = {
@@ -72,7 +87,8 @@ export function registerBackupHandlers(
         return { success: false, error: CANCELED };
       }
 
-      await fs.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf-8');
+      // 备份包含节点凭据：原子写 + 0600，避免默认 umask 生成全局可读文件。
+      await writeFileAtomic(result.filePath, JSON.stringify(backup, null, 2), { mode: 0o600 });
       return { success: true, filePath: result.filePath };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -92,6 +108,7 @@ export function registerBackupHandlers(
       error?: string;
     }
   >(IPC_CHANNELS.BACKUP_IMPORT_PICK, async (_event: IpcMainInvokeEvent) => {
+    lastPickedImportPath = null; // 新一轮选择先作废旧路径（取消/解析失败不得沿用上次 pick）
     const result = await dialog.showOpenDialog({
       title: '导入 暗影VPN 配置备份',
       filters: IMPORT_FILTERS,
@@ -101,9 +118,12 @@ export function registerBackupHandlers(
       return { canceled: true };
     }
     const filePath = result.filePaths[0];
-    lastPickedImportPath = filePath; // SecAudit L4：APPLY 据此校验 filePath 出身
     let raw: string;
     try {
+      const stat = await fs.stat(filePath);
+      if (!stat.isFile() || stat.size > MAX_BACKUP_BYTES) {
+        return { canceled: false, error: '无效备份文件' };
+      }
       raw = await fs.readFile(filePath, 'utf-8');
     } catch {
       return { canceled: false, error: '读取备份文件失败，请重新选择' };
@@ -112,6 +132,7 @@ export function registerBackupHandlers(
     if ('error' in parsed) {
       return { canceled: false, error: parsed.error };
     }
+    lastPickedImportPath = filePath; // SecAudit L4：APPLY 据此校验 filePath 出身（仅成功解析后放行）
     const available = detectCategories(parsed.config);
     const counts: Partial<Record<BackupCategory, number>> = {};
     for (const cat of available) counts[cat] = countCategory(parsed.config, cat);
@@ -124,8 +145,14 @@ export function registerBackupHandlers(
     { success: boolean; info?: BackupInfo; skipped?: BackupCategory[]; error?: string }
   >(IPC_CHANNELS.BACKUP_IMPORT_APPLY, async (_event: IpcMainInvokeEvent, args) => {
     try {
-      if (!args?.filePath || !args.categories?.length) {
+      if (!args?.filePath) {
         return { success: false, error: '备份参数无效，请重新选择文件' };
+      }
+      let selectedCategories: BackupCategory[];
+      try {
+        selectedCategories = parseBackupCategories(args.categories, false);
+      } catch {
+        return { success: false, error: '无效备份分类' };
       }
       // SecAudit L4：filePath 必须来自本会话 PICK 返回的路径（对话框产物），拒绝渲染端直传任意路径
       //（如 /etc/ 下攻击者可控的 JSON 被读入并按备份格式覆盖写 config）。PICK 与 APPLY 总是同会话成对调用。
@@ -135,6 +162,10 @@ export function registerBackupHandlers(
       lastPickedImportPath = null;
       let raw: string;
       try {
+        const stat = await fs.stat(args.filePath);
+        if (!stat.isFile() || stat.size > MAX_BACKUP_BYTES) {
+          return { success: false, error: '无效备份文件' };
+        }
         raw = await fs.readFile(args.filePath, 'utf-8');
       } catch {
         return { success: false, error: '读取备份文件失败，请重新选择' };
@@ -145,11 +176,15 @@ export function registerBackupHandlers(
       }
 
       const current = await configManager.loadConfig();
-      const { config: merged, skipped } = mergeCategories(current, parsed.config, args.categories);
+      const { config: merged, skipped } = mergeCategories(
+        current,
+        parsed.config,
+        selectedCategories
+      );
 
       // 仅当导入了自定义规则才需 sanitize（其余类无进程规则）。
       let crossPlatformDisabledRules = 0;
-      if (args.categories.includes('customRules')) {
+      if (selectedCategories.includes('customRules')) {
         crossPlatformDisabledRules = sanitizeCrossPlatformRules(
           merged,
           parsed.platform,
@@ -171,12 +206,12 @@ export function registerBackupHandlers(
       const fresh = await configManager.loadConfig();
       ipcEventEmitter.sendToAll('event:configChanged', { newValue: fresh });
       mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, fresh);
-      const importedGroups = args.categories.includes('subscriptions')
+      const importedGroups = selectedCategories.includes('subscriptions')
         ? (fresh.subscriptions ?? []).map((sub) => sub.id)
         : [];
       requestMeasurementRefresh(configManager, {
         all: ['manualNodes', 'meshNodes', 'subscriptions'].every((category) =>
-          args.categories.includes(category as BackupCategory)
+          selectedCategories.includes(category as BackupCategory)
         ),
         groupIds: importedGroups,
         syncGroupIds: importedGroups,
@@ -184,7 +219,7 @@ export function registerBackupHandlers(
           .filter(
             (node) =>
               !node.subscriptionId &&
-              args.categories.includes(
+              selectedCategories.includes(
                 isEndpointProtocol(node.protocol) ? 'meshNodes' : 'manualNodes'
               )
           )

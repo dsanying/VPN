@@ -13,6 +13,7 @@ import { app, BrowserWindow, shell, powerMonitor } from 'electron';
 import { notifyUser } from '../notify-user';
 import { mt } from '../i18n';
 import { spawn, ChildProcess, execFile } from 'child_process';
+import { randomBytes } from 'crypto';
 import { promisify } from 'util';
 import { system32, powershellPath } from '../utils/win-system32';
 import * as fs from 'fs/promises';
@@ -72,6 +73,7 @@ import { effectiveBypassLan } from '../../shared/system-proxy-bypass';
 import {
   isIpv4Host,
   isIpv6Host,
+  effectiveCustomRules,
   effectiveAppRules,
   applyRuleSetPrune,
   buildIdToTagMap,
@@ -1125,6 +1127,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       const dns = require('dns').promises;
       const allServerIds = new Set([
         config.selectedServerId as string,
+        ...effectiveCustomRules(config).map((r) => r.targetServerId),
         ...effectiveAppRules(config).map((r) => r.targetServerId),
       ]);
 
@@ -3044,15 +3047,24 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       return;
     }
     this.tsExitRecovering = true;
+    // 世代快照：恢复腿可能跨 stop/start（reassert 轮询最长 ~18s）；旧会话的 await 恢复后不得给新会话/已停核重装路由。
+    const gen = this.lifecycleGeneration;
     try {
       do {
+        if (this.lifecycleGeneration !== gen) return;
         this.tsExitRecoverPending = false;
         await this.reapplyTsExitNode(); // 无论成败继续（切走出口时守卫内跳过）
+        if (this.lifecycleGeneration !== gen) return;
         const config = this.currentConfig;
         if (config) await this.meshExitRoute.reassert(config, !!config.enableIPv6);
+        if (this.lifecycleGeneration !== gen) return;
         await this.ipInfoService?.refreshProxy();
         // 补跑门：在飞期间又发生过 flip 且当前仍为有效出口（none）→ 再跑一轮（否则丢的边沿不自愈）。
-      } while (this.tsExitRecoverPending && this.selectedTsExitBlock() === null);
+      } while (
+        this.tsExitRecoverPending &&
+        this.lifecycleGeneration === gen &&
+        this.selectedTsExitBlock() === null
+      );
     } catch (e) {
       this.logToManager(
         'warn',
@@ -3061,7 +3073,10 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       );
     } finally {
       this.tsExitRecovering = false;
+      // 旧世代让位时若新会话已登记 pending 且当前仍为有效出口，补起一轮（否则 finally 清 pending 会吞掉新边沿）。
+      const rerun = this.tsExitRecoverPending && this.selectedTsExitBlock() === null;
       this.tsExitRecoverPending = false;
+      if (rerun) void this.recoverTsExit();
     }
   }
 
@@ -4553,9 +4568,59 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     }
   }
 
+  /** 未注入 PlatformPrivilegeService 时的兜底看护脚本路径（随机私有文件，禁止预测/抢占）。 */
+  private wrapperScriptPathFallback: string | null = null;
+  private windowsWatchdogScriptPathFallback: string | null = null;
+
+  private writeFallbackPrivilegedScript(
+    prefix: string,
+    content: string,
+    mode: number,
+    extension: string
+  ): string {
+    const privDir = path.join(getUserDataPath(), 'priv');
+    const fsp = require('fs') as typeof import('fs');
+    fsp.mkdirSync(privDir, { recursive: true, mode: 0o700 });
+    try {
+      fsp.chmodSync(privDir, 0o700);
+    } catch {
+      /* best effort */
+    }
+    let scriptPath = '';
+    let fd: number | null = null;
+    for (let attempt = 0; attempt < 3 && fd === null; attempt++) {
+      const candidate = path.join(
+        privDir,
+        `${prefix}-${randomBytes(12).toString('hex')}${extension}`
+      );
+      try {
+        fd = fsp.openSync(candidate, 'wx', mode);
+        scriptPath = candidate;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+    }
+    if (fd === null) throw new Error('无法创建私有提权脚本');
+    try {
+      fsp.writeFileSync(fd, content);
+    } finally {
+      fsp.closeSync(fd);
+    }
+    return scriptPath;
+  }
+
+  private pruneFallbackScript(previous: string | null, current: string): void {
+    if (!previous || previous === current) return;
+    try {
+      require('fs').unlinkSync(previous);
+    } catch {
+      /* ignore */
+    }
+  }
+
   /** macOS root 看护脚本路径（osascript 以 root 执行它来托管 sing-box）。 */
   private getWrapperScriptPath(): string {
-    return path.join(getUserDataPath(), 'singbox-wrapper.sh');
+    return this.wrapperScriptPathFallback ?? path.join(getUserDataPath(), 'singbox-wrapper.sh');
   }
 
   /**
@@ -4594,12 +4659,17 @@ for i in $(seq 1 10); do kill -0 "$SBPID" 2>/dev/null || break; sleep 0.5; done
 kill -9 "$SBPID" 2>/dev/null
 rm -f "$STOPFLAG"
 `;
-    require('fs').writeFileSync(this.getWrapperScriptPath(), script, { mode: 0o755 });
+    const scriptPath = this.writeFallbackPrivilegedScript('singbox-wrapper', script, 0o700, '.sh');
+    this.pruneFallbackScript(this.wrapperScriptPathFallback, scriptPath);
+    this.wrapperScriptPathFallback = scriptPath;
   }
 
   /** Windows 提权看护脚本路径（UAC 提权的 PowerShell 以 -File 执行它来托管 sing-box）。 */
   private getWindowsWatchdogScriptPath(): string {
-    return path.join(getUserDataPath(), 'shadowvpn-win-watchdog.ps1');
+    return (
+      this.windowsWatchdogScriptPathFallback ??
+      path.join(getUserDataPath(), 'shadowvpn-win-watchdog.ps1')
+    );
   }
 
   /**
@@ -4620,7 +4690,14 @@ rm -f "$STOPFLAG"
     }
     // 脚本正文走 PlatformPrivilegeService 的导出纯函数（唯一真值），此处只负责落盘——两份脚本文本
     // 各自维护必然漂移（参数链与 param 数量对不上 → 兜底路径在隐藏窗口里挂起）。
-    require('fs').writeFileSync(this.getWindowsWatchdogScriptPath(), windowsWatchdogScriptText());
+    const scriptPath = this.writeFallbackPrivilegedScript(
+      'shadowvpn-win-watchdog',
+      windowsWatchdogScriptText(),
+      0o600,
+      '.ps1'
+    );
+    this.pruneFallbackScript(this.windowsWatchdogScriptPathFallback, scriptPath);
+    this.windowsWatchdogScriptPathFallback = scriptPath;
   }
 
   /** 停止收尾：删 PID 文件 + 资源清理 + 通知前端。 */
@@ -5412,8 +5489,8 @@ rm -f "$STOPFLAG"
             command = built.command;
             args = built.args;
           } else {
-            const wrapper = this.getWrapperScriptPath();
             this.writeWrapperScript();
+            const wrapper = this.getWrapperScriptPath();
             command = '/usr/bin/osascript';
             args = [
               '-e',
@@ -7056,8 +7133,16 @@ rm -f "$STOPFLAG"
 
     this.clearingSystemProxy = true;
     try {
-      const status = await mgr.getProxyStatus().catch(() => null);
+      const status = await mgr.getProxyStatus().catch((e) => {
+        this.logToManager(
+          'warn',
+          `读取系统代理状态失败，保留 marker 待下次终态重试: ${e instanceof Error ? e.message : String(e)}`
+        );
+        return null;
+      });
       if (!owned()) return;
+      // 读取失败（null）≠ 当前代理非本应用：不可据此清 marker，否则代理仍指向死端口却失去后续恢复依据。
+      if (!status) return;
       // 精确 host:port 匹配（http/https 对 ourHostPort，socks 对 marker 的 socks 端口）：
       // 同在本机但不同端口的用户代理（Clash/Stash 等）绝不能被当成我们的而强关。
       const stillOurs = isSystemProxyOwnedByMarker(status, marker);
@@ -8123,11 +8208,15 @@ rm -f "$STOPFLAG"
    */
   private handleTailscaleStatus(endpoints: TailscaleEndpointStatus[]): void {
     const selectedId = this.currentConfig?.selectedServerId;
+    const idToTag = this.currentIdToTagMap;
     let selectedRunning = false;
     for (const ep of endpoints) {
-      const server = this.currentConfig?.servers.find(
-        (s) => s.protocol?.toLowerCase() === 'tailscale' && s.name === ep.endpointTag
-      );
+      const server = this.currentConfig?.servers.find((s) => {
+        if (s.protocol?.toLowerCase() !== 'tailscale') return false;
+        // endpoint tag 取 buildIdToTagMap 去重后的 tag（撞名节点会带 " (n)" 后缀），不能只按原始 name 匹配。
+        const mapped = idToTag?.get(s.id);
+        return mapped !== undefined ? mapped === ep.endpointTag : s.name === ep.endpointTag;
+      });
       if (!server) continue;
       this.emitTailscaleStatus(server.id, ep); // 先更新 tailscaleStatusCache（下方 reconcile 读末帧）
       // item 1 事件驱动出口 re-probe：选中节点是账号制 TS 且其隧道 STATUS 翻 Running（DERP/peer 握手完成、路由已下发

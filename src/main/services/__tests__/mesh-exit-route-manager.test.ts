@@ -55,4 +55,37 @@ describe('MeshExitRouteManager — Windows 禁 System：本管理器 no-op', () 
     await expect(mgr.clear()).resolves.toBeUndefined();
     expect(helper.routeDel).not.toHaveBeenCalled();
   });
+
+  it('linux：装路由期间 clear() → 补删刚装上的路由，不保留 installed', async () => {
+    setPlatform('linux');
+    const calls: string[][] = [];
+    let releaseRuleAdd!: () => void;
+    const ruleAddGate = new Promise<void>((resolve) => {
+      releaseRuleAdd = resolve;
+    });
+    mockExecFile.mockImplementation(
+      (
+        file: string,
+        args: string[],
+        cb: (e: Error | null, r?: { stdout: string; stderr: string }) => void
+      ) => {
+        calls.push([file, ...args]);
+        if (args[0] === 'rule' && args[1] === 'add') {
+          ruleAddGate.then(() => cb(null, { stdout: '', stderr: '' }));
+          return;
+        }
+        cb(null, { stdout: '', stderr: '' });
+      }
+    );
+    const mgr = newMgr(mockHelper());
+    const reconcileP = mgr.reconcile(tsExitConfig, false);
+    await new Promise((resolve) => setImmediate(resolve));
+    const clearP = mgr.clear();
+    releaseRuleAdd();
+    await Promise.all([reconcileP, clearP]);
+
+    expect(calls.some((c) => c[0] === 'ip' && c.includes('del') && c.includes('0.0.0.0/0'))).toBe(
+      true
+    );
+  });
 });

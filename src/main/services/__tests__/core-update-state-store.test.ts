@@ -29,6 +29,12 @@ describe('CoreUpdateStateStore — autoState', () => {
     expect(store.loadAutoState()).toEqual({});
   });
 
+  it('非对象 JSON（数组）→ 失败安全空对象', () => {
+    const { store, dir } = makeStore();
+    fs.writeFileSync(path.join(dir, 'core-update-state.json'), '[]', 'utf-8');
+    expect(store.loadAutoState()).toEqual({});
+  });
+
   it('原子写：成功后无 .tmp 残留', () => {
     const { store, dir } = makeStore();
     store.saveAutoState({ lastCheckAt: 1 });

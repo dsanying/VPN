@@ -184,7 +184,13 @@ export class IpInfoService {
     this.probeGeneration++;
     // 清 proxyBlocked：切节点/重连=一次全新探测的开端（尚未直判无效），保留上一节点的 blocked 会让状态栏在探测窗口
     // 内误显陈旧「出口无效」（invalid 优先级高于 detecting）。真正是否无效由随后的探测入口 gate 重判。
-    this.snapshot = { ...this.snapshot, proxy: null, loading: true, proxyBlocked: undefined };
+    this.snapshot = {
+      ...this.snapshot,
+      proxy: null,
+      loading: true,
+      error: undefined,
+      proxyBlocked: undefined,
+    };
     this.onUpdate(this.getSnapshot());
   }
 
@@ -322,12 +328,18 @@ export class IpInfoService {
         proxy: null,
         updatedAt: Date.now(),
         loading: false,
+        error: undefined,
         proxyBlocked: undefined,
       };
       this.onUpdate(this.getSnapshot());
       return;
     }
-    this.snapshot = { ...this.snapshot, loading: true, proxyBlocked: undefined };
+    this.snapshot = {
+      ...this.snapshot,
+      loading: true,
+      error: undefined,
+      proxyBlocked: undefined,
+    };
     this.onUpdate(this.getSnapshot());
     const p = await this.withRetry(
       () => this.queryViaProxy(ports.proxy),
@@ -339,21 +351,23 @@ export class IpInfoService {
     // Z2：在途期间被超代 → 让位、不写快照（避免陈旧 fetch_failed 覆盖/闪现；末代任务负责显示，pairing 保证其存在）。
     if (gen !== undefined && gen !== this.probeGeneration) return;
     // 探测中出口变无效（lateBlock）→ 落 proxyBlocked 而非 error（区分「出口无效不该探」与「探测失败」两种终态语义）。
+    // Even a successful in-flight probe must not overwrite a newer invalid-exit flip.
     const lateBlock = this.getProxyExitBlock?.() ?? null;
+    const accepted = lateBlock ? null : p;
     this.snapshot = {
       ...this.snapshot,
       // 切节点专用路径：探测失败清旧值(null)而非保留——旧值是【上一个节点】的出口，切节点后保留即误导
       //（如切到没真出网的 TS 节点仍显旧节点 IP）。重试耗尽仍失败 = 新出口确无 → 显「暂不可用」才正确。
-      proxy: p ?? null,
+      proxy: accepted ?? null,
       updatedAt: Date.now(),
       loading: false,
-      error: p ? undefined : lateBlock ? undefined : 'fetch_failed',
-      proxyBlocked: p ? undefined : (lateBlock ?? undefined),
+      error: lateBlock ? undefined : accepted ? undefined : 'fetch_failed',
+      proxyBlocked: lateBlock ?? undefined,
     };
     this.onUpdate(this.getSnapshot());
     // 探测成功（proxy 出口有值）→ fire-and-forget 触发出口伴测更新节点延迟。切节点/首连(postConnect)均 manual=false。
-    // 放 onUpdate 之后保「IP 先显、延迟后到」；lateBlock/失败分支 p==null → 不触发。
-    if (p) this.onProxyProbeSuccess?.({ manual: false });
+    // 放 onUpdate 之后保「IP 先显、延迟后到」；lateBlock/失败分支 accepted==null → 不触发。
+    if (accepted) this.onProxyProbeSuccess?.({ manual: false });
   }
 
   private async doRefresh(visible = false): Promise<void> {
@@ -369,7 +383,7 @@ export class IpInfoService {
         ? { ...this.snapshot, proxy: null, proxyBlocked: this.getProxyExitBlock?.() ?? undefined }
         : { ...this.snapshot, direct: null };
     }
-    this.snapshot = { ...this.snapshot, loading: true };
+    this.snapshot = { ...this.snapshot, loading: true, error: undefined };
     this.onUpdate(this.getSnapshot());
 
     const ports = this.getProbePorts();
@@ -407,10 +421,17 @@ export class IpInfoService {
       if (d) direct = d;
       if (block) {
         proxy = null; // 直判无效：不探、清旧值、落 blocked 终态（非 error，不误染降级）。
-        proxyBlocked = block;
+        proxyBlocked = this.getProxyExitBlock?.() ?? block;
       } else if (p) {
-        proxy = p;
-        proxyProbed = true;
+        // 并发出口失效翻转优先于在途成功结果，避免把旧出口重新显示为可用。
+        const late = this.getProxyExitBlock?.() ?? null;
+        if (late) {
+          proxy = null;
+          proxyBlocked = late;
+        } else {
+          proxy = p;
+          proxyProbed = true;
+        }
       } else {
         // 代理出口探测失败：区分 lateBlock（探测中 gate 由 null 转真）与真失败。lateBlock → 落 blocked 终态而非
         // error（对齐 doRefreshProxy），proxy 置 null（并发 markProxyBlocked 已清，写回捕获旧值会复活陈旧 IP）。

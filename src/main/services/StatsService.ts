@@ -334,6 +334,7 @@ export class StatsService {
     this.connMap.clear();
     this.connectionsLimited = false;
     this.connections = [];
+    this.snapshot.activeConnections = 0;
     this.connectionsStop = client.subscribeConnections(CONNECTIONS_INTERVAL_NS, (events) =>
       this.onConnectionEvents(events)
     );
@@ -344,6 +345,7 @@ export class StatsService {
     this.connMap.clear();
     this.connectionsLimited = false;
     this.connections = [];
+    this.snapshot.activeConnections = 0;
   }
 
   /**

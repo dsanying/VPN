@@ -15,7 +15,7 @@ export function registerUnlockHandlers(unlockService: UnlockDetectionService): v
   registerIpcHandler<{ force?: boolean } | undefined, UnlockSnapshot>(
     IPC_CHANNELS.UNLOCK_RUN,
     async (_event: IpcMainInvokeEvent, args?: { force?: boolean }) =>
-      unlockService.run(args?.force ?? false)
+      unlockService.run(args?.force === true)
   );
 
   registerIpcHandler<undefined, UnlockSnapshot | null>(

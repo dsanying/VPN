@@ -42,7 +42,7 @@ export function registerConfigChangeListener(deps: ConfigChangeDeps): void {
     applyLanguageFromConfig,
   } = deps;
 
-  mainEventEmitter.on(MAIN_EVENTS.CONFIG_CHANGED, async (changedConfig?: UserConfig) => {
+  const applyConfigChange = async (changedConfig?: UserConfig): Promise<void> => {
     const proxyManager = getProxyManager();
     const autoSwitchService = getAutoSwitchService();
     // 语言热同步：据最新 config.language（configManager 缓存）重设主进程 i18n，必须在下方 updateTrayMenuState
@@ -85,5 +85,12 @@ export function registerConfigChangeListener(deps: ConfigChangeDeps): void {
         autoSwitchService.disable();
       }
     }
+  };
+
+  mainEventEmitter.on(MAIN_EVENTS.CONFIG_CHANGED, (changedConfig?: UserConfig) => {
+    void applyConfigChange(changedConfig).catch((error) => {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      logManager.addLog('error', `Failed to apply configuration change: ${errorMessage}`, 'Main');
+    });
   });
 }

@@ -15,10 +15,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import { rmSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // 与 .github/workflows/release.yml 的工件名同一份契约：native-* 由对应验收 job 上传，
 // evidence-windows 由 release(win) 腿的 Upload native evidence 步骤上传。
@@ -30,23 +30,37 @@ const EVIDENCE_ARTIFACTS = [
   'native-android',
 ];
 
-const runId = process.argv[2];
-if (!runId || !/^\d+$/.test(runId)) {
-  console.error('用法: node scripts/download-native-evidence.mjs <run-id> [dest]');
-  process.exit(1);
+/** Destinations are cleared recursively; never allow deleting outside the project tree. */
+export function resolveDestination(root, value) {
+  const base = resolve(root);
+  const dest = resolve(base, value ?? 'artifacts');
+  if (dest === base || !dest.startsWith(base + sep)) {
+    throw new Error('Evidence destination must stay inside the project directory');
+  }
+  return dest;
 }
-const dest = join(ROOT, process.argv[3] ?? 'artifacts');
 
-rmSync(dest, { recursive: true, force: true });
-mkdirSync(dest, { recursive: true });
-
-const args = ['run', 'download', runId, '-D', dest];
-for (const name of EVIDENCE_ARTIFACTS) args.push('-n', name);
-execFileSync('gh', args, { stdio: 'inherit', cwd: ROOT });
-
-execFileSync(process.execPath, [join(ROOT, 'scripts/collect-client-evidence.mjs'), dest], {
-  stdio: 'inherit',
-  cwd: ROOT,
-});
-console.log('证据归集完成 →', join(dest, 'client-platform-evidence.json'));
-console.log('下一步: npm run release:tag');
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    const runId = process.argv[2];
+    if (!runId || !/^\d+$/.test(runId)) {
+      console.error('用法: node scripts/download-native-evidence.mjs <run-id> [dest]');
+      process.exit(1);
+    }
+    const dest = resolveDestination(ROOT, process.argv[3]);
+    rmSync(dest, { recursive: true, force: true });
+    mkdirSync(dest, { recursive: true });
+    const args = ['run', 'download', runId, '-D', dest];
+    for (const name of EVIDENCE_ARTIFACTS) args.push('-n', name);
+    execFileSync('gh', args, { stdio: 'inherit', cwd: ROOT });
+    execFileSync(process.execPath, [resolve(ROOT, 'scripts/collect-client-evidence.mjs'), dest], {
+      stdio: 'inherit',
+      cwd: ROOT,
+    });
+    console.log('证据归集完成 →', resolve(dest, 'client-platform-evidence.json'));
+    console.log('下一步: npm run release:tag');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

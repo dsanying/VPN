@@ -223,6 +223,26 @@ it('applying prepared proxy changes does not turn a failed check into an applied
   });
 });
 
+it('a failed artifact task does not poison the next queued artifact task', async () => {
+  const deps = fixture();
+  const internals = deps.service as unknown as {
+    artifacts: (task: () => Promise<void>) => Promise<void>;
+  };
+  let rejectFirst!: (error: Error) => void;
+  const first = internals.artifacts(
+    () =>
+      new Promise<void>((_resolve, reject) => {
+        rejectFirst = reject;
+      })
+  );
+  const secondTask = jest.fn(async () => {});
+  const second = internals.artifacts(secondTask);
+  rejectFirst(new Error('boom'));
+  await expect(first).rejects.toThrow('boom');
+  await second;
+  expect(secondTask).toHaveBeenCalledTimes(1);
+});
+
 it('subscription lane overlaps artifact work, artifacts remain serial, measurements run only after all sources settle', async () => {
   const deps = fixture();
   const order: string[] = [];

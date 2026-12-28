@@ -153,6 +153,34 @@ describe('fetchUnlock', () => {
     expect(r.redirectChain).toEqual([{ status: 302, location: 'https://x/r1' }]);
   });
 
+  it('timeout reason survives a synchronous abort error and header failures resolve', async () => {
+    jest.useFakeTimers();
+    try {
+      const req = new FakeReq();
+      const abort = req.abort.bind(req);
+      req.abort = () => {
+        abort();
+        req.emit('error', new Error('net::ERR_ABORTED'));
+      };
+      mockRequest.mockReturnValue(req);
+      const p = fetchUnlock(sess, { url: 'https://x/' });
+      jest.advanceTimersByTime(REQ_TIMEOUT_MS);
+      const r = await p;
+      expect(r).toMatchObject({ status: 0, error: 'timeout' });
+    } finally {
+      jest.useRealTimers();
+    }
+    const bad = new FakeReq();
+    bad.setHeader = () => {
+      throw new Error('invalid header');
+    };
+    mockRequest.mockReturnValue(bad);
+    await expect(fetchUnlock(sess, { url: 'https://x/' })).resolves.toMatchObject({
+      status: 0,
+      error: 'invalid header',
+    });
+  });
+
   it('request error → status:0 + error 收口', async () => {
     const req = new FakeReq();
     mockRequest.mockReturnValue(req);

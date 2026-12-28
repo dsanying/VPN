@@ -159,6 +159,84 @@ describe('validateConfig sanitize（坏值剔除，防整配置回落默认丢�
   });
 });
 
+describe('corrupt config and migration write failures preserve real data', () => {
+  it('mutateConfig refuses to overwrite an existing corrupt config with defaults', async () => {
+    const p = path.join(TMP, `corrupt-${Date.now()}.json`);
+    const original = '{ broken json';
+    fs.writeFileSync(p, original);
+    const cm = new ConfigManager(p);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await expect(cm.mutateConfig((cfg) => void (cfg.uiTheme = 'dark'))).rejects.toThrow();
+      expect(fs.readFileSync(p, 'utf-8')).toBe(original);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('loadConfig keeps valid in-memory config when migration persistence fails', async () => {
+    const p = path.join(TMP, `migration-write-${Date.now()}.json`);
+    const onDisk = makeConfig({
+      servers: [goodServer({ id: 'keep-me' })] as any,
+      selectedServerId: 'keep-me',
+      clashApiSecret: 'deadbeef',
+      autoCheckUpdate: true,
+      tunStackMigrated: true,
+      tunMtuMigrated: true,
+      dnsConfig: { nodeResolverMigrated: true },
+    } as any);
+    fs.writeFileSync(p, JSON.stringify(onDisk, null, 2));
+    const cm = new ConfigManager(p);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      jest
+        .spyOn(cm as unknown as { doSaveConfig: (c: UserConfig) => Promise<void> }, 'doSaveConfig')
+        .mockRejectedValue(new Error('disk full'));
+      const loaded = await cm.loadConfig();
+      expect(loaded.servers.map((s) => s.id)).toEqual(['keep-me']);
+      expect(loaded).not.toHaveProperty('autoCheckUpdate');
+      expect(loaded.proxyModeType).toBe('tun');
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('malformed retired entries do not force a fallback to default config', async () => {
+    const p = path.join(TMP, `malformed-retired-${Date.now()}.json`);
+    const onDisk = makeConfig({
+      servers: [goodServer({ id: 'keep-me' })] as any,
+      selectedServerId: 'keep-me',
+      clashApiSecret: 'deadbeef',
+      tunStackMigrated: true,
+      tunMtuMigrated: true,
+      dnsConfig: { nodeResolverMigrated: true },
+      customRules: [
+        null,
+        { id: 'valid', type: 'domain', values: ['example.com'], action: 'proxy', enabled: true },
+      ],
+      customAppPresets: [null],
+      appRules: [null],
+      subscriptions: [null],
+    } as any);
+    fs.writeFileSync(p, JSON.stringify(onDisk, null, 2));
+    const cm = new ConfigManager(p);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const loaded = await cm.loadConfig();
+      expect(loaded.servers.map((s) => s.id)).toEqual(['keep-me']);
+      expect(loaded.customRules.map((r) => r.id)).toEqual(['valid']);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+});
+
 describe('set() 未加载守卫（不以默认配置覆盖磁盘真实配置）', () => {
   it('currentConfig===null 时 set() 先 loadConfig 加载磁盘真实配置再改单键，servers 不被清空', async () => {
     const p = path.join(TMP, `set-guard-${Date.now()}.json`);

@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,6 +17,69 @@ import (
 	"testing"
 	"time"
 )
+
+func TestInstallCoreRejectsNonRegularEntries(t *testing.T) {
+	oldCore, oldPins := coreDir, corePins
+	defer func() { coreDir, corePins = oldCore, oldPins }()
+	coreDir = t.TempDir()
+
+	data := []byte("fictional-core")
+	src := t.TempDir()
+	if err := os.WriteFile(filepath.Join(src, "sing-box"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(src, "libcronet.so")); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	digest := hex.EncodeToString(sum[:])
+	pinsFile := filepath.Join(t.TempDir(), "pins.json")
+	if err := os.WriteFile(pinsFile, []byte(`{"sing-box":["`+digest+`"],"mihomo":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	corePins, err = helperrpc.LoadCorePins(pinsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response := installCore(src, digest); !strings.HasPrefix(response, "ERR ") {
+		t.Fatalf("symlink entry accepted: %s", response)
+	}
+	if _, err := os.Stat(filepath.Join(coreDir, "sing-box")); !os.IsNotExist(err) {
+		t.Fatal("unsafe source directory partially installed")
+	}
+
+	fifoDir := t.TempDir()
+	if err := syscall.Mkfifo(filepath.Join(fifoDir, "sing-box"), 0o600); err != nil {
+		t.Skipf("mkfifo unavailable: %v", err)
+	}
+	if response := installCore(fifoDir, digest); !strings.HasPrefix(response, "ERR ") {
+		t.Fatalf("fifo core accepted: %s", response)
+	}
+}
+
+func TestParseProcStartTime(t *testing.T) {
+	// comm contains spaces and parentheses; field 22 is after state/ppid/... (index 19 after ')').
+	stat := "1234 (sing box (test)) S 1 1234 1234 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 987654 0 0"
+	if got := parseProcStartTime(stat); got != "987654" {
+		t.Fatalf("parseProcStartTime = %q, want 987654", got)
+	}
+	for _, bad := range []string{"", "no parentheses", "1 (x) S 1", "1 (x) S " + strings.Repeat("0 ", 18) + "abc"} {
+		if got := parseProcStartTime(bad); got != "" {
+			t.Fatalf("parseProcStartTime(%q) = %q, want empty", bad, got)
+		}
+	}
+	if got := procStartTime(os.Getpid()); got == "" {
+		t.Fatal("procStartTime(self) returned empty")
+	}
+	if got := procStartTime(-1); got != "" {
+		t.Fatalf("procStartTime(-1) = %q", got)
+	}
+}
 
 // isAuthorized：授权 uid 列表解析 + root 恒授权 + 缺文件失败安全。
 func TestIsAuthorized(t *testing.T) {

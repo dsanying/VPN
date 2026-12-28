@@ -49,7 +49,7 @@ export class CoreUpdateStateStore {
       const p = this.getAutoStatePath();
       if (!fs.existsSync(p)) return {};
       const d = JSON.parse(fs.readFileSync(p, 'utf-8'));
-      return d && typeof d === 'object' ? (d as CoreAutoUpdateState) : {};
+      return d && typeof d === 'object' && !Array.isArray(d) ? (d as CoreAutoUpdateState) : {};
     } catch {
       return {};
     }
@@ -77,7 +77,9 @@ export class CoreUpdateStateStore {
       const p = this.getKnownBadPath();
       if (!fs.existsSync(p)) return [];
       const d = JSON.parse(fs.readFileSync(p, 'utf-8'));
-      return Array.isArray(d?.versions) ? d.versions : [];
+      return Array.isArray(d?.versions)
+        ? d.versions.filter((version: unknown): version is string => typeof version === 'string')
+        : [];
     } catch {
       return [];
     }

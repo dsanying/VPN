@@ -89,6 +89,31 @@ it('invalid backup structures are rejected without modifying saved configuration
     expect(await repo.read()).toEqual(before);
   }
 });
+it('legacy backups without an exported platform keep process rules enabled on the same platform', async () => {
+  const { service, host, repo } = fixture();
+  host.importDocument.mockResolvedValue({
+    canceled: false,
+    content: JSON.stringify({
+      servers: [],
+      customRules: [
+        {
+          id: 'legacy-process',
+          type: 'processPathRegex',
+          values: ['^/Applications/Fictional.app/'],
+          action: 'direct',
+          enabled: true,
+        },
+      ],
+    }),
+  });
+  const picked = await service.pick();
+  const result = await service.apply(picked.filePath, ['customRules']);
+  expect(result.info.crossPlatformDisabledRules).toBeUndefined();
+  expect((await service.info()).ruleCount).toBe(1);
+  expect(result.skipped).toBeUndefined();
+  expect(result.success).toBe(true);
+  expect((await repo.read()).customRules[0].enabled).toBe(true);
+});
 it('legacy format remains readable; application regex rules are disabled across platforms only', () => {
   expect(parseBackupContent('{"servers":[]}')).toEqual({ config: { servers: [] } });
   const config = createDefaultConfig('fictional');

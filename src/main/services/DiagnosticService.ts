@@ -100,10 +100,17 @@ export class DiagnosticService {
       try {
         const len = stat.size - start;
         const buf = Buffer.alloc(len);
-        await fd.read(buf, 0, len, start);
-        const text = buf.toString('utf-8');
-        // 截断导致首行半截 → 丢弃首个不完整行，保持可读
-        return start > 0 ? text.slice(text.indexOf('\n') + 1) : text;
+        let offset = 0;
+        while (offset < len) {
+          const { bytesRead } = await fd.read(buf, offset, len - offset, start + offset);
+          if (bytesRead <= 0) break;
+          offset += bytesRead;
+        }
+        const text = buf.subarray(0, offset).toString('utf-8');
+        if (start === 0) return text;
+        // 截断导致首行半截 → 丢弃首个不完整行，保持可读；没有换行说明整个窗口都在同一行，直接丢弃。
+        const newline = text.indexOf('\n');
+        return newline >= 0 ? text.slice(newline + 1) : '';
       } finally {
         await fd.close();
       }

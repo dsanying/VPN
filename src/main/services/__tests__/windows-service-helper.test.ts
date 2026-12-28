@@ -7,6 +7,9 @@
  */
 import { WindowsServiceHelper } from '../WindowsServiceHelper';
 import { system32 } from '../../utils/win-system32';
+import { withPlatformAsync } from './platform-test-utils';
+
+afterEach(() => jest.restoreAllMocks());
 
 // 「非 Windows 安全降级」只在非 Windows 宿主可测：helper 直接读 process.platform（无注入点），
 // 在 Windows CI runner（win32）上该降级路径不可达 → 跳过；其逻辑由 macOS/Linux runner 覆盖。
@@ -40,6 +43,30 @@ describe('WindowsServiceHelper', () => {
       expect(u.success).toBe(false);
       expect(u.error).toContain('Windows');
     });
+  });
+
+  it('reports needsRepair when the installed service still points at another core path', async () => {
+    const { resourceManager } = require('../ResourceManager');
+    jest.spyOn(resourceManager, 'getSingBoxPath').mockReturnValue('C:\\new\\sing-box.exe');
+    const helper = new WindowsServiceHelper();
+    const internals = helper as unknown as {
+      queryService: () => Promise<{ exists: boolean; running: boolean }>;
+      queryServiceBinaryPath: () => Promise<string | null>;
+      sendCommand: (rest: string[], timeoutMs: number) => Promise<string>;
+      token: () => string;
+      capabilities: string[];
+    };
+    jest.spyOn(internals, 'queryService').mockResolvedValue({ exists: true, running: true });
+    jest
+      .spyOn(internals, 'queryServiceBinaryPath')
+      .mockResolvedValue('"C:\\ShadowVPN\\helper.exe" --singbox "C:\\old\\sing-box.exe"');
+    jest.spyOn(internals, 'sendCommand').mockResolvedValue('OK pong uid=0 v0.1.0');
+    jest.spyOn(internals, 'token').mockReturnValue('token');
+    internals.capabilities = ['start'];
+    const status = await withPlatformAsync('win32', () => helper.getStatus());
+    expect(status.ready).toBe(true);
+    expect(status.pathMismatch).toBe(true);
+    expect(status.needsRepair).toBe(true);
   });
 
   describe('提权脚本生成', () => {

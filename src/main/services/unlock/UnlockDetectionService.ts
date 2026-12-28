@@ -186,10 +186,7 @@ export class UnlockDetectionService {
     // 唤醒就绪门退避 sleep：epoch 已变，wake 后本轮即放弃（不提交），同时清定时器防悬挂。
     this.readinessAbort?.();
     // R1/R2：切节点/停代理 → 放弃待触发的 partial-timeout 补测（其针对旧出口，新一轮会重跑）。
-    if (this.recheckTimer) {
-      clearTimeout(this.recheckTimer);
-      this.recheckTimer = null;
-    }
+    this.clearRecheckTimer();
     this.cache.clear();
     this.lastSnapshot = null;
     this.lastRunAt = 0;
@@ -236,6 +233,8 @@ export class UnlockDetectionService {
 
   /** 启动一轮新 doRun 并登记为在飞（记录其 epoch）；settle 后若仍是当前在飞则清空。 */
   private launchRun(force: boolean): Promise<UnlockSnapshot> {
+    // A new full round supersedes any pending warm recheck from the previous partial result.
+    this.clearRecheckTimer();
     const startEpoch = this.epoch;
     const task = this.doRun(force, startEpoch);
     this.inflight = task;
@@ -255,6 +254,7 @@ export class UnlockDetectionService {
 
   /** 在飞任务已被作废：链在其后重跑一轮（保持对端单飞，不并发发起第二轮传输）。 */
   private chainRun(force: boolean): Promise<UnlockSnapshot> {
+    this.clearRecheckTimer();
     const prev = this.inflight as Promise<UnlockSnapshot>;
     const startEpoch = this.epoch;
     const task = prev.then(() => this.doRun(force, startEpoch));
@@ -477,16 +477,16 @@ export class UnlockDetectionService {
   private async doDirectRun(force: boolean, startEpoch: number): Promise<UnlockSnapshot> {
     if (startEpoch !== this.epoch)
       return this.getSnapshot() ?? { results: {}, checkedAt: null, egress: null };
+    const route = this.deps.getRoutingPort && this.deps.isRunning() ? 'routed' : 'direct';
     if (
       !force &&
-      this.lastSnapshot?.route ===
-        (this.deps.getRoutingPort && this.deps.isRunning() ? 'routed' : 'direct') &&
+      this.lastSnapshot?.route === route &&
       this.lastSnapshot.checkedAt &&
       observationIsFresh(this.lastSnapshot.checkedAt, this.now())
     ) {
       return this.getSnapshot() as UnlockSnapshot;
     }
-    const fetch = await this.ensureFetch(!(this.deps.getRoutingPort && this.deps.isRunning()));
+    const fetch = await this.ensureFetch(route === 'direct');
     if (startEpoch !== this.epoch)
       return this.getSnapshot() ?? { results: {}, checkedAt: null, egress: null };
     const deadline = this.now() + TOTAL_DETECTION_BUDGET_MS;
@@ -504,7 +504,7 @@ export class UnlockDetectionService {
     );
     return this.commit(
       {
-        route: this.deps.getRoutingPort && this.deps.isRunning() ? 'routed' : 'direct',
+        route,
         results,
         checkedAt: this.now(),
         egress: null,
@@ -519,8 +519,15 @@ export class UnlockDetectionService {
    * 排干）单发重打 timeout 服务，替代 settle-retry 在 slow-timeout 下不可达的缺口。注册 inflight（run() 单飞 join、W1
    * whenIdle 可见）。单发不循环——补测轮仍 timeout 则由共享六小时周期到期后自然重检兜底。
    */
+  private clearRecheckTimer(): void {
+    if (this.recheckTimer) {
+      clearTimeout(this.recheckTimer);
+      this.recheckTimer = null;
+    }
+  }
+
   private scheduleRecheck(ids: ServiceId[], egress: UnlockEgress, startEpoch: number): void {
-    if (this.recheckTimer) clearTimeout(this.recheckTimer);
+    this.clearRecheckTimer();
     this.recheckTimer = setTimeout(() => {
       this.recheckTimer = null;
       if (startEpoch !== this.epoch || this.inflight) return; // 已失效 / 新一轮在跑 → 放弃

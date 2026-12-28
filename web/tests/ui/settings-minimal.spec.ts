@@ -33,10 +33,13 @@ test('助手未就绪可修复，只有显式点击才请求系统安装',async(
  await page.goto('/#/settings');
  await expect(page.getByRole('button',{name:'修复',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>(window as any).desktopTest.calls.filter((c:any)=>c.channel==='helper:install').length)).toBe(0);
+ const beforeInstall = await page.evaluate(()=>(window as any).desktopTest.calls.length);
  await page.getByRole('button',{name:'修复',exact:true}).click();
  await expect(page.getByText('已就绪',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'修复',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>(window as any).desktopTest.calls.filter((c:any)=>c.channel==='helper:install').length)).toBe(1);
+ const afterInstall = await page.evaluate((offset)=>(window as any).desktopTest.calls.slice(offset).map((c:any)=>c.channel), beforeInstall);
+ expect(afterInstall).toContain('config:get');
  await mock.expectNoUnexpectedRequests();
 });
 

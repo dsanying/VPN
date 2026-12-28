@@ -265,10 +265,33 @@ export class LinuxServiceHelper implements IPrivilegedHelper {
     const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
     const bundledCore = resourceManager.getBundledSingBoxPath(); // 受管核种子源（随包核）
 
-    const result = await this.runPkexecScript(
-      'shadowvpn-linux-helper-install.sh',
-      this.buildInstallScript(srcBinary, uid, bundledCore)
-    );
+    let result: { success: boolean; error?: string };
+    let pinsTmp: string | null = null;
+    try {
+      pinsTmp = path.join(
+        os.tmpdir(),
+        `shadowvpn-core-pins-${randomBytes(6).toString('hex')}.json`
+      );
+      fs.writeFileSync(pinsTmp, corePinsJson(CORE_DIR), { mode: 0o600, flag: 'wx' });
+      result = await this.runPkexecScript(
+        'shadowvpn-linux-helper-install.sh',
+        this.buildInstallScript(srcBinary, uid, bundledCore, pinsTmp)
+      );
+    } catch (e) {
+      return {
+        success: false,
+        error: e instanceof Error ? e.message : String(e),
+        status: await this.getStatus(),
+      };
+    } finally {
+      if (pinsTmp) {
+        try {
+          fs.unlinkSync(pinsTmp);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
     if (!result.success) {
       return { success: false, error: result.error, status: await this.getStatus() };
     }
@@ -332,23 +355,29 @@ WantedBy=multi-user.target
 `;
   }
 
-  private buildInstallScript(srcBinary: string, uid: number, bundledCore: string): string {
+  private buildInstallScript(
+    srcBinary: string,
+    uid: number,
+    bundledCore: string,
+    pinsTmp?: string
+  ): string {
     // 单脚本一次 pkexec：拷 helper 二进制 → 播种 root 受管核（仅当尚无核，重装/修复不覆盖已 install-core 更新的核）
     // → 授权 uid **合并追加**（不覆写：多用户各自装/修复不互相抹掉授权）→ 装 unit → daemon-reload → enable --now。
     // uid 已是数字，安全内插。libcronet 若随包（naive 出站需）随核一并播种。
     // pins 白名单（SecAudit H1）：install-core/install-mihomo 的写入授权锚点，装/修时用当前 app manifest 刷新。
     const bundledDir = path.dirname(bundledCore);
     const bundledCronet = path.join(bundledDir, 'libcronet.so');
-    const pinsTmp = path.join(
-      os.tmpdir(),
-      `shadowvpn-core-pins-${randomBytes(6).toString('hex')}.json`
-    );
-    fs.writeFileSync(pinsTmp, corePinsJson(CORE_DIR), { mode: 0o600, flag: 'wx' });
+    const pinsPath =
+      pinsTmp ??
+      path.join(os.tmpdir(), `shadowvpn-core-pins-${randomBytes(6).toString('hex')}.json`);
+    if (!pinsTmp) {
+      fs.writeFileSync(pinsPath, corePinsJson(CORE_DIR), { mode: 0o600, flag: 'wx' });
+    }
     return `#!/bin/sh
 set -e
-trap 'rm -f ${shq(pinsTmp)}' EXIT
+trap 'rm -f ${shq(pinsPath)}' EXIT
 install -D -o root -g root -m 0755 ${shq(srcBinary)} ${shq(HELPER_DEST)}
-install -D -o root -g root -m 0644 ${shq(pinsTmp)} ${shq(PINS_FILE)}
+install -D -o root -g root -m 0644 ${shq(pinsPath)} ${shq(PINS_FILE)}
 mkdir -p ${shq(CORE_DIR)}
 chown root:root ${shq(CORE_DIR)}
 chmod 0755 ${shq(CORE_DIR)}
@@ -391,14 +420,35 @@ echo shadowvpn-helper-uninstall-ok
   ): Promise<{ success: boolean; error?: string }> {
     return new Promise((resolve) => {
       let scriptPath: string;
+      let dir: string | null = null;
+      let fd: number | null = null;
+      const cleanup = () => {
+        if (fd !== null) {
+          try {
+            fs.closeSync(fd);
+          } catch {
+            /* ignore */
+          }
+          fd = null;
+        }
+        if (dir) {
+          try {
+            fs.rmSync(dir, { recursive: true, force: true });
+          } catch {
+            /* 忽略 */
+          }
+        }
+      };
       try {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shadowvpn-pkexec-'));
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shadowvpn-pkexec-'));
         fs.chmodSync(dir, 0o700);
         scriptPath = path.join(dir, name.replace(/[^A-Za-z0-9._-]/g, '_'));
-        const fd = fs.openSync(scriptPath, 'wx', 0o700); // O_EXCL：拒绝预置同名文件
+        fd = fs.openSync(scriptPath, 'wx', 0o700); // O_EXCL：拒绝预置同名文件
         fs.writeFileSync(fd, script);
         fs.closeSync(fd);
+        fd = null;
       } catch (e) {
+        cleanup();
         resolve({ success: false, error: e instanceof Error ? e.message : String(e) });
         return;
       }
@@ -408,11 +458,7 @@ echo shadowvpn-helper-uninstall-ok
         stderr += d.toString();
       });
       proc.on('exit', (code) => {
-        try {
-          fs.rmSync(path.dirname(scriptPath), { recursive: true, force: true });
-        } catch {
-          /* 忽略 */
-        }
+        cleanup();
         if (code === 0) resolve({ success: true });
         else if (code === 126)
           resolve({ success: false, error: '授权被取消或系统缺少 polkit 认证代理' });
@@ -420,6 +466,7 @@ echo shadowvpn-helper-uninstall-ok
         else resolve({ success: false, error: stderr.trim() || `pkexec 退出码 ${code}` });
       });
       proc.on('error', (err) => {
+        cleanup();
         resolve({ success: false, error: err.message });
       });
     });

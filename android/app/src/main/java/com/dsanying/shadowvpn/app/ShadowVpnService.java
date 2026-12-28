@@ -113,13 +113,16 @@ public final class ShadowVpnService extends VpnService implements PlatformInterf
     }
     private void stopExplicitly(String error) {
         try { journal.clear(); }
-        catch (Exception failure) { error = "无法清理 VPN 恢复记录"; }
+        catch (Exception failure) { if (error == null) error = "无法清理 VPN 恢复记录"; }
         finally { shutdown(error); }
     }
-    @Override public void onRevoke() { worker.execute(() -> stopExplicitly("系统已撤销 VPN 授权")); }
+    private void submitWorker(Runnable task) {
+        try { worker.execute(task); } catch (RejectedExecutionException ignored) { /* Service already destroyed. */ }
+    }
+    @Override public void onRevoke() { submitWorker(() -> stopExplicitly("系统已撤销 VPN 授权")); }
     @Override public void onDestroy() {
         // A system lifecycle teardown retains the committed record; explicit disconnect cleared it.
-        worker.execute(() -> {
+        submitWorker(() -> {
             try { shutdown(null); }
             finally {
                 try { if (store != null) store.close(); }
@@ -185,7 +188,7 @@ public final class ShadowVpnService extends VpnService implements PlatformInterf
     @Override public void startNeighborMonitor(NeighborUpdateListener listener) { platform.startNeighborMonitor(listener); }
     @Override public void closeNeighborMonitor(NeighborUpdateListener listener) { platform.closeNeighborMonitor(listener); }
     private UnsupportedOperationException unsupported() { return new UnsupportedOperationException("Android 应用沙箱不支持此系统能力"); }
-    @Override public void serviceStop() { worker.execute(() -> stopExplicitly(null)); }
+    @Override public void serviceStop() { submitWorker(() -> stopExplicitly(null)); }
     @Override public void serviceReload() throws Exception { if (core == null || config == null) throw new IllegalStateException("VPN 尚未启动"); core.startOrReloadService(config, new OverrideOptions()); }
     @Override public SystemProxyStatus getSystemProxyStatus() { SystemProxyStatus status = new SystemProxyStatus(); status.setAvailable(false); status.setEnabled(false); return status; }
     @Override public void setSystemProxyEnabled(boolean enabled) { throw unsupported(); }

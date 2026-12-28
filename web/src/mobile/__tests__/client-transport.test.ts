@@ -64,3 +64,24 @@ test('native failures pass through unchanged and closed transports reject new co
   await expect(f.transport.invoke('anything')).rejects.toThrow('closed');
   expect(() => f.transport.on('anything', () => undefined)).toThrow('closed');
 });
+test('off removes pending once listeners and failed native registration leaves no stale callback', () => {
+  const f = fixture();
+  const onceListener = jest.fn();
+  f.transport.once('event', onceListener);
+  f.transport.off('event', onceListener);
+  f.emit('event', 1);
+  expect(onceListener).not.toHaveBeenCalled();
+  const regular = jest.fn();
+  f.transport.on('event', regular);
+  f.emit('event', 2);
+  expect(regular).toHaveBeenCalledTimes(1);
+  const failing = jest.fn();
+  f.on.mockImplementationOnce(() => {
+    throw new Error('native listener rejected');
+  });
+  expect(() => f.transport.on('event', failing)).toThrow('native listener rejected');
+  f.transport.off('event', failing);
+  f.emit('event', 3);
+  expect(regular).toHaveBeenCalledTimes(2);
+  expect(failing).not.toHaveBeenCalled();
+});

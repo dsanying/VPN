@@ -101,10 +101,12 @@ export function registerProxyHandlers(
     }
   );
 
-  registerIpcHandler<UserConfig, void>(
+  registerIpcHandler<UserConfig | undefined, void>(
     IPC_CHANNELS.PROXY_RESTART,
-    async (_event: IpcMainInvokeEvent, config: UserConfig) => {
-      await proxyManager.restart(prepareAutomaticTakeover(config));
+    async (_event: IpcMainInvokeEvent) => {
+      // 与 PROXY_START / 便携层同口径：以盘上权威配置重启（客户端可不传参）。
+      const authoritative = prepareAutomaticTakeover(await configManager.loadConfig());
+      await proxyManager.restart(authoritative);
     }
   );
 

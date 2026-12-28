@@ -138,7 +138,7 @@ export function ApplicationPicker({ rule, onClose }: { rule?: Rule; onClose: () 
           aria-label={t('vpn.chooseApplication')}
           options={options}
           filterOption={(input, option) => {
-            const app = apps.find((a) => a.id === option?.value);
+            const app = resolve(String(option?.value ?? ''));
             return `${app?.name ?? ''} ${app?.path ?? ''}`
               .toLowerCase()
               .includes(input.toLowerCase());

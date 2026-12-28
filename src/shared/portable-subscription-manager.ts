@@ -66,9 +66,12 @@ export class PortableSubscriptionManager {
         const parser = new PortableSubscriptionParser(
           async (provider, signal) => (await this.fetch(provider, signal)).body
         );
-        const parsed = await parser.parseSubscriptionContent(response.body.trim(), 'preview', {
-          allowProviders: true,
-        });
+        const body = response.body.trim();
+        const parsed = await parser.parseSubscriptionContent(
+          unwrapNestedContainer(body) ?? body,
+          'preview',
+          { allowProviders: true }
+        );
         if (abort.signal.aborted) throw new DOMException('请求已取消', 'AbortError');
         const counts = new Map<string, number>();
         for (const node of parsed.servers)

@@ -1,6 +1,53 @@
 import { expect, test, registerExpectedConsoleReport } from './console-guard';
 import { installDesktopMock } from './desktop-mock';
 
+type DesktopTestWindow = Window & {
+  desktopTest: { emit: (channel: string, data: unknown) => void };
+};
+
+test('订阅探测进度只在真实开始后显示检测中，并在测量结果到达后结束', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
+  const mock = await installDesktopMock(page, {
+    fixtures: {
+      subscriptions: [{ id: 'probe', name: 'Probe', url: 'https://example.com/probe' }],
+    },
+  });
+  await page.goto('/#/nodes/groups');
+  const row = page.locator('tbody tr[data-row-key]').filter({ hasText: 'Probe' });
+  await expect(row).toBeVisible();
+  const emit = (channel: string, data: unknown) =>
+    page.evaluate(
+      ({ channel, data }) => {
+        (window as unknown as DesktopTestWindow).desktopTest.emit(channel, data);
+      },
+      { channel, data }
+    );
+  await emit('event:subscriptionProbeProgress', {
+    subscriptionId: 'probe',
+    url: 'https://example.com/probe',
+    probe: { status: 'failed' },
+  });
+  await expect(row).not.toContainText('检测中');
+  await expect(row).toContainText('连接失败');
+  const startedAt = Date.now();
+  await emit('event:subscriptionProbeProgress', {
+    subscriptionId: 'probe',
+    url: 'https://example.com/probe',
+    startedAt,
+  });
+  await expect(row).toContainText('检测中');
+  await emit('event:subscriptionMeasurements', {
+    probe: {
+      direct: { status: 'reachable', httpStatus: 200 },
+      current: { status: 'reachable', httpStatus: 200 },
+      checkedAt: new Date(startedAt).toISOString(),
+    },
+  });
+  await expect(row).not.toContainText('检测中');
+  await expect(row).toContainText('可访问 · HTTP 200');
+  await mock.expectNoUnexpectedRequests();
+});
+
 test('订阅链接经智能导入自动识别，无手动协议下拉', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
   const mock = await installDesktopMock(page);

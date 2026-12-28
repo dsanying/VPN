@@ -240,7 +240,7 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
               password: values.password,
               selections: values.selections,
             });
-            await useAppStore.getState().loadConfig();
+            await useAppStore.getState().reloadConfig();
             notifyActionSuccess('save');
             return true;
           }
@@ -249,7 +249,7 @@ export function NodeEditor({ node, onClose }: { node?: ServerConfig; onClose: ()
           if (!isServerComplete(draft)) throw new Error(t('vpn.validationRequired'));
           if (node) await api.server.update(draft);
           else await api.server.add(draft);
-          await useAppStore.getState().loadConfig();
+          await useAppStore.getState().reloadConfig();
           notifyActionSuccess('save');
           return true;
         } catch (e) {

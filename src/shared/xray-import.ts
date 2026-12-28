@@ -51,12 +51,16 @@ function applyStreamSettings(server: ServerConfig, ss: Record<string, unknown> |
   } else if (network === 'grpc') {
     server.network = 'grpc';
     const grpc = (ss.grpcSettings as Record<string, unknown>) || {};
-    server.grpcSettings = { serviceName: str(grpc.serviceName) || '' };
+    const grpcSettings: NonNullable<ServerConfig['grpcSettings']> = {
+      serviceName: str(grpc.serviceName) || '',
+    };
+    if (grpc.multiMode === true) grpcSettings.multiMode = true;
+    server.grpcSettings = grpcSettings;
   } else if (network === 'h2' || network === 'http') {
     server.network = 'http';
     const h2 = (ss.httpSettings as Record<string, unknown>) || {};
     const hostVal = h2.host;
-    server.httpSettings = {
+    const httpSettings: NonNullable<ServerConfig['httpSettings']> = {
       path: str(h2.path) || '/',
       host: Array.isArray(hostVal)
         ? (hostVal as string[])
@@ -64,6 +68,19 @@ function applyStreamSettings(server: ServerConfig, ss: Record<string, unknown> |
           ? [str(hostVal)!]
           : undefined,
     };
+    const method = str(h2.method);
+    if (method) httpSettings.method = method;
+    if (h2.headers && typeof h2.headers === 'object' && !Array.isArray(h2.headers)) {
+      const headers: Record<string, string[]> = {};
+      for (const [key, value] of Object.entries(h2.headers as Record<string, unknown>)) {
+        const values = (Array.isArray(value) ? value : [value])
+          .map(str)
+          .filter((item): item is string => item !== undefined);
+        if (values.length) headers[key] = values;
+      }
+      if (Object.keys(headers).length) httpSettings.headers = headers;
+    }
+    server.httpSettings = httpSettings;
   } else if (network === 'httpupgrade') {
     server.network = 'httpupgrade';
     const hu = (ss.httpupgradeSettings as Record<string, unknown>) || {};

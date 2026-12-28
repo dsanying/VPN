@@ -183,6 +183,18 @@ describe('review 回归：依赖字段随类 + selectedServerId 兜底 + 敏感�
     expect(mergeCategories(cur, bak, ['customRules']).config.customRuleSets).toEqual([]);
   });
 
+  it('ignores prototype-pollution keys in imported general settings', () => {
+    const cur = cfg({ proxyMode: 'smart' });
+    const backup = JSON.parse(
+      '{"__proto__":{"polluted":true},"constructor":{"x":1},"proxyMode":"global"}'
+    ) as Partial<UserConfig>;
+    const { config } = mergeCategories(cur, backup, ['generalSettings']);
+    expect(config.proxyMode).toBe('global');
+    expect((config as unknown as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(config)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it('L6 通用设置导出/导入排除敏感+临时字段（clashApiSecret/diagnosticCapture/builtinGeoMeta）', () => {
     const config = cfg({
       proxyMode: 'global',

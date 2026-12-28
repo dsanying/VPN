@@ -17,6 +17,7 @@ import { menuRoutes, type MenuEntry } from '@/routes';
 import { matchMenuChain, selectedMenuKey } from '@/routes/menuMatch';
 import { useThemeStore } from '@/store/useThemeStore';
 import { useUpdateStore } from '@/store/update-store';
+import { updateActionLabelKey } from '@/i18n/updateLabels';
 import { api } from '@/ipc';
 import { clientHost } from '@/config/client-host';
 import { notifyActionFailed } from '@/utils/feedback';
@@ -91,13 +92,7 @@ function Preferences({ compact, items = [] }: { compact?: boolean; items?: MenuP
         <SidebarMenu mode="inline" inlineCollapsed={compact} selectable={false} items={items} />
       ) : null}
       {pending.map((item) => {
-        const restartLabel = t(
-          item.restart === 'proxy'
-            ? 'vpn.restartProxyUpdate'
-            : clientHost().bundledCore
-              ? 'vpn.installSoftwareUpdate'
-              : 'vpn.restartSoftwareUpdate'
-        );
+        const restartLabel = t(updateActionLabelKey(item.restart, clientHost().bundledCore));
         return (
           <Tooltip key={item.restart} title={compact ? restartLabel : undefined}>
             <Button
@@ -160,6 +155,7 @@ export default function BasicLayout({
   const mobile = Grid.useBreakpoint().md === false;
   const [collapsed, setCollapsed] = useState(rememberedCollapse);
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  if (drawerPath !== null && drawerPath !== pathname) setDrawerPath(null);
   const open = drawerPath === pathname;
   const content = useRef<HTMLElement>(null);
   const chain = useMemo(() => matchMenuChain(menuEntries, pathname), [menuEntries, pathname]);

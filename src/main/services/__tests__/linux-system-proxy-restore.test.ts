@@ -127,6 +127,40 @@ describe('LinuxSystemProxy 跨平台一致性（R6 High/Medium）+ 注入收口�
     });
   });
 
+  describe('getProxyStatus / enableProxy 失败语义', () => {
+    it('getProxyStatus：gsettings 查询失败如实上抛（不伪装 enabled:false）', async () => {
+      execMock.mockImplementation((_cmd: string, cb: (e: Error) => void) =>
+        cb(new Error('dbus unavailable'))
+      );
+      const proxy = new LinuxSystemProxy();
+      await expect(proxy.getProxyStatus()).rejects.toThrow('dbus unavailable');
+    });
+
+    it('enableProxy：先写 marker 作 intent；失败回滚关闭并清 marker', async () => {
+      mockGsettingsGet([{ match: /mode$/, stdout: "'none'\n" }]);
+      const calls: string[][] = [];
+      let markerDuringEnable = false;
+      execFileMock.mockImplementation((file: string, args: string[], a3: unknown, a4?: unknown) => {
+        const cb = (typeof a3 === 'function' ? a3 : a4) as (
+          e: Error | null,
+          r?: { stdout: string; stderr: string }
+        ) => void;
+        calls.push([file, ...args]);
+        if (args.includes('ignore-hosts')) {
+          markerDuringEnable = fs.existsSync(MARKER_PATH);
+          cb(new Error('set failed'));
+          return;
+        }
+        cb(null, { stdout: '', stderr: '' });
+      });
+      const proxy = new LinuxSystemProxy();
+      await expect(proxy.enableProxy('127.0.0.1', 7890, 7891)).rejects.toThrow('set failed');
+      expect(markerDuringEnable).toBe(true);
+      expect(hasCall(calls, 'mode', 'none')).toBe(true);
+      expect(fs.existsSync(MARKER_PATH)).toBe(false);
+    });
+  });
+
   describe('disableProxy（异步）— 从内存 originalSettings 恢复（execFileAsync argv）', () => {
     it('有有效快照 → 恢复 mode=manual + host/port + 清 marker', async () => {
       const proxy = new LinuxSystemProxy();

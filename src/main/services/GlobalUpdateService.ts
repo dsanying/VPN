@@ -102,7 +102,18 @@ export class GlobalUpdateService {
     this.publish();
   }
   private artifacts(task: () => Promise<void>): Promise<void> {
-    const work = this.artifactFlight ? this.artifactFlight.then(task) : task();
+    // A rejected prior artifact task must not skip the next queued task.
+    const previous = this.artifactFlight;
+    let work: Promise<void>;
+    if (previous) {
+      work = previous.then(task, task);
+    } else {
+      try {
+        work = task();
+      } catch (error) {
+        work = Promise.reject(error);
+      }
+    }
     const flight = work.finally(() => {
       if (this.artifactFlight === flight) this.artifactFlight = null;
     });

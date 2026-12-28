@@ -120,6 +120,20 @@ describe('previewSubscription — 预检分类（不写 config）', () => {
     expect(r.message ?? '').not.toContain('SECRET123');
   });
 
+  it('preview unwraps a nested JSON node envelope', async () => {
+    const svc = newService();
+    spyFetch(svc).mockResolvedValue({
+      text: `\uFEFF${JSON.stringify({
+        code: 0,
+        data: {
+          proxies: [{ name: 'ok', type: 'vless', server: '1.2.3.4', port: 443, uuid: 'u' }],
+        },
+      })}`,
+    });
+    const r = await svc.previewSubscription('https://sub.example.com/envelope');
+    expect(r).toMatchObject({ ok: true, nodeCount: 1 });
+  });
+
   it('缺省 opts（无 userAgent/viaProxy）不抛，走默认 UA', async () => {
     const svc = newService();
     const fetchSpy = spyFetch(svc);

@@ -1,7 +1,7 @@
 import './global-updates.css';
 import { reportUpdateApply } from '@/utils/update-feedback';
 import { clientHost } from '@/config/client-host';
-import { updateKindLabels } from '@/i18n/updateLabels';
+import { updateActionLabelKey, updateKindLabels } from '@/i18n/updateLabels';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
 import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
@@ -41,13 +41,7 @@ export function UpdateActions() {
                 .finally(() => setBusy(null));
             }}
           >
-            {t(
-              clientHost().bundledCore
-                ? 'vpn.installSoftwareUpdate'
-                : item.restart === 'software'
-                  ? 'vpn.restartSoftwareUpdate'
-                  : 'vpn.restartProxyUpdate'
-            )}
+            {t(updateActionLabelKey(item.restart, clientHost().bundledCore))}
           </Button>
         ))}
     </ResponsiveActions>

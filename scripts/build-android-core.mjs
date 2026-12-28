@@ -5,6 +5,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { androidHostTestEnvironment } from './android-host-toolchain.mjs';
+import { shadowLibboxBuildScript } from './lib/android-build-script.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'src/shared/android-core-manifest.json')));
 const cache = process.env.SHADOW_TOOLCHAIN_CACHE || path.join(os.homedir(), '.local/share/shadowvpn-toolchains');
@@ -61,7 +62,7 @@ if (process.env.SHADOW_CORE_DIR) {
   }
   coreDirtyHash = dirty.digest('hex');
 }
-const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).update(coreCommit).update(coreDirtyHash).digest('hex');
+const fingerprint = crypto.createHash('sha256').update(JSON.stringify(manifest)).update(overlaySha256).update(fs.readFileSync(import.meta.filename)).update(fs.readFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'))).update(fs.readFileSync(path.join(root, 'scripts/lib/android-build-script.mjs'))).update(coreCommit).update(coreDirtyHash).digest('hex');
 function digest(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 if (fs.existsSync(aar) && fs.existsSync(receipt)) {
   const previous = JSON.parse(fs.readFileSync(receipt));
@@ -99,26 +100,7 @@ try {
   ];
   fs.writeFileSync(path.join(stagedSource, 'SHADOWVPN-BUILD.json'), JSON.stringify({ ...manifest, overlaySha256, fingerprint, bindArguments, overlayDirectory: 'experimental/libbox', sourceLicense: 'GPL-3.0-or-later' }, null, 2) + '\n');
   fs.copyFileSync(path.join(root, 'scripts/android-host-toolchain.mjs'), path.join(stagedSource, 'android-host-toolchain.mjs'));
-  fs.writeFileSync(path.join(stagedSource, 'build-shadow-libbox.mjs'), `// Build from this unpacked modified source. Requires Node.js, Go, JDK 21, Android SDK and pinned NDK.
-import fs from 'node:fs';
-import path from 'node:path';
-import os from 'node:os';
-import { spawnSync } from 'node:child_process';
-import { androidHostTestEnvironment } from './android-host-toolchain.mjs';
-const manifest = JSON.parse(fs.readFileSync(new URL('./SHADOWVPN-BUILD.json', import.meta.url)));
-const source = import.meta.dirname;
-if (!process.env.JAVA_HOME || !process.env.ANDROID_HOME) throw new Error('Set JAVA_HOME and ANDROID_HOME');
-const env = { ...process.env, ANDROID_NDK_HOME: path.join(process.env.ANDROID_HOME, 'ndk', manifest.ndkVersion) };
-function run(command, args, runEnv = env) {
-  const result = spawnSync(command, args, { cwd: source, env: runEnv, stdio: 'inherit' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(command + ' failed');
-}
-run('go', ['install', 'github.com/sagernet/gomobile/cmd/gomobile@' + manifest.gomobileVersion, 'github.com/sagernet/gomobile/cmd/gobind@' + manifest.gomobileVersion]);
-// Ensure the Go bin directory is present in PATH (go env GOPATH + /bin, or GOBIN).
-run('go', ['test', '-ldflags=-checklinkname=0', '-tags', manifest.tags.join(','), './experimental/libbox', '-run', '^TestShadowProbe', '-count=1'], androidHostTestEnvironment(source, path.join(os.homedir(), '.local/share/shadowvpn-toolchains'), env, manifest.cronetCommit));
-run('gomobile', manifest.bindArguments);
-`);
+  fs.writeFileSync(path.join(stagedSource, 'build-shadow-libbox.mjs'), shadowLibboxBuildScript());
   run('tar', ['-czf', sourceArchive, '-C', stagedSource, '.']);
   fs.renameSync(temporary, aar);
   fs.writeFileSync(receipt, JSON.stringify({ ...manifest, overlaySha256, fingerprint, sha256: digest(aar), sourceSha256: digest(sourceArchive), sourceArchive: path.basename(sourceArchive) }, null, 2) + '\n');

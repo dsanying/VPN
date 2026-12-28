@@ -59,6 +59,7 @@ describe('official website network connectivity', () => {
       { status: 302, location: 'https://www.anthropic.com/app-unavailable-in-region' },
     ];
     expect(classifyWebsite('claude', r).status).toBe('blocked');
+    expect(classifyWebsite('netflix', r).status).toBe('ok');
     r.redirectChain[0].location = 'https://example.com/app-unavailable-in-region';
     expect(classifyWebsite('claude', r).status).toBe('ok');
   });

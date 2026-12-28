@@ -14,6 +14,8 @@ import type { IPrivilegedHelper } from '../../services/IPrivilegedHelper';
 import type { IProxyManager } from '../../services/ProxyManager';
 import { getSingboxDashboardDir } from '../../utils/paths';
 import { mapElectronLocaleToDashboardLang } from '../../utils/dashboard-locale';
+import { isSameOriginHttpUrl } from '../../utils/navigation-guard';
+import { safeHttpUrl } from '../../../shared/url';
 import { mt } from '../../i18n';
 import { buildUninstallSidecar, resolveUninstallBody } from '../../services/uninstall-sidecar';
 
@@ -89,7 +91,9 @@ export function registerHelperHandlers(
       // 面板语言：优先用渲染端传入的 UI 语言（i18n.language），映射到面板合法码（源码实证 xl=[en/zh-Hans/zh-Hant/fa/ru]），preload 首开写入。
       // app.getLocale() 仅作兜底——它返回 Electron app bundle locale（暗影VPN.app 未声明 zh → 恒 en），与 暗影VPN UI 实际语言脱钩，
       // 单用它会让中文 UI 的内窗口面板仍显英文。映射逻辑同面板 El()，前缀匹配可正确处理 zh-CN/zh-TW/fa-IR 等。
-      const dashLang = mapElectronLocaleToDashboardLang(locale || app.getLocale());
+      const dashLang = mapElectronLocaleToDashboardLang(
+        typeof locale === 'string' && locale ? locale : app.getLocale()
+      );
       const serverPayload = JSON.stringify({
         servers: {
           servers: [{ id: serverId, name: '', url: bareUrl, secret: info.secret }],
@@ -120,29 +124,42 @@ export function registerHelperHandlers(
           additionalArguments: [`--shadowvpn-dashboard-server=${serverPayload}`],
         },
       });
-      if (process.platform !== 'darwin') dashboardWindow.setMenu(null);
-      dashboardWindow.once('closed', () => {
-        dashboardWindow = null;
+      const win = dashboardWindow;
+      if (process.platform !== 'darwin') win.setMenu(null);
+      win.once('closed', () => {
+        if (dashboardWindow === win) dashboardWindow = null;
       });
 
       // 安全闸（H1）：本窗口 contextIsolation 关 + 加载第三方面板代码，必须锁死导航边界——否则面板内任意链接/重定向/
       // window.open 可把本窗口（或继承同 webPreferences 的子窗口）导航到远端源，泄漏已写入 localStorage 的 secret。
       //  - setWindowOpenHandler：拒绝一切子窗口；http(s) 外链改走系统浏览器（绝不在带这套 prefs 的窗口里开）。
-      //  - will-navigate：只允许停留在本地 api service 源（http://127.0.0.1:<port>），跨源导航一律拦下。
+      //  - will-navigate / will-redirect：只允许停留在本地 api service 源（http://127.0.0.1:<port>），跨源导航一律拦下。
       const localOrigin = info.apiUrl; // http://127.0.0.1:<port>（无尾斜杠）
-      const wc = dashboardWindow.webContents;
+      const openExternalSafely = (url: string) => {
+        const safe = safeHttpUrl(url);
+        if (safe) void shell.openExternal(safe).catch(() => {});
+      };
+      const wc = win.webContents;
       wc.setWindowOpenHandler(({ url }) => {
-        if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+        openExternalSafely(url);
         return { action: 'deny' };
       });
-      wc.on('will-navigate', (event, url) => {
-        if (!url.startsWith(`${localOrigin}/`)) {
+      const guardNavigation = (event: { preventDefault(): void }, url: string) => {
+        if (!isSameOriginHttpUrl(url, localOrigin)) {
           event.preventDefault();
-          if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+          openExternalSafely(url);
         }
-      });
+      };
+      wc.on('will-navigate', guardNavigation);
+      wc.on('will-redirect', guardNavigation);
 
-      await dashboardWindow.loadURL(info.url);
+      try {
+        await win.loadURL(info.url);
+      } catch (error) {
+        if (!win.isDestroyed()) win.destroy();
+        if (dashboardWindow === win) dashboardWindow = null;
+        throw error;
+      }
       return { ok: true };
     }
   );

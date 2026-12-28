@@ -30,6 +30,7 @@ import {
   type UnlockResult,
   type UnlockSnapshot,
   type UnlockEgress,
+  type UnlockInvalidatedPayload,
 } from '@shared/unlock-detection';
 import { errorText } from '@shared/error-text';
 
@@ -253,6 +254,8 @@ interface AppState {
   setUnlockProgress: (serviceId: string, result: UnlockResult) => void;
   /** 应用一轮完整终态（run() 返回 / EVENT_UNLOCK_UPDATED）：notReady/blocked → idle，否则 results/checkedAt/egress，running=false。 */
   applyUnlockSnapshot: (snap: UnlockSnapshot) => void;
+  /** EVENT_UNLOCK_INVALIDATED：主进程带核真态，运行且出口未阻断才进入检测中，否则复位 idle。 */
+  applyUnlockInvalidated: (payload: UnlockInvalidatedPayload) => void;
   /** 复位为 idle（停代理 / 选中出口无效）。 */
   resetUnlock: () => void;
 
@@ -262,6 +265,8 @@ interface AppState {
 
   // Configuration Actions
   loadConfig: () => Promise<void>;
+  /** 作废在飞旧快照后重新拉取配置（mutation 落库后使用，避免复用 mutation 前开始的旧拉取）。 */
+  reloadConfig: () => Promise<void>;
   refreshMeasurements: () => Promise<void>;
   saveConfig: (config: UserConfig) => Promise<void>;
   // 从 main 推送的 config 事件（handleConfigChanged newValue 路径）落地：写 config + 作废在飞旧 pull，
@@ -456,6 +461,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
   },
 
+  reloadConfig: async () => {
+    invalidateLoadConfig();
+    return get().loadConfig();
+  },
+
   loadConfig: async () => {
     // 单飞：在飞则复用同一 promise，防 configChanged 风暴 / 启动期重复拉取
     if (loadConfigInflight) return loadConfigInflight;
@@ -496,7 +506,8 @@ export const useAppStore = create<AppState>((set, get) => ({
           '[Store] Exception loading config:',
           error instanceof Error ? error.toString() : error
         );
-        set({ configError: error instanceof Error ? error : new Error(String(error)) });
+        if (gen === loadConfigGeneration)
+          set({ configError: error instanceof Error ? error : new Error(String(error)) });
       } finally {
         // 仅当本次 load 仍是最新代际（期间无 mutation 顶替）才清句柄：mutation 经 invalidateLoadConfig
         // 自增代际并置空句柄、可能已启动新一轮 load，旧 load 的 finally 不得误清新 load 的句柄。
@@ -643,6 +654,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         },
       });
     }
+  },
+  applyUnlockInvalidated: (payload) => {
+    if (payload.running && !payload.exitBlocked) get().beginUnlockCheck();
+    else get().resetUnlock();
   },
   resetUnlock: () =>
     set({

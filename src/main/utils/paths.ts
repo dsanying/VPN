@@ -196,8 +196,8 @@ export function getSingBoxPidPath(): string {
  * **各写侧内容不同，读报告时必须按平台区分**：
  *   · mac osascript wrapper（ProxyManager.writeWrapperScript）：`> "$LOG" 2>&1` → 含核的 stdout+stderr，每次启动截断
  *   · Windows helper 服务（helper-win/winproc.go startSingbox）：`c.Stdout/c.Stderr = lf` → 含核的两条流，**O_APPEND 永不截断**
- *   · Windows UAC 看护脚本（PlatformPrivilegeService.writeWindowsWatchdogScript）：Start-Process **未重定向**
- *     → **只有看护脚本自述行，不含核的任何输出**（未装 helper 的 Windows 用户在此仍是盲区，待补 -RedirectStandardError）
+ *   · Windows UAC 看护脚本（PlatformPrivilegeService.writeWindowsWatchdogScript）：Start-Process 以
+ *     `-RedirectStandardError` 把核 stderr 写入本文件（不含 stdout；看护脚本自身日志写独立的 watchdog 日志）
  *
  * 诊断报告与写侧共用本函数，杜绝两边路径漂移。
  */

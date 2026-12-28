@@ -10,7 +10,9 @@ import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 if (process.platform !== 'darwin') throw new Error('bundle-openconnect is macOS only');
 const dirArg = process.argv.indexOf('--dir');
-const output = path.resolve(root, dirArg > 0 ? process.argv[dirArg + 1] : 'resources/mac-arm64');
+if (dirArg >= 0 && (!process.argv[dirArg + 1] || process.argv[dirArg + 1].startsWith('--')))
+  throw new Error('Missing value for --dir');
+const output = path.resolve(root, dirArg >= 0 ? process.argv[dirArg + 1] : 'resources/mac-arm64');
 const libsDir = path.join(output, 'libs');
 const binPrefix = /^\/(?:opt\/homebrew|usr\/local)\//;
 
@@ -34,9 +36,11 @@ function brewRoot(file) {
   return resolved;
 }
 
-const openconnectSrc = brewRoot(
-  spawnSync('which', ['openconnect'], { encoding: 'utf8' }).stdout.trim()
-);
+const located = spawnSync('which', ['openconnect'], { encoding: 'utf8' });
+if (located.error) throw located.error;
+if (located.status !== 0 || !located.stdout.trim())
+  throw new Error('openconnect is not installed (Homebrew package required)');
+const openconnectSrc = brewRoot(located.stdout.trim());
 fs.mkdirSync(libsDir, { recursive: true });
 fs.copyFileSync(openconnectSrc, path.join(output, 'openconnect'));
 fs.chmodSync(path.join(output, 'openconnect'), 0o755);

@@ -41,10 +41,12 @@ import { useAppStore } from '../app-store';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 // 最小可用 config：带 tunConfig / proxyModeType 以跳过 loadConfig 内的默认注入（避免触碰 window.electron）。
@@ -83,6 +85,37 @@ describe('loadConfig 代际护栏', () => {
     preDelete.resolve(makeConfig(['A', 'B']));
     await loadEarly;
     expect(serverIdsInStore()).toEqual(['A']);
+  });
+
+  it('reloadConfig 作废在飞旧拉取并等待最新快照', async () => {
+    const stale = deferred<unknown>();
+    const fresh = deferred<unknown>();
+    mockConfigGet.mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise);
+    const oldLoad = useAppStore.getState().loadConfig();
+    expect(mockConfigGet).toHaveBeenCalledTimes(1);
+    const reload = useAppStore.getState().reloadConfig();
+    expect(mockConfigGet).toHaveBeenCalledTimes(2);
+    fresh.resolve(makeConfig(['FRESH']));
+    await reload;
+    expect(serverIdsInStore()).toEqual(['FRESH']);
+    stale.resolve(makeConfig(['STALE']));
+    await oldLoad;
+    expect(serverIdsInStore()).toEqual(['FRESH']);
+  });
+
+  it('陈旧拉取失败不污染重新拉取后的配置状态', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const stale = deferred<unknown>();
+    const fresh = deferred<unknown>();
+    mockConfigGet.mockReturnValueOnce(stale.promise).mockReturnValueOnce(fresh.promise);
+    const oldLoad = useAppStore.getState().loadConfig();
+    const reload = useAppStore.getState().reloadConfig();
+    fresh.resolve(makeConfig(['FRESH']));
+    await reload;
+    stale.reject(new Error('old failure'));
+    await oldLoad;
+    expect(useAppStore.getState().configError).toBeUndefined();
+    errorSpy.mockRestore();
   });
 
   it('无 mutation 干预时，正常 loadConfig 照常回填 store', async () => {

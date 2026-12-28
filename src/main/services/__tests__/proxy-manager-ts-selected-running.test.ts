@@ -111,6 +111,35 @@ describe('选中 TS 节点 Running 上升沿 → emit tailscale-selected-running
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
+  it('endpoint tag 使用去重后的 idToTagMap tag（撞名节点带后缀）仍能匹配 server', () => {
+    const { svc, sent } = makeSvc();
+    svc.currentConfig = {
+      selectedServerId: 'srv-ts',
+      servers: [
+        {
+          id: 'other',
+          name: 'my-ts',
+          protocol: 'shadowsocks',
+          address: '1.1.1.1',
+          port: 8388,
+        },
+        tsServer(),
+      ],
+    } as unknown as UserConfig;
+    svc.currentIdToTagMap = new Map([
+      ['other', 'my-ts'],
+      ['srv-ts', 'my-ts (1)'],
+    ]);
+
+    svc.handleTailscaleStatus([
+      { endpointTag: 'my-ts (1)', backendState: 'NeedsLogin', authURL: 'https://login' },
+    ]);
+
+    const statuses = sent.filter((e) => e.channel === IPC_CHANNELS.EVENT_TAILSCALE_STATUS);
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0].data.serverId).toBe('srv-ts');
+  });
+
   it('Starting / 非 Running 不触发；运行期翻 Running 才上升沿 emit', () => {
     const { svc } = makeSvc();
     svc.currentConfig = configWithSelectedTs();

@@ -176,6 +176,9 @@ func executeCommand(_ context.Context, cmd string, args *helperrpc.Arguments) (r
 		if cmd == "route-del" {
 			op = "delete"
 		}
+		// 整条 route 命令共用有界超时：netsh 异常挂起不能长期占住全局 mu（会冻结全部 helper 命令）。
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
 		for _, c := range strings.Split(cidrsLine, ",") {
 			c = strings.TrimSpace(c)
 			if c == "" {
@@ -188,7 +191,7 @@ func executeCommand(_ context.Context, cmd string, args *helperrpc.Arguments) (r
 			if strings.Contains(c, ":") {
 				fam = "ipv6"
 			}
-			_ = exec.Command("netsh", "interface", fam, op, "route",
+			_ = exec.CommandContext(ctx, "netsh", "interface", fam, op, "route",
 				"prefix="+c, "interface="+iface, "store=active").Run()
 		}
 		fmt.Fprintln(conn, "OK route")
@@ -221,7 +224,9 @@ func executeCommand(_ context.Context, cmd string, args *helperrpc.Arguments) (r
 		psCmd := fmt.Sprintf(
 			"Set-NetIPInterface -InterfaceAlias '%s' -InterfaceMetric %d -ErrorAction Stop",
 			iface, metric)
-		if err := exec.Command(psExe, "-NoProfile", "-NonInteractive", "-Command", psCmd).Run(); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := exec.CommandContext(ctx, psExe, "-NoProfile", "-NonInteractive", "-Command", psCmd).Run(); err != nil {
 			fmt.Fprintln(conn, "ERR set-metric "+err.Error())
 			break
 		}

@@ -80,7 +80,7 @@ export class PortableBackups {
       selected
     );
     const disabled = selected.includes('customRules')
-      ? sanitizeCrossPlatformRules(config, imported.parsed.platform ?? 'unknown', version.platform)
+      ? sanitizeCrossPlatformRules(config, imported.parsed.platform, version.platform)
       : 0;
     await this.operations.save(config);
     return {

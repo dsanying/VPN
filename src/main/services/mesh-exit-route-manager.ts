@@ -38,6 +38,8 @@ export class MeshExitRouteManager {
   private reconciling = false; // 串行化:起核+切节点的 fire-and-forget 调用不并发抢路由。
   private pending: { config: UserConfig; enableIPv6: boolean } | null = null; // 最新待对齐目标(latest-wins)。
   private baselineUtuns: Set<string> | null = null; // macOS 起核前的 utun 基线(时序 diff 锚点)。
+  /** 清理/复位世代：stop 的 clear() 递增，令在飞 reconcile（如 resolveIface 轮询中）醒来后放弃装路由。 */
+  private epoch = 0;
 
   constructor(
     private readonly getHelper: () => IPrivilegedHelper | null,
@@ -81,25 +83,32 @@ export class MeshExitRouteManager {
       while (this.pending) {
         const { config: c, enableIPv6: v6 } = this.pending;
         this.pending = null;
-        await this.reconcileOnce(c, v6);
+        const epoch = this.epoch;
+        await this.reconcileOnce(c, v6, epoch);
       }
     } finally {
       this.reconciling = false;
     }
   }
 
-  private async reconcileOnce(config: UserConfig, enableIPv6: boolean): Promise<void> {
+  private async reconcileOnce(
+    config: UserConfig,
+    enableIPv6: boolean,
+    epoch: number
+  ): Promise<void> {
     // 禁 System 的平台（Windows，meshSystemSupportedOnPlatform）：mesh 节点强制 gVisor、无 shadowvpn-ts 内核接口 →
     // 无出口路由可托管，no-op。
     if (!meshSystemSupportedOnPlatform(process.platform)) return;
+    if (epoch !== this.epoch) return;
     try {
       const plan = planMeshExitRoute(config, enableIPv6);
       const desiredKey = plan ? plan.cidrs.join(',') : '';
       const currentKey = this.installed ? this.installed.cidrs.join(',') : '';
       // 注:macOS 接口名动态,desired.iface 是逻辑名(shadowvpn-ts);实际接口在 apply 内反查。仅以 cidrs 判变更。
       if (desiredKey === currentKey && !!plan === !!this.installed) return;
-      await this.clear();
-      if (plan) await this.apply(plan);
+      await this.clearInstalled();
+      if (epoch !== this.epoch) return;
+      if (plan) await this.apply(plan, epoch);
     } catch (e) {
       this.log(
         'warn',
@@ -135,8 +144,14 @@ export class MeshExitRouteManager {
     }
   }
 
-  /** 停核 / teardown：清理已装的出口路由。 */
+  /** 停核 / teardown：清理已装的出口路由，并作废在飞 reconcile（不得在停核后补装路由）。 */
   async clear(): Promise<void> {
+    this.epoch++;
+    this.pending = null;
+    await this.clearInstalled();
+  }
+
+  private async clearInstalled(): Promise<void> {
     // 禁 System 的平台（Windows）：本管理器 no-op（无装过的 OS 路由可清）。
     if (!meshSystemSupportedOnPlatform(process.platform)) return;
     const cur = this.installed;
@@ -166,16 +181,28 @@ export class MeshExitRouteManager {
    * reconcile 的 cidr 去重误判「已装」而跳过 apply → 出口路由不再装（自愈后静默黑洞）。同步、不发命令、绝不抛。
    */
   resetState(): void {
+    this.epoch++;
+    this.pending = null;
     this.installed = null;
   }
 
-  private async apply(plan: MeshExitRoutePlan): Promise<void> {
+  private async apply(plan: MeshExitRoutePlan, epoch: number): Promise<void> {
     const iface = await this.resolveIface(plan.iface);
     if (!iface) {
       this.log('warn', '出口路由托管:未找到 TS 内核接口(tailnet 100.x),跳过装路由');
       return;
     }
+    if (epoch !== this.epoch) return; // 等待接口期间已停核/复位 → 放弃装路由
     await this.runRoute('add', iface, plan.cidrs);
+    if (epoch !== this.epoch) {
+      // 装路由期间被 clear()/resetState() 作废：clear 当时见 installed=null 不会删，补删刚装上的路由。
+      try {
+        await this.runRoute('del', iface, plan.cidrs);
+      } catch {
+        /* best-effort */
+      }
+      return;
+    }
     this.installed = { iface, cidrs: plan.cidrs };
     this.log('info', `出口路由已装: ${iface} ${plan.cidrs.join(',')}(System TS exit 出网)`);
   }

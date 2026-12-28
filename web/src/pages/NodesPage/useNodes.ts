@@ -11,7 +11,7 @@ export function useNodes() {
   const testing=useSpeedTestStore(s=>s.testing);const progress=useSpeedTestStore(s=>s.progress);const test=useSpeedTestStore(s=>s.run);
   const [updating, setUpdating] = useState<string[]>([]);
   const { t } = useTranslation();
-  const reload = () => useAppStore.getState().loadConfig();
+  const reload = () => useAppStore.getState().reloadConfig();
   const refreshSubscription = async (id: string) => {
     setUpdating(old => [...old, id]);
     try {

@@ -3,7 +3,7 @@
  * 提供类型安全的 IPC 调用封装
  */
 
-import { ApiResponse } from '@shared/types';
+import type { ApiResponse } from '@shared/types';
 
 export interface ClientTransport {
   invoke: <T = any>(channel: string, args?: any) => Promise<T>;
@@ -18,7 +18,7 @@ export interface ClientTransport {
  * 获取 IPC Renderer 实例
  */
 function getIpcRenderer(): ClientTransport {
-  if (!window.electron?.ipcRenderer) {
+  if (typeof window === 'undefined' || !window.electron?.ipcRenderer) {
     // 浏览器不能伪装成成功的桌面请求；测试须显式注入受控 preload。
     return {
       invoke: async () => { throw new Error('Desktop bridge is unavailable'); },
@@ -36,10 +36,15 @@ function getIpcRenderer(): ClientTransport {
  * 提供类型安全的 IPC 调用和事件监听
  */
 type EventListener = (...args: any[]) => void;
+interface ListenerRecord {
+  original: EventListener;
+  wrapped: EventListener;
+  unsubscribe?: () => void;
+}
 
 export class IpcClient {
   private ipcRenderer: ClientTransport;
-  private eventListeners: Map<string, Set<EventListener>> = new Map();
+  private eventListeners: Map<string, Set<ListenerRecord>> = new Map();
 
   constructor(transport: ClientTransport = getIpcRenderer()) {
     this.ipcRenderer = transport;
@@ -73,6 +78,28 @@ export class IpcClient {
     }
   }
 
+  private addListener(channel: string, record: ListenerRecord): void {
+    let listeners = this.eventListeners.get(channel);
+    if (!listeners) {
+      listeners = new Set();
+      this.eventListeners.set(channel, listeners);
+    }
+    listeners.add(record);
+  }
+
+  private removeListener(
+    channel: string,
+    record: ListenerRecord,
+    notifyTransport = true
+  ): void {
+    const listeners = this.eventListeners.get(channel);
+    if (!listeners || !listeners.delete(record)) return;
+    if (listeners.size === 0) this.eventListeners.delete(channel);
+    if (!notifyTransport) return;
+    if (record.unsubscribe) record.unsubscribe();
+    else this.ipcRenderer.off(channel, record.wrapped);
+  }
+
   /**
    * 监听主进程事件
    * @param channel 事件通道名称
@@ -81,32 +108,21 @@ export class IpcClient {
    */
   on<T = any>(channel: string, listener: (data: T) => void): () => void {
     // 包装监听器以提取数据
-    const wrappedListener = (_event: any, data: T) => {
-      listener(data);
+    const record: ListenerRecord = {
+      original: listener as EventListener,
+      wrapped: (_event: unknown, data: T) => {
+        listener(data);
+      },
     };
 
     // 注册监听器；preload.on 返回身份守恒的退订闭包（在 Node 侧 removeListener 同一 wrappedListener）。
     // 退订走此闭包，而非把 wrappedListener 再传回 preload.off——跨 contextBridge 会生成新 proxy，
     // 身份不匹配导致 removeListener 静默 no-op、监听器泄漏（#242）。
-    const unsubscribe = this.ipcRenderer.on(channel, wrappedListener);
-
-    // 记录监听器以便 removeAllListeners 兜底 / getListenerCount 自检
-    if (!this.eventListeners.has(channel)) {
-      this.eventListeners.set(channel, new Set());
-    }
-    this.eventListeners.get(channel)!.add(wrappedListener);
+    record.unsubscribe = this.ipcRenderer.on(channel, record.wrapped);
+    this.addListener(channel, record);
 
     // 返回取消监听函数：调身份守恒的退订闭包 + 清理本地账本
-    return () => {
-      unsubscribe();
-      const listeners = this.eventListeners.get(channel);
-      if (listeners) {
-        listeners.delete(wrappedListener);
-        if (listeners.size === 0) {
-          this.eventListeners.delete(channel);
-        }
-      }
-    };
+    return () => this.removeListener(channel, record);
   }
 
   /**
@@ -115,11 +131,16 @@ export class IpcClient {
    * @param listener 事件监听器
    */
   once<T = any>(channel: string, listener: (data: T) => void): void {
-    const wrappedListener = (_event: any, data: T) => {
-      listener(data);
+    const record: ListenerRecord = {
+      original: listener as EventListener,
+      wrapped: (_event: unknown, data: T) => {
+        this.removeListener(channel, record, false);
+        listener(data);
+      },
     };
 
-    this.ipcRenderer.once(channel, wrappedListener);
+    this.ipcRenderer.once(channel, record.wrapped);
+    this.addListener(channel, record);
   }
 
   /**
@@ -129,19 +150,18 @@ export class IpcClient {
    */
   off(channel: string, listener?: EventListener): void {
     if (listener) {
-      this.ipcRenderer.off(channel, listener as any);
-
       const listeners = this.eventListeners.get(channel);
-      if (listeners) {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          this.eventListeners.delete(channel);
-        }
+      if (!listeners) {
+        this.ipcRenderer.off(channel, listener);
+        return;
       }
-    } else {
-      this.ipcRenderer.removeAllListeners(channel);
-      this.eventListeners.delete(channel);
+      for (const record of [...listeners]) {
+        if (record.original === listener) this.removeListener(channel, record);
+      }
+      return;
     }
+    this.ipcRenderer.removeAllListeners(channel);
+    this.eventListeners.delete(channel);
   }
 
   /**

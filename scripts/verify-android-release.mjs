@@ -123,10 +123,17 @@ export function verifyAndroidRelease({ root = process.cwd(), serial, sdk, javaHo
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const get = key => process.argv[process.argv.indexOf(key) + 1];
-  const serial = process.argv.includes('--serial') ? get('--serial') : process.env.ANDROID_SERIAL;
+  const args = process.argv.slice(2);
+  const option = name => {
+    if (!args.includes(name)) return undefined;
+    const value = args[args.indexOf(name) + 1];
+    if (!value || value.startsWith('--')) throw new Error(`Missing value for ${name}`);
+    return value;
+  };
+  const serial = option('--serial') ?? process.env.ANDROID_SERIAL;
   const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
   const javaHome = process.env.JAVA_HOME;
   if (!serial || !sdk || !javaHome) throw new Error('Set ANDROID_SERIAL, ANDROID_HOME and JAVA_HOME; no toolchain is installed by this runner');
-  verifyAndroidRelease({ serial, sdk, javaHome, reset: process.argv.includes('--reset-fixture'), baselineApk: process.argv.includes('--baseline-apk') ? path.resolve(get('--baseline-apk')) : undefined });
+  const baseline = option('--baseline-apk');
+  verifyAndroidRelease({ serial, sdk, javaHome, reset: args.includes('--reset-fixture'), baselineApk: baseline ? path.resolve(baseline) : undefined });
 }

@@ -1,4 +1,12 @@
-import type { UserConfig, Rule, RuleCondition, LogLevel, Protocol, ProxyModeType } from './types';
+import type {
+  UserConfig,
+  Rule,
+  RuleCondition,
+  LogLevel,
+  Protocol,
+  ProxyMode,
+  ProxyModeType,
+} from './types';
 import {
   RULE_TYPE_IDS,
   validateRuleValue,
@@ -324,11 +332,12 @@ export function validateUserConfig(
     }
   }
 
-  // 验证 proxyMode（不区分大小写）
+  // 验证 proxyMode（不区分大小写），并回写规范小写值（下游有 === 'smart'/'direct' 的精确比较）。
   const proxyModeLower = config.proxyMode?.toLowerCase();
   if (!proxyModeLower || !['global', 'smart', 'direct'].includes(proxyModeLower)) {
     throw new Error('proxyMode must be global, smart, or direct');
   }
+  config.proxyMode = proxyModeLower as ProxyMode;
 
   // 验证 proxyModeType（不区分大小写），并回写到**权威 camelCase 规范值**。validateConfig 是
   // loadConfig/saveConfig 的必经校验，回写后磁盘值恒为规范形 → 全栈精确比较（=== 'systemProxy' /

@@ -255,7 +255,7 @@ export function registerSubscriptionHandlers(
           addedServers: 0,
           updatedServers: 0,
           deletedServers: 0,
-          error: error.message,
+          error: error instanceof Error ? error.message : String(error),
         };
       }
     })();

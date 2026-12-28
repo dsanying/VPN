@@ -12,7 +12,7 @@ type SingboxTls = {
   alpn?: string[];
   utls?: { enabled?: boolean; fingerprint?: string };
   reality?: { enabled?: boolean; public_key?: string; short_id?: string };
-  ech?: { enabled?: boolean };
+  ech?: { enabled?: boolean; config?: string[] };
   fragment?: boolean;
 };
 type SingboxTransport = {
@@ -22,6 +22,8 @@ type SingboxTransport = {
   method?: string;
   headers?: Record<string, string | string[]>;
   service_name?: string;
+  max_early_data?: number;
+  early_data_header_name?: string;
 };
 type SingboxMultiplex = {
   enabled?: boolean;
@@ -46,7 +48,16 @@ export type SingboxOutbound = {
   method?: string;
   plugin?: string;
   plugin_opts?: string;
-  obfs?: { type?: string; password?: string };
+  obfs?: {
+    type?: string;
+    password?: string;
+    min_packet_size?: number;
+    max_packet_size?: number;
+  };
+  // hysteria2 带宽/拥塞控制
+  up_mbps?: number;
+  down_mbps?: number;
+  bbr_profile?: string;
   // naive：是否启用 HTTP/3 (QUIC) 传输
   quic?: boolean;
   // vmess
@@ -163,12 +174,19 @@ export function parseSingboxOutbounds(
       if (ob.tls && ob.tls.enabled !== false) {
         const hasReality = ob.tls.reality?.enabled && ob.tls.reality.public_key;
         base.security = hasReality ? 'reality' : 'tls';
+        const echConfig =
+          ob.tls.ech?.enabled === true &&
+          Array.isArray(ob.tls.ech.config) &&
+          ob.tls.ech.config.length > 0
+            ? ob.tls.ech.config.join('\n')
+            : undefined;
         base.tlsSettings = {
           serverName: ob.tls.server_name,
           allowInsecure: ob.tls.insecure ?? false,
           alpn: ob.tls.alpn,
-          fingerprint: ob.tls.utls?.fingerprint,
+          fingerprint: ob.tls.utls?.enabled === false ? undefined : ob.tls.utls?.fingerprint,
           ech: ob.tls.ech?.enabled === true ? true : undefined,
+          ...(echConfig ? { echConfig } : {}),
           fragment: ob.tls.fragment === true ? true : undefined,
         };
         if (hasReality && ob.tls.reality) {
@@ -199,6 +217,12 @@ export function parseSingboxOutbounds(
               ...(typeof t.host === 'string' ? { Host: t.host } : {}),
             },
           };
+          if (typeof t.max_early_data === 'number' && Number.isFinite(t.max_early_data)) {
+            base.wsSettings.maxEarlyData = t.max_early_data;
+          }
+          if (t.early_data_header_name) {
+            base.wsSettings.earlyDataHeaderName = t.early_data_header_name;
+          }
         } else if (netType === 'grpc') {
           base.grpcSettings = { serviceName: t.service_name };
         } else if (netType === 'http') {
@@ -229,6 +253,12 @@ export function parseSingboxOutbounds(
               ...(typeof t.host === 'string' ? { Host: t.host } : {}),
             },
           };
+          if (typeof t.max_early_data === 'number' && Number.isFinite(t.max_early_data)) {
+            base.wsSettings.maxEarlyData = t.max_early_data;
+          }
+          if (t.early_data_header_name) {
+            base.wsSettings.earlyDataHeaderName = t.early_data_header_name;
+          }
         }
       }
 
@@ -276,8 +306,44 @@ export function parseSingboxOutbounds(
           security: 'tls',
         };
         const hy2Settings: NonNullable<ServerConfig['hysteria2Settings']> = {};
+        if (typeof ob.up_mbps === 'number' && Number.isFinite(ob.up_mbps) && ob.up_mbps >= 0) {
+          hy2Settings.upMbps = ob.up_mbps;
+        }
+        if (
+          typeof ob.down_mbps === 'number' &&
+          Number.isFinite(ob.down_mbps) &&
+          ob.down_mbps >= 0
+        ) {
+          hy2Settings.downMbps = ob.down_mbps;
+        }
         if (ob.obfs?.type === 'salamander' && ob.obfs.password) {
           hy2Settings.obfs = { type: 'salamander', password: ob.obfs.password };
+        } else if (ob.obfs?.type === 'gecko' && ob.obfs.password) {
+          hy2Settings.obfs = { type: 'gecko', password: ob.obfs.password };
+          if (
+            typeof ob.obfs.min_packet_size === 'number' &&
+            Number.isFinite(ob.obfs.min_packet_size) &&
+            ob.obfs.min_packet_size > 0
+          ) {
+            hy2Settings.obfs.minPacketSize = ob.obfs.min_packet_size;
+          }
+          if (
+            typeof ob.obfs.max_packet_size === 'number' &&
+            Number.isFinite(ob.obfs.max_packet_size) &&
+            ob.obfs.max_packet_size > 0
+          ) {
+            hy2Settings.obfs.maxPacketSize = ob.obfs.max_packet_size;
+          }
+        }
+        if (
+          ob.bbr_profile === 'standard' ||
+          ob.bbr_profile === 'aggressive' ||
+          ob.bbr_profile === 'conservative'
+        ) {
+          hy2Settings.bbrProfile = ob.bbr_profile;
+        }
+        if (ob.network === 'tcp' || ob.network === 'udp') {
+          hy2Settings.network = ob.network;
         }
         // 端口跳跃：server_ports 形如 ["20000:30000"]，存为逗号分隔字符串
         if (ob.server_ports && ob.server_ports.length > 0) {

@@ -382,6 +382,72 @@ describe('parseClashProxies — 协议映射', () => {
     expect(byName(servers, 'anytls').anyTlsSettings).toBeUndefined();
   });
 
+  it('preserves socks/http TLS options and ssh passphrase/host-key strings', () => {
+    const { servers } = parseClashProxies(
+      [
+        {
+          name: 'socks-tls',
+          type: 'socks5',
+          server: '10.0.0.4',
+          port: 1080,
+          username: 'u',
+          password: 'p',
+          tls: true,
+          sni: 'socks.example.com',
+          'skip-cert-verify': true,
+          alpn: 'h2, http/1.1',
+          'client-fingerprint': 'chrome',
+        },
+        {
+          name: 'http-tls',
+          type: 'http',
+          server: '10.0.0.5',
+          port: 443,
+          tls: true,
+          sni: 'http.example.com',
+          alpn: ['http/1.1'],
+          'client-fingerprint': 'firefox',
+        },
+        {
+          name: 'ssh-keys',
+          type: 'ssh',
+          server: '10.0.0.6',
+          port: 22,
+          username: 'root',
+          'private-key': 'KEY',
+          'private-key-passphrase': 'PASS',
+          'host-key': 'ssh-ed25519 AAAA',
+          'host-key-algorithms': 'ssh-ed25519',
+        },
+      ],
+      SUB_ID,
+      NOW
+    );
+    const socks = byName(servers, 'socks-tls');
+    expect(socks.security).toBe('tls');
+    expect(socks.tlsSettings).toEqual({
+      serverName: 'socks.example.com',
+      allowInsecure: true,
+      alpn: ['h2', 'http/1.1'],
+      fingerprint: 'chrome',
+    });
+    const http = byName(servers, 'http-tls');
+    expect(http.security).toBe('tls');
+    expect(http.tlsSettings).toEqual({
+      serverName: 'http.example.com',
+      alpn: ['http/1.1'],
+      fingerprint: 'firefox',
+    });
+    const ssh = byName(servers, 'ssh-keys');
+    expect(ssh.sshSettings).toEqual({
+      user: 'root',
+      privateKey: 'KEY',
+      privateKeyPassphrase: 'PASS',
+      hostKey: ['ssh-ed25519 AAAA'],
+      hostKeyAlgorithms: ['ssh-ed25519'],
+    });
+  });
+
   it('ssh 读 client-version（有值才写，守卫式）', () => {
     const { servers } = parseClashProxies(
       [
@@ -887,6 +953,14 @@ describe('resolveProxyProviders — 编排', () => {
     deps.log = (_l, m) => warnings.push(m);
     const r = await resolveProxyProviders({ p: { type: 'http', url: 'http://x/p' } }, deps);
     expect(r.servers.map((s) => s.name)).toEqual(['inline-only']);
+  });
+
+  it('provider without type defaults to http', async () => {
+    const fetchText = async () =>
+      clashYaml([{ name: 'default-http', type: 'vless', server: '1.1.1.1', port: 1, uuid: 'a' }]);
+    const r = await resolveProxyProviders({ p: { url: 'http://x/p' } }, baseDeps(fetchText));
+    expect(r.servers.map((s) => s.name)).toEqual(['default-http']);
+    expect(r.succeeded).toBe(1);
   });
 
   it('type:file 跳过 + 告警（permanent skip，不置 anyFailed）', async () => {

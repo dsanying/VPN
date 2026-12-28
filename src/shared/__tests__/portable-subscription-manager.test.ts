@@ -124,6 +124,32 @@ test('preview detects real protocols without persisting or scheduling measuremen
   expect(store.write).toHaveBeenCalledTimes(writes);
   expect(after).not.toHaveBeenCalled();
 });
+test('preview unwraps nested JSON node envelopes like sync does', async () => {
+  const { manager, host } = await setup();
+  jest.mocked(host.requestText).mockResolvedValueOnce({
+    ...response,
+    body: JSON.stringify({
+      code: 0,
+      data: {
+        proxies: [
+          {
+            name: 'wrapped',
+            type: 'vless',
+            server: 'example.com',
+            port: 443,
+            uuid: '11111111-1111-4111-8111-111111111111',
+          },
+        ],
+      },
+    }),
+  });
+  expect(await manager.preview('https://example.com/wrapped')).toMatchObject({
+    ok: true,
+    nodeCount: 1,
+    protocols: [{ protocol: 'vless', count: 1 }],
+  });
+});
+
 test('preview exposes HTTP classification without returning the credential-bearing URL', async () => {
   const { manager, host } = await setup();
   jest.mocked(host.requestText).mockResolvedValueOnce({ ...response, status: 403 });

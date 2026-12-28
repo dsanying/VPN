@@ -179,7 +179,7 @@ export function registerServerHandlers(
         // 悬空 id。悬空 id 直接赋给 selectedServerId 会被落盘前 validateConfig 静默置 null（非哨兵）→ 复现 0 节点
         // 重启 throw / 静默直连。故仅当兜底 id 仍存在于剩余 servers 时采用，否则回退 DIRECT_SERVER_ID 哨兵。
         if (wasSelected) {
-          const fb = args.fallbackSelectedId;
+          const fb = args?.fallbackSelectedId;
           config.selectedServerId =
             fb && config.servers.some((s) => s.id === fb) ? fb : DIRECT_SERVER_ID;
         }
@@ -204,7 +204,7 @@ export function registerServerHandlers(
       _event: IpcMainInvokeEvent,
       args: { serverIds: string[]; fallbackSelectedId?: string | null }
     ) => {
-      const idSet = new Set(args.serverIds);
+      const idSet = new Set(Array.isArray(args?.serverIds) ? args.serverIds : []);
       let removed: ServerConfig[] = [];
       const config = await configManager.mutateConfig((config) => {
         removed = config.servers.filter((s) => idSet.has(s.id));
@@ -220,7 +220,7 @@ export function registerServerHandlers(
         // 同单删：服务端二次校验 fallbackSelectedId 仍在剩余 servers 内（防渲染端 store 陈旧传入悬空 id → validateConfig
         // 静默置 null → 0 节点重启 throw / 静默直连）；悬空则回退 DIRECT_SERVER_ID 哨兵。
         if (selectedDeleted) {
-          const fb = args.fallbackSelectedId;
+          const fb = args?.fallbackSelectedId;
           config.selectedServerId =
             fb && config.servers.some((s) => s.id === fb) ? fb : DIRECT_SERVER_ID;
         }

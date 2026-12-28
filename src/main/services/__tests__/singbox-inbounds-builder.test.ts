@@ -272,6 +272,30 @@ describe('buildInbounds — TUN', () => {
     expect(byTag(ibs, 'tun-in').route_exclude_address).toContain('1.2.3.4/32');
   });
 
+  it('自定义规则固定目标节点（域名预解析 IP）同样排除出 TUN（防回流死循环）', () => {
+    const c = cfg({
+      proxyModeType: 'tun',
+      proxyMode: 'smart',
+      servers: [
+        { id: 's1', address: '1.2.3.4', protocol: 'vless', port: 443 },
+        { id: 's2', address: 'node2.example.com', protocol: 'vless', port: 443 },
+      ],
+      selectedServerId: 's1',
+      customRules: [
+        {
+          id: 'r1',
+          type: 'domainSuffix',
+          values: ['example.org'],
+          action: 'proxy',
+          enabled: true,
+          targetServerId: 's2',
+        },
+      ],
+    } as unknown as Partial<UserConfig>);
+    const ibs = withPlatform('darwin', () => buildInbounds(c, { s2: '9.9.9.9' }, deps()));
+    expect(byTag(ibs, 'tun-in').route_exclude_address).toContain('9.9.9.9/32');
+  });
+
   it('选中节点为裸 IPv6 字面量 → 排除 <addr>/128', () => {
     const c = cfg({
       proxyModeType: 'tun',

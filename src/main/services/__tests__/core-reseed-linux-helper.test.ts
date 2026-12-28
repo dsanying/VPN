@@ -142,6 +142,21 @@ describe('ensureWritableCore — Linux helper 模式受管核刷新', () => {
     expect(ret).toBe(MANAGED_BIN); // helper 模式现役核=受管核
   });
 
+  it('darwin + force → seeds through install-core in a temp dir and removes the seed dir afterwards', async () => {
+    setPlatform('darwin');
+    const MAC_BUNDLE = path.join(RESOURCES, 'mac');
+    seedBundle(MAC_BUNDLE, 'sing-box', 'MAC-BUNDLED');
+    const rm = mkRm();
+    const { fn, captured } = mkInstallCore(true);
+
+    const ret = await rm.ensureWritableCore(true, { installCore: fn });
+
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(captured.singbox).toBe('MAC-BUNDLED');
+    expect(fsSync.existsSync(captured.seedDir)).toBe(false);
+    expect(path.basename(ret)).toBe('sing-box');
+  });
+
   it('win32 + force + deps → install-core 不参与（Linux 专属腿），返回 win userData 核', async () => {
     setPlatform('win32');
     seedBundle(WIN_BUNDLE, 'sing-box.exe', 'WIN-BUNDLED');

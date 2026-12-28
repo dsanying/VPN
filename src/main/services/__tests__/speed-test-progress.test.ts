@@ -68,6 +68,58 @@ describe('SpeedTestService 进度与流式回调', () => {
   });
 });
 
+it('legacy Hysteria2 outbound builder retains hopping, obfs, BBR and Chrome-parrot fields', () => {
+  const svc = new SpeedTestService({ addLog: jest.fn() } as never);
+  const build = (
+    svc as unknown as {
+      buildOutbound: (server: unknown, tag: string) => Record<string, unknown>;
+    }
+  ).buildOutbound.bind(svc);
+  const outbound = build(
+    {
+      id: 'hy2',
+      name: 'hy2',
+      protocol: 'hysteria2',
+      address: 'example.com',
+      port: 443,
+      password: 'fictional',
+      hysteria2Settings: {
+        upMbps: 50,
+        downMbps: 200,
+        obfs: {
+          type: 'gecko',
+          password: 'obfs',
+          minPacketSize: 512,
+          maxPacketSize: 1024,
+        },
+        bbrProfile: 'aggressive',
+        disableChromeParrot: true,
+        network: 'udp',
+        serverPorts: '20000:30000,40000:50000',
+        hopInterval: '30s',
+      },
+    },
+    'out-hy2'
+  );
+  expect(outbound).toMatchObject({
+    type: 'hysteria2',
+    tag: 'out-hy2',
+    up_mbps: 50,
+    down_mbps: 200,
+    obfs: {
+      type: 'gecko',
+      password: 'obfs',
+      min_packet_size: 512,
+      max_packet_size: 1024,
+    },
+    bbr_profile: 'aggressive',
+    disable_chrome_parrot: true,
+    network: 'udp',
+    server_ports: ['20000:30000', '40000:50000'],
+    hop_interval: '30s',
+  });
+});
+
 it('one outbound builder exception does not prevent reporting the remaining nodes', async () => {
   const svc = new SpeedTestService({ addLog: jest.fn() } as never, (node) => {
     if (node.id === 'bad') throw new Error('private credentials');

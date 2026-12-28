@@ -288,14 +288,18 @@ export class CoreDownloader {
   async extractCore(filePath: string): Promise<{ corePath: string; extractDir: string }> {
     // 简化实现：不引入 adm-zip/tar 库，为稳健性改用系统命令（tar / powershell Expand-Archive）。
 
-    const extractDir = path.join(app.getPath('temp'), `sing-box-extracted-${Date.now()}`);
+    const extractDir = path.join(
+      app.getPath('temp'),
+      `sing-box-extracted-${Date.now()}-${randomBytes(4).toString('hex')}`
+    );
     fs.mkdirSync(extractDir);
 
     try {
       if (process.platform === 'win32') {
         const { execSync } = require('child_process');
+        const psQuote = (value: string) => value.replace(/'/g, "''");
         execSync(
-          `"${powershellPath()}" -command "Expand-Archive -Path '${filePath}' -DestinationPath '${extractDir}' -Force"`
+          `"${powershellPath()}" -command "Expand-Archive -Path '${psQuote(filePath)}' -DestinationPath '${psQuote(extractDir)}' -Force"`
         );
       } else {
         const { execSync } = require('child_process');

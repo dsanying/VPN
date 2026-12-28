@@ -194,7 +194,7 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       capabilities: this.capabilities,
       // SCM RUNNING 即「已加载」；未安装为 null（对齐 HelperManager.loaded 语义）。
       loaded: installed ? running : null,
-      needsRepair: installed && !ready,
+      needsRepair: installed && (!ready || pathMismatch),
       // 以下为 macOS 专属字段，Windows 恒默认值（消费方契约：先判 backgroundDisabled 再判 needsRepair）。
       backgroundDisabled: false,
       // 核更新写入 userData/core_update 后，服务 binPath 仍指向安装时锁定的 sing-box——比对 ImagePath 的
@@ -321,6 +321,7 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       };
     }
     this.mutationInFlight = true;
+    let pinsTmp: string | null = null;
     try {
       const exe = resourceManager.getWinHelperPath();
       if (!fs.existsSync(exe)) {
@@ -339,7 +340,12 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       if (!token) {
         token = randomBytes(16).toString('hex');
         try {
-          fs.writeFileSync(this.tokenFilePath(), token);
+          fs.writeFileSync(this.tokenFilePath(), token, { mode: 0o600 });
+          try {
+            fs.chmodSync(this.tokenFilePath(), 0o600);
+          } catch {
+            /* Windows ACLs govern access; best effort */
+          }
         } catch (e) {
           return {
             success: false,
@@ -350,7 +356,7 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       }
 
       // pins（SecAudit H1）：install-mihomo 的授权锚点，装/修时用当前 app manifest 刷新，经 UAC 脚本拷入 SYSTEM 侧。
-      const pinsTmp = path.join(
+      pinsTmp = path.join(
         os.tmpdir(),
         `shadowvpn-core-pins-${randomBytes(6).toString('hex')}.json`
       );
@@ -383,6 +389,13 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       return { success: false, error: 'helper 服务安装后未进入就绪态(服务可能启动失败)', status };
     } finally {
       this.mutationInFlight = false;
+      if (pinsTmp) {
+        try {
+          fs.unlinkSync(pinsTmp);
+        } catch {
+          /* ignore */
+        }
+      }
     }
   }
 
@@ -569,9 +582,20 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
   private runElevatedPowerShell(inner: string): Promise<{ success: boolean; error?: string }> {
     return new Promise((resolve) => {
       const stamp = randomBytes(6).toString('hex');
-      const scriptPath = path.join(os.tmpdir(), `shadowvpn-helper-${stamp}.ps1`);
-      const flagPath = path.join(os.tmpdir(), `shadowvpn-helper-${stamp}.done`);
-      const errPath = path.join(os.tmpdir(), `shadowvpn-helper-${stamp}.err`);
+      const privDir = path.join(getUserDataPath(), 'priv');
+      try {
+        fs.mkdirSync(privDir, { recursive: true, mode: 0o700 });
+        try {
+          fs.chmodSync(privDir, 0o700);
+        } catch {
+          /* best effort */
+        }
+      } catch (e) {
+        return resolve({ success: false, error: `创建提权脚本目录失败: ${String(e)}` });
+      }
+      const scriptPath = path.join(privDir, `shadowvpn-helper-${stamp}.ps1`);
+      const flagPath = path.join(privDir, `shadowvpn-helper-${stamp}.done`);
+      const errPath = path.join(privDir, `shadowvpn-helper-${stamp}.err`);
       const script = [
         "$ErrorActionPreference = 'Stop'",
         'try {',
@@ -587,8 +611,18 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       try {
         // BOM 必须存在:PS5.1 对无 BOM 脚本按系统 ANSI 代码页解读,而产品安装路径含「暗影VPN」非 ASCII——
         // 无 BOM 时脚本内嵌路径在解释前已乱码,Copy-Item/New-Service 指向不存在的路径,默认安装路径下 helper 安装必败。
-        fs.writeFileSync(scriptPath, '\ufeff' + script, 'utf8');
+        // O_EXCL + 私有目录防止同用户进程预置/替换将被提权执行的脚本。
+        fs.writeFileSync(scriptPath, '\ufeff' + script, {
+          encoding: 'utf8',
+          mode: 0o600,
+          flag: 'wx',
+        });
       } catch (e) {
+        try {
+          fs.unlinkSync(scriptPath);
+        } catch {
+          /* ignore */
+        }
         return resolve({ success: false, error: `写入提权脚本失败: ${String(e)}` });
       }
       const outer =

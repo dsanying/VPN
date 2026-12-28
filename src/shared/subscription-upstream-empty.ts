@@ -109,6 +109,7 @@ function hasNodeContainer(value: unknown): boolean {
  * 只探一层，不做递归猜测。
  */
 export function unwrapNestedContainer(trimmed: string): string | undefined {
+  trimmed = trimmed.replace(/^\uFEFF+/, '');
   if (trimmed.length === 0 || trimmed.length > 64 * 1024) return undefined;
   if (!trimmed.startsWith('{')) return undefined;
   let parsed: unknown;

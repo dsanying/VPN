@@ -49,6 +49,8 @@ export async function connectMobileRuntime(host: MobileBusinessHost) {
       });
       return;
     }
+    // Events from the old host after its closure are stale; only the recovered host is authoritative.
+    if (unavailable) return;
     for (const listener of [...(listeners.get(channel) ?? [])]) {
       try { listener(undefined, data); } catch { /* A detached view cannot interrupt committed state. */ }
     }

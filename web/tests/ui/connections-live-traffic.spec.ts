@@ -2,6 +2,66 @@ import { expect, test } from './console-guard';
 import { installDesktopMock } from './desktop-mock';
 import { collectOffHeightCharts } from './client-geometry';
 
+type DesktopTestWindow = Window & {
+  desktopTest: { emit: (channel: string, data: unknown) => void };
+};
+
+test('语言切换刷新连接筛选选项标签', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
+  const mock = await prepare(page);
+  await page.evaluate(() => {
+    (window as unknown as DesktopTestWindow).desktopTest.emit('event:connectionsDetail', {
+      connections: [
+        {
+          id: 'one',
+          chains: [],
+          outbound: 'direct',
+          rule: '',
+          metadata: { host: 'example.com', network: 'tcp' },
+        },
+      ],
+      at: Date.now(),
+    });
+  });
+  await page.getByRole('combobox', { name: '出口', exact: true }).click();
+  await expect(page.getByRole('option', { name: '直连' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '切换语言', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connections');
+  await page.getByRole('combobox', { name: 'Outbound', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Direct' })).toBeVisible();
+  await mock.expectNoUnexpectedRequests();
+});
+
+test('连接分页在数据收缩后回落到有效页，不因再次增长跳回旧页', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
+  const mock = await prepare(page);
+  const emit = (count: number) =>
+    page.evaluate((count) => {
+      (window as unknown as DesktopTestWindow).desktopTest.emit('event:connectionsDetail', {
+        connections: Array.from({ length: count }, (_, index) => ({
+          id: `page-${index}`,
+          chains: [],
+          outbound: 'direct',
+          rule: '',
+          metadata: { host: `host-${index}.example.com`, network: 'tcp' },
+        })),
+        at: Date.now(),
+      });
+    }, count);
+  await emit(31);
+  await expect(page.getByText('共 31 条数据', { exact: true })).toBeVisible();
+  await page.locator('.ant-pagination-item-4').click();
+  await expect(page.locator('.ant-pagination-item-active')).toHaveText('4');
+  await emit(1);
+  await expect(page.getByText('共 1 条数据', { exact: true })).toBeVisible();
+  await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+  await emit(31);
+  await expect(page.getByText('共 31 条数据', { exact: true })).toBeVisible();
+  await expect(page.locator('.ant-pagination-item-active')).toHaveText('1');
+  await mock.expectNoUnexpectedRequests();
+});
+
 test('未连接时设备连接完整显示，应用视角和连接看板均可用', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
   const mock = await installDesktopMock(page, { running: false });

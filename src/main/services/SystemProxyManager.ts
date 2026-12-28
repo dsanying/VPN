@@ -772,17 +772,14 @@ export class MacOSSystemProxy extends SystemProxyBase {
   }
 
   async getProxyStatus(): Promise<SystemProxyStatus> {
-    try {
-      // 逐服务检查：代理可能设在非首个服务上（以太网优先 / VPN / 多网卡）。与 enable/disable 遍历全部服务同口径——
-      // 任一服务有启用代理即返回它，避免只看 services[0] 漏检非首服务上的残留代理（macOS 误判"无残留"）。
-      for (const service of await this.getNetworkServices()) {
-        const status = await this.readServiceProxy(service);
-        if (status.enabled) return status;
-      }
-      return { enabled: false };
-    } catch {
-      return { enabled: false };
+    // 逐服务检查：代理可能设在非首个服务上（以太网优先 / VPN / 多网卡）。与 enable/disable 遍历全部服务同口径——
+    // 任一服务有启用代理即返回它，避免只看 services[0] 漏检非首服务上的残留代理（macOS 误判"无残留"）。
+    // 查询失败如实上抛（不返回 enabled:false）：调用方据此保留 marker 待重试，避免「查不出」被当成「非本应用」。
+    for (const service of await this.getNetworkServices()) {
+      const status = await this.readServiceProxy(service);
+      if (status.enabled) return status;
     }
+    return { enabled: false };
   }
 
   /** 读单个网络服务的 http/https/socks 代理（任一启用即 enabled）。DRY 化原三段重复块。 */
@@ -922,6 +919,9 @@ export class LinuxSystemProxy extends SystemProxyBase {
       this.log('warn', `无法获取原始代理设置: ${error}`);
     }
 
+    // marker 提前写（intent）：enable 期间崩溃/强杀也留 marker，供下次启动恢复（disable 成功/失败回滚才会删）。
+    this.writeMarker(`${address}:${httpPort}`, this.originalSettings, `${address}:${socksPort}`);
+
     try {
       await retry(
         async () => {
@@ -953,12 +953,17 @@ export class LinuxSystemProxy extends SystemProxyBase {
         },
         { maxRetries: 1, delay: 500 }
       );
-      // 持久化 marker：标记系统代理由 暗影VPN 设置（崩溃/强杀后下次启动据此恢复）+ 携带 originalSettings
-      // 快照（跨平台：disableProxySync 关机时新建实例 originalSettings=null，需从 marker 读回恢复）。
-      this.writeMarker(`${address}:${httpPort}`, this.originalSettings, `${address}:${socksPort}`);
       this.log('info', 'Linux 系统代理设置成功');
     } catch (error) {
       this.log('error', `设置 Linux 系统代理失败: ${error}`);
+      // 失败兜底（fail-closed，与 Win/macOS 同口径）：有真实旧代理 → 恢复；无快照 → 置 none，避免半写残留
+      // 指向本应用死端口。disableProxy 成功会清 marker，失败则保留 marker 交下次启动重试。
+      try {
+        await this.disableProxy();
+      } catch (rollbackError) {
+        this.log('error', `失败兜底关闭/恢复 Linux 系统代理失败: ${rollbackError}`);
+        this.clearMarker();
+      }
       throw error;
     }
   }
@@ -1107,8 +1112,9 @@ export class LinuxSystemProxy extends SystemProxyBase {
         socksProxy,
         ...(bypass !== undefined ? { bypass } : {}),
       };
-    } catch {
-      return { enabled: false };
+    } catch (error) {
+      // 查询失败如实上抛（与 Windows/macOS 同口径）：调用方据此保留 marker，不把「查不出」当「未启用」。
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 

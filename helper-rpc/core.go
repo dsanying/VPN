@@ -28,7 +28,7 @@ func InstallMihomo(legacyBinary, source, digest string, pins *CorePins) error {
 	if !filepath.IsAbs(legacyBinary) || len(digest) != 64 {
 		return fmt.Errorf("invalid core installation arguments")
 	}
-	data, err := os.ReadFile(source)
+	data, err := ReadRegularFile(source)
 	if err != nil {
 		return fmt.Errorf("read core: %w", err)
 	}

@@ -106,6 +106,23 @@ it('nonfinite or negative cache timestamps cannot overwrite valid measurements',
   }
 });
 
+it('a failed durable save leaves the in-memory cache unchanged', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'node-measurements-'));
+  try {
+    const file = path.join(dir, 'node-measurements.json');
+    const store = new NodeMeasurementStore(file);
+    const fingerprint = measurementFingerprint(node);
+    await store.save([node], undefined, { example: { fingerprint, latency: 20, testedAt: 1000 } });
+    closeMeasurementDatabases(path.join(dir, 'measurements.sqlite'));
+    await expect(
+      store.save([node], undefined, { example: { fingerprint, latency: 30, testedAt: 2000 } })
+    ).rejects.toThrow('closed');
+    expect((await store.get([node])).example).toMatchObject({ latency: 20, testedAt: 1000 });
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 it('rechecks formerly unsupported QUIC entries without erasing the measured region', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'node-measurements-'));
   try {

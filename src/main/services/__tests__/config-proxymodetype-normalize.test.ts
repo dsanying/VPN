@@ -79,3 +79,23 @@ describe('proxyModeType 归一化（validateConfig → 权威 camelCase）', () 
     expect(() => cm.validateConfig(makeConfig('bogus'))).toThrow(/proxyModeType/);
   });
 });
+
+describe('proxyMode 归一化（validateConfig → 规范小写）', () => {
+  let cm: ConfigManager;
+  beforeEach(() => {
+    cm = new ConfigManager(path.join(TMP, `pm-${Date.now()}-${Math.random()}.json`));
+  });
+
+  it.each(['GLOBAL', 'Smart', 'direct'])('大小写混写 %s → 规范小写', (proxyMode) => {
+    const cfg = makeConfig('systemProxy');
+    cfg.proxyMode = proxyMode as UserConfig['proxyMode'];
+    cm.validateConfig(cfg);
+    expect(cfg.proxyMode).toBe(proxyMode.toLowerCase());
+  });
+
+  it('非法值 → throw', () => {
+    const cfg = makeConfig('systemProxy');
+    cfg.proxyMode = 'bogus' as UserConfig['proxyMode'];
+    expect(() => cm.validateConfig(cfg)).toThrow(/proxyMode/);
+  });
+});

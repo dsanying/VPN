@@ -82,7 +82,13 @@ export function buildTrayCallbacks(deps: TrayActionDeps) {
       }
     },
     onShowWindow: () => {
-      void showWindow();
+      void Promise.resolve(showWindow()).catch((error) => {
+        logManager.addLog(
+          'error',
+          `Failed to show window from tray: ${error instanceof Error ? error.message : String(error)}`,
+          'Main'
+        );
+      });
     },
     onQuit: () => {
       // 收敛到单一退出管线：app.quit() → before-quit(置 isQuitting) → close 放行 → will-quit → cleanupResources → exit
@@ -91,9 +97,13 @@ export function buildTrayCallbacks(deps: TrayActionDeps) {
     onSelectServer: async (serverId: string) => {
       const proxyManager = getProxyManager();
       try {
-        const config = prepareAutomaticTakeover(await configManager.loadConfig());
-        config.selectedServerId = serverId;
-        await configManager.saveConfig(config);
+        const config = await configManager.mutateConfig((config) => {
+          if (!config.servers.some((server) => server.id === serverId)) {
+            throw new Error(`Server not found: ${serverId}`);
+          }
+          config.selectedServerId = serverId;
+          Object.assign(config, prepareAutomaticTakeover(config));
+        });
         logManager.addLog('info', `Server selected from tray: ${serverId}`, 'Main');
 
         // 如果代理正在运行，应用新服务器：切节点走 switchMode（clash_api 热切换、不断流），
@@ -113,11 +123,10 @@ export function buildTrayCallbacks(deps: TrayActionDeps) {
     onChangeProxyMode: async (mode: ProxyMode) => {
       const proxyManager = getProxyManager();
       try {
-        const config = prepareAutomaticTakeover({
-          ...(await configManager.loadConfig()),
-          proxyMode: mode,
+        const config = await configManager.mutateConfig((config) => {
+          config.proxyMode = mode;
+          Object.assign(config, prepareAutomaticTakeover(config));
         });
-        await configManager.saveConfig(config);
         logManager.addLog('info', `Proxy mode changed from tray: ${mode}`, 'Main');
 
         // 如果代理正在运行，重启以应用新模式（走 restart()：start 腿失败会清残留系统代理，防死端口断网）
@@ -136,10 +145,22 @@ export function buildTrayCallbacks(deps: TrayActionDeps) {
       }
     },
     onOpenSettings: () => {
-      void showWindow('/settings');
+      void Promise.resolve(showWindow('/settings')).catch((error) => {
+        logManager.addLog(
+          'error',
+          `Failed to open settings from tray: ${error instanceof Error ? error.message : String(error)}`,
+          'Main'
+        );
+      });
     },
     onManageServers: () => {
-      void showWindow('/nodes/groups');
+      void Promise.resolve(showWindow('/nodes/groups')).catch((error) => {
+        logManager.addLog(
+          'error',
+          `Failed to open servers from tray: ${error instanceof Error ? error.message : String(error)}`,
+          'Main'
+        );
+      });
     },
     onSpeedTest: async () => {
       // 全量测速经唯一编排器 runSpeedTest：传播副作用（渲染广播 + 托盘回写 + 测速态）统一在一处。

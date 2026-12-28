@@ -272,10 +272,10 @@ export function buildMacUpdateScript(opts: {
     '  osascript -e "do shell script \\"/bin/bash \'$ELEV\'\\" with administrator privileges" 2>/dev/null',
     '  rm -f "$ELEV"',
     'fi',
-    // 仅当新版确到位（$DEST 存在且无残留 $BAK=替换成功）才善后；失败则 $BAK/$STAGE 保留可人工恢复、不删 DMG 便于重试
+    // 仅当新版确到位（$DEST 存在、无残留 $BAK 且 $STAGE 已被 mv 消费）才善后；失败回滚后 $STAGE 仍在，不能被误判成功。
     opts.confirmation
-      ? 'if [ -d "$DEST" ] && [ -d "$BAK" ]; then'
-      : 'if [ -d "$DEST" ] && [ ! -d "$BAK" ]; then',
+      ? 'if [ -d "$DEST" ] && [ -d "$BAK" ] && [ ! -d "$STAGE" ]; then'
+      : 'if [ -d "$DEST" ] && [ ! -d "$BAK" ] && [ ! -d "$STAGE" ]; then',
     '  xattr -dr com.apple.quarantine "$DEST" 2>/dev/null',
     '  rm -rf "$STAGE" 2>/dev/null',
     ...(opts.confirmation

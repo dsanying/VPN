@@ -80,7 +80,12 @@ final class NativeApkUpdater {
         validateAsset(url, version, expected);
         if (closed) throw new IllegalStateException("更新已取消");
         File dir = directory(), ready = new File(dir, expected.substring(7).toLowerCase(Locale.ROOT) + ".apk");
-        if (ready.isFile()) { try { verify(ready, version, expected); return remember(url, version, expected); } catch (Exception invalid) { if (!ready.delete()) throw new IOException("无法清理旧更新文件"); } }
+        if (ready.isFile()) {
+            boolean valid = false;
+            try { verify(ready, version, expected); valid = true; }
+            catch (Exception invalid) { if (!ready.delete()) throw new IOException("无法清理旧更新文件"); }
+            if (valid) return remember(url, version, expected);
+        }
         if (candidates == null || candidates.length() < 1 || candidates.length() > MIRRORS.size() + 1) throw new IllegalArgumentException("无效下载路径");
         for (int i = 0; i < candidates.length(); i++) if (!transportAllowed(url, candidates.getString(i))) throw new SecurityException("未授权下载镜像");
         Exception failure = null;
@@ -99,7 +104,10 @@ final class NativeApkUpdater {
                 if (!temporary.renameTo(ready)) throw new IOException("无法保存更新文件");
                 return remember(url, version, expected);
             } catch (SecurityException unsafe) { throw unsafe; }
-            catch (Exception error) { failure = error; }
+            catch (Exception error) {
+                if (closed) throw new IllegalStateException("更新已取消", error);
+                failure = error;
+            }
             finally { active = null; if (temporary.exists()) temporary.delete(); }
         }
         throw new IOException("全部软件更新下载路径失败", failure);

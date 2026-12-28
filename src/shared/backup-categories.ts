@@ -66,8 +66,18 @@ const EXCLUDED_FROM_BACKUP: readonly string[] = [
   'ruleResourceUpdateIntervalHours',
 ];
 
+const FORBIDDEN_KEYS: Record<string, boolean> = {
+  ['__proto__']: true,
+  constructor: true,
+  prototype: true,
+};
+
 function isGeneralKey(key: string): boolean {
-  return !DATA_FIELDS.includes(key) && !EXCLUDED_FROM_BACKUP.includes(key);
+  return (
+    FORBIDDEN_KEYS[key] !== true &&
+    !DATA_FIELDS.includes(key) &&
+    !EXCLUDED_FROM_BACKUP.includes(key)
+  );
 }
 
 /** 某 config 是否含通用设置字段（排除法：存在任一非数据键）。 */

@@ -276,6 +276,7 @@ export function buildInbounds(
       // 绝杀级修复（多服务器版本）：应用分流选中的其它节点 IP 也必须排除，否则连它们的流量回流进 TUN 死循环。
       const allServerIds = new Set([
         config.selectedServerId as string,
+        ...effectiveCustomRules(config).map((r) => r.targetServerId),
         ...effectiveAppRules(config).map((r) => r.targetServerId),
       ]);
       for (const serverId of allServerIds) {

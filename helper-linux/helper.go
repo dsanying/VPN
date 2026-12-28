@@ -147,7 +147,7 @@ func installCore(srcDir, wantHash string) string {
 	if srcDir == "" || len(wantHash) != 64 {
 		return "ERR bad-args"
 	}
-	sbData, err := os.ReadFile(filepath.Join(srcDir, "sing-box"))
+	sbData, err := helperrpc.ReadRegularFile(filepath.Join(srcDir, "sing-box"))
 	if err != nil {
 		return "ERR read-singbox " + err.Error()
 	}
@@ -164,6 +164,20 @@ func installCore(srcDir, wantHash string) string {
 	if err != nil {
 		return "ERR readdir " + err.Error()
 	}
+	// 预检全部条目：拒绝符号链接/FIFO/设备等非普通文件（root 读 app 可写目录），
+	// 同时避免写入一半才失败留下半套内核。真正读取时再用 O_NOFOLLOW 打开防 TOCTOU。
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return "ERR stat " + e.Name() + " " + err.Error()
+		}
+		if !info.Mode().IsRegular() {
+			return "ERR unsafe-entry " + e.Name()
+		}
+	}
 	if err := os.MkdirAll(coreDir, 0o755); err != nil {
 		return "ERR mkdir " + err.Error()
 	}
@@ -176,7 +190,7 @@ func installCore(srcDir, wantHash string) string {
 		srcNames[name] = true
 		data := sbData
 		if name != "sing-box" {
-			if data, err = os.ReadFile(filepath.Join(srcDir, name)); err != nil {
+			if data, err = helperrpc.ReadRegularFile(filepath.Join(srcDir, name)); err != nil {
 				return "ERR read " + name + " " + err.Error()
 			}
 		}
@@ -237,7 +251,45 @@ func terminateChild(c *exec.Cmd, done <-chan struct{}) {
 	}
 }
 
-func watchParent(ppid int, c *exec.Cmd, done <-chan struct{}) {
+// procStartTime reads the process start tick (field 22) from /proc/<pid>/stat,
+// used as a PID-reuse-resistant identity for the parent app process.
+func procStartTime(pid int) string {
+	if pid <= 0 {
+		return ""
+	}
+	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return ""
+	}
+	return parseProcStartTime(string(data))
+}
+
+// parseProcStartTime parses field 22 (starttime) from a Linux /proc/<pid>/stat
+// line. The comm field can contain spaces and parentheses, so split after the
+// final ')'. Returns "" when the line is malformed.
+func parseProcStartTime(stat string) string {
+	end := strings.LastIndexByte(stat, ')')
+	if end < 0 || end+2 >= len(stat) {
+		return ""
+	}
+	fields := strings.Fields(stat[end+2:])
+	// fields[0] is state (field 3), so field 22 is fields[19].
+	if len(fields) < 20 {
+		return ""
+	}
+	value := fields[19]
+	if value == "" {
+		return ""
+	}
+	for _, c := range value {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+	return value
+}
+
+func watchParent(ppid int, ppidStart string, c *exec.Cmd, done <-chan struct{}) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for {
@@ -252,7 +304,15 @@ func watchParent(ppid int, c *exec.Cmd, done <-chan struct{}) {
 		if !current {
 			return
 		}
+		dead := false
 		if err := syscall.Kill(ppid, 0); err == syscall.ESRCH {
+			dead = true
+		} else if err == nil && ppidStart != "" {
+			if cur := procStartTime(ppid); cur != "" && cur != ppidStart {
+				dead = true
+			}
+		}
+		if dead {
 			mu.Lock()
 			if child != c {
 				mu.Unlock()
@@ -374,6 +434,10 @@ func executeCommand(ctx context.Context, cmd string, args *helperrpc.Arguments) 
 		logPath := args.Next()
 		fwd := args.Next()
 		ppid, _ := strconv.Atoi(args.Next())
+		var ppidStart string
+		if ppid > 0 {
+			ppidStart = procStartTime(ppid)
+		}
 
 		if shuttingDown {
 			fmt.Fprintln(conn, "ERR shutting-down")
@@ -480,7 +544,7 @@ func executeCommand(ctx context.Context, cmd string, args *helperrpc.Arguments) 
 			mu.Unlock()
 		}()
 		if ppid > 0 {
-			go watchParent(ppid, c, done)
+			go watchParent(ppid, ppidStart, c, done)
 		}
 		fmt.Fprintf(conn, "OK started %d\n", c.Process.Pid)
 	default:

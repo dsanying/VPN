@@ -4,6 +4,7 @@
  */
 
 import { app } from 'electron';
+import { randomBytes } from 'crypto';
 import fs = require('fs');
 import * as path from 'path';
 
@@ -1142,9 +1143,12 @@ export class CoreUpdateService {
       return { ok: true, version, versionLine };
     }
 
-    const tmpCfg = path.join(app.getPath('temp'), `shadowvpn-preflight-${Date.now()}.json`);
+    const tmpCfg = path.join(
+      app.getPath('temp'),
+      `shadowvpn-preflight-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}.json`
+    );
     try {
-      fs.writeFileSync(tmpCfg, cfgJson, 'utf-8');
+      fs.writeFileSync(tmpCfg, cfgJson, { encoding: 'utf-8', mode: 0o600 });
       const execFileAsync = require('util').promisify(require('child_process').execFile);
       await execFileAsync(newCorePath, ['check', '-c', tmpCfg]);
       this.logManager.addLog(

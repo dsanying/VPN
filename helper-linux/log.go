@@ -46,7 +46,7 @@ func openUserLog(name string, uid, gid uint32) (*os.File, error) {
 			file.Close()
 			return nil, err
 		}
-	} else if info.Sys().(*syscall.Stat_t).Uid != uid {
+	} else if stat, ok := info.Sys().(*syscall.Stat_t); !ok || stat.Uid != uid || stat.Nlink != 1 {
 		file.Close()
 		return nil, fmt.Errorf("log-file-not-owned")
 	}

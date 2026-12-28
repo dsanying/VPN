@@ -42,7 +42,7 @@ const extractDir = join(work, 'extracted');
 try {
   console.log(`downloading sing-box-dashboard (${manifest.commit}) → ${zipPath} ...`);
   // -L 跟随重定向；-f 失败返回非零（不把 404 页面当成功）；--retry 抗瞬时网络抖动。
-  execFileSync('curl', ['-fL', '--retry', '3', '-o', zipPath, ZIP_URL], { stdio: 'inherit' });
+  execFileSync('curl', ['-fL', '--retry', '3', '--connect-timeout', '15', '--max-time', '600', '-o', zipPath, ZIP_URL], { stdio: 'inherit' });
   const actualSha256 = createHash('sha256').update(readFileSync(zipPath)).digest('hex');
   if (actualSha256 !== manifest.archiveSha256) throw new Error('官方面板归档 SHA-256 不匹配');
 

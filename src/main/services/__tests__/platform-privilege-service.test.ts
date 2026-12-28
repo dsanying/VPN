@@ -36,7 +36,7 @@ import {
 } from '../PlatformPrivilegeService';
 import type { LogLevel } from '../../../shared/types';
 import { powershellPath } from '../../utils/win-system32';
-import { setPlatform, restorePlatform } from './platform-test-utils';
+import { setPlatform, restorePlatform, REAL_PLATFORM } from './platform-test-utils';
 
 afterAll(() => {
   try {
@@ -47,7 +47,10 @@ afterAll(() => {
 });
 
 // process.platform mock 走共享夹具（mock 后须还原，防污染同进程其他 suite）。
-afterEach(restorePlatform);
+afterEach(() => {
+  restorePlatform();
+  jest.restoreAllMocks();
+});
 
 // --- PrivilegeContext mock ---------------------------------------------------------
 // isTunMode 可控（其余回调提权决策路径用不到，给 noop 占位避免 undefined 调用报错）。
@@ -220,14 +223,19 @@ describe('PlatformPrivilegeService.buildElevatedLaunchCommand', () => {
 // ============================================================================
 
 describe('PlatformPrivilegeService.generateWatchdogScript', () => {
-  it('darwin → bash wrapper：isWindows=false + 路径 singbox-wrapper.sh + 脚本含 stopflag 轮询/父进程存活/TERM→KILL', () => {
+  it('darwin → bash wrapper：isWindows=false + 私有随机脚本路径 + 脚本含 stopflag 轮询/父进程存活/TERM→KILL', () => {
     setPlatform('darwin');
     const svc = makeSvc(true);
     const result = svc.generateWatchdogScript();
     expect(result.isWindows).toBe(false);
-    expect(result.path).toBe(path.join(TMP, 'singbox-wrapper.sh'));
+    expect(result.path).not.toBe(path.join(TMP, 'singbox-wrapper.sh'));
+    expect(result.path.startsWith(path.join(TMP, 'priv'))).toBe(true);
     // 文件真实写出
     expect(fsSync.existsSync(result.path)).toBe(true);
+    if (REAL_PLATFORM !== 'win32') {
+      expect(fsSync.statSync(path.dirname(result.path)).mode & 0o777).toBe(0o700);
+      expect(fsSync.statSync(result.path).mode & 0o777).toBe(0o700);
+    }
     const script = fsSync.readFileSync(result.path, 'utf8');
     // shebang + 关键看护逻辑字面
     expect(script.startsWith('#!/bin/bash')).toBe(true);
@@ -241,12 +249,14 @@ describe('PlatformPrivilegeService.generateWatchdogScript', () => {
     expect(script).toContain('net.inet.ip.forwarding');
   });
 
-  it('win32 → PowerShell .ps1：isWindows=true + 路径 shadowvpn-win-watchdog.ps1 + 脚本含 param/Start-Process/Stop-Process', () => {
+  it('win32 → PowerShell .ps1：isWindows=true + 私有随机脚本路径 + 脚本含 param/Start-Process/Stop-Process', () => {
     setPlatform('win32');
     const svc = makeSvc(true);
     const result = svc.generateWatchdogScript();
     expect(result.isWindows).toBe(true);
-    expect(result.path).toBe(path.join(TMP, 'shadowvpn-win-watchdog.ps1'));
+    expect(result.path).not.toBe(path.join(TMP, 'shadowvpn-win-watchdog.ps1'));
+    expect(result.path.startsWith(path.join(TMP, 'priv'))).toBe(true);
+    expect(result.path.endsWith('.ps1')).toBe(true);
     expect(fsSync.existsSync(result.path)).toBe(true);
     const script = fsSync.readFileSync(result.path, 'utf8');
     // Mandatory 参数声明
@@ -262,6 +272,48 @@ describe('PlatformPrivilegeService.generateWatchdogScript', () => {
     expect(script).toContain('$parent.ProcessName -ne $ParentName');
     // 强停兜底
     expect(script).toContain('Stop-Process -Id $sbId -Force');
+  });
+});
+
+describe('PlatformPrivilegeService.ensureCapabilities script staging', () => {
+  it('writes the pkexec script in a private random directory and removes it afterwards', async () => {
+    setPlatform('linux');
+    const core = path.join(TMP, `core-${Date.now()}`);
+    fsSync.writeFileSync(core, 'core');
+    const ctx = { ...makeCtx(true), singboxPath: () => core };
+    const svc = new PlatformPrivilegeService(ctx, null);
+    const internals = svc as unknown as {
+      execCapture: (bin: string, args: string[]) => Promise<string>;
+      runPkexecScript: (path: string) => Promise<{ success: boolean; error?: string }>;
+    };
+    const rulesPath = '/etc/polkit-1/rules.d/49-shadowvpn-resolved.rules';
+    const origExists = fsSync.existsSync.bind(fsSync);
+    jest
+      .spyOn(fsSync, 'existsSync')
+      .mockImplementation((p: unknown) =>
+        p === rulesPath ? false : origExists(p as Parameters<typeof origExists>[0])
+      );
+    jest.spyOn(internals, 'execCapture').mockResolvedValue('cap_net_admin=ep');
+    let capturedPath = '';
+    let dirMode = 0;
+    let content = '';
+    jest.spyOn(internals, 'runPkexecScript').mockImplementation(async (scriptPath) => {
+      capturedPath = scriptPath;
+      dirMode = fsSync.statSync(path.dirname(scriptPath)).mode & 0o777;
+      content = fsSync.readFileSync(scriptPath, 'utf8');
+      return { success: true };
+    });
+    const originalGetuid = process.getuid;
+    process.getuid = () => 1000;
+    try {
+      await svc.ensureCapabilities();
+    } finally {
+      process.getuid = originalGetuid;
+    }
+    expect(capturedPath).not.toBe(path.join(TMP, 'shadowvpn-linux-tun-setup.sh'));
+    if (process.platform !== 'win32') expect(dirMode).toBe(0o700);
+    expect(content).toContain('shadowvpn-linux-tun-setup-ok');
+    expect(fsSync.existsSync(path.dirname(capturedPath))).toBe(false);
   });
 });
 

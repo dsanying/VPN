@@ -106,3 +106,30 @@ test.each(['stats:subscribe','stats:unsubscribe'])('recovery preserves desired o
   expect(calls.filter(value=>value.channel==='stats:subscribe')).toHaveLength(channel==='stats:subscribe'?2:1);
   await runtime.close();
 });
+
+test('stale events from a closed host are ignored until recovery completes', async()=>{
+  let event!: (value:{channel:string;data:unknown})=>void;
+  let releaseBootstrap!: ()=>void;
+  let bootstraps=0;
+  const host:MobileBusinessHost={
+    clientBootstrap:jest.fn(async()=>{
+      bootstraps++;
+      if(bootstraps>1)await new Promise<void>(resolve=>{releaseBootstrap=resolve;});
+      return {capabilities:{platform:'android',vpn:true,connectionOwner:true,systemProxy:false,desktopLoginAutostart:false,externalCoreReplacement:false} as const};
+    }),
+    clientInvoke:jest.fn(async options=>({success:true,data:options})),
+    clientDisconnect:jest.fn(async()=>{}),
+    addListener:jest.fn(async(_name,listener)=>{event=listener;return{remove:jest.fn(async()=>{})};}),
+  };
+  const runtime=await connectMobileRuntime(host);const received=jest.fn();
+  runtime.transport.on('fixture:event',received);
+  event({channel:'client:hostClosed',data:{}});
+  event({channel:'fixture:event',data:{stale:true}});
+  expect(received).not.toHaveBeenCalled();
+  await Promise.resolve();
+  releaseBootstrap();
+  await runtime.transport.invoke('config:get');
+  event({channel:'fixture:event',data:{fresh:true}});
+  expect(received).toHaveBeenCalledWith(undefined,{fresh:true});
+  await runtime.close();
+});

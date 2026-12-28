@@ -560,6 +560,11 @@ export class HelperManager implements IPrivilegedHelper {
         token = randomBytes(16).toString('hex');
         try {
           fs.writeFileSync(this.tokenFilePath(), token, { mode: 0o600 });
+          try {
+            fs.chmodSync(this.tokenFilePath(), 0o600);
+          } catch {
+            /* best effort */
+          }
         } catch (e) {
           return {
             success: false,

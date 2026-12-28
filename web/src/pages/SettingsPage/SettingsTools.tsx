@@ -129,7 +129,7 @@ export function BackupTools() {
               run(async () => {
                 const result = await api.backup.importApply(backupPath, categories);
                 if (!result.success) throw new Error(result.error);
-                await useAppStore.getState().loadConfig();
+                await useAppStore.getState().reloadConfig();
                 setBackupPath(undefined);
                 notifyActionSuccess('save');
               }, 'save')

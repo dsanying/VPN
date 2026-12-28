@@ -63,6 +63,9 @@ describe('generic upstream-empty enrichment', () => {
       JSON.parse(inner)
     );
     expect(JSON.parse(unwrapNestedContainer(`{"data":${inner}}`)!)).toEqual(JSON.parse(inner));
+    expect(JSON.parse(unwrapNestedContainer(`\uFEFF{"data":${inner}}`)!)).toEqual(
+      JSON.parse(inner)
+    );
     expect(JSON.parse(unwrapNestedContainer(`{"result":{"outbounds":[]}}`)!)).toEqual({
       outbounds: [],
     });

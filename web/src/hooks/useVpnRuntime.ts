@@ -187,11 +187,11 @@ export function useVpnRuntime() {
       subscribeOperationalFeedback(),
       unlockApi.onProgress(({ serviceId, result }) => state().setUnlockProgress(serviceId, result)),
       unlockApi.onUpdated((snapshot) => state().applyUnlockSnapshot(snapshot)),
-      unlockApi.onInvalidated(() => state().beginUnlockCheck()),
+      unlockApi.onInvalidated((payload) => state().applyUnlockInvalidated(payload)),
       api.config.onChanged(({ newValue }) => {
         if (newValue && Array.isArray((newValue as UserConfig).servers))
           state().applyConfigFromEvent(newValue);
-        else void state().loadConfig();
+        else void state().reloadConfig();
         refresh();
       }),
       api.proxy.onStarted(refresh),

@@ -95,7 +95,10 @@ const electronAPI = {
       channel: string,
       listener: (event: IpcRendererEvent, ...args: any[]) => void
     ): (() => void) => {
-      const wrappedListener = (event: IpcRendererEvent, ...args: any[]) => listener(event, ...args);
+      // 不把 Electron IpcRendererEvent 原样跨界（其 sender 暴露特权 WebContents 方法），
+      // 仅传空事件占位保持 (event, ...args) 回调签名，payload 参数原样透传。
+      const wrappedListener = (_event: IpcRendererEvent, ...args: any[]) =>
+        listener({} as IpcRendererEvent, ...args);
       ipcRenderer.on(channel, wrappedListener);
       // 账本：按 (listener proxy, channel) 记 wrapped，供 off(channel, listener) 真退订。
       // contextBridge 对同一渲染层函数的重复跨界若保持 proxy 身份则账本命中；不保持则 off 回退直调（不劣于原状）。
@@ -118,7 +121,9 @@ const electronAPI = {
     },
 
     once: (channel: string, listener: (event: IpcRendererEvent, ...args: any[]) => void) => {
-      ipcRenderer.once(channel, listener);
+      ipcRenderer.once(channel, (_event: IpcRendererEvent, ...args: any[]) =>
+        listener({} as IpcRendererEvent, ...args)
+      );
     },
 
     /**

@@ -388,11 +388,15 @@ final class NativeClientPrimitives implements AutoCloseable {
             boolean begun = false;
             try {
                 CompletableFuture<JSObject> completed = NativeRuntime.begin(); begun = true;
+                // Attach before dispatching so a synchronous startService failure also settles this call.
+                completed.whenComplete((state, error) -> {
+                    if (error == null) call.resolve(state);
+                    else call.reject(message(error), "VPN_STOP_FAILED", error);
+                });
                 context.startService(new Intent(context, ShadowVpnService.class).setAction(ShadowVpnService.ACTION_STOP));
-                completed.whenComplete((state, error) -> { if (error == null) call.resolve(state); else call.reject(error.getMessage(), "VPN_STOP_FAILED"); });
             } catch (Exception e) {
-                if (begun) NativeRuntime.complete(true, e.getMessage());
-                else call.reject(e.getMessage(), e);
+                if (begun) NativeRuntime.complete(true, message(e));
+                else call.reject(message(e), "VPN_STOP_FAILED", e);
             }
         });
     }

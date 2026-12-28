@@ -19,6 +19,7 @@ import { LogManager } from './LogManager';
 import { safeRedirectFetch } from '../safe-redirect-fetch';
 import { PortableImportParser } from '../../shared/import-parser';
 import { PortableSubscriptionParser } from '../../shared/subscription-content-parser';
+import { normalizeSubscriptionInput } from '../../shared/portable-codec';
 import {
   enrichUpstreamEmpty,
   unwrapNestedContainer,
@@ -59,8 +60,6 @@ export class SubscriptionService {
   private proxiedSessionPort: number | null = null;
   // 固定路径端口读取器；由宿主注入，代理不可用不伪装为直连成功。
   private requestPortsProvider: (() => { direct: number; proxy: number } | null) | null = null;
-  // fetchSubscription 内部暂存：本次响应已解析的用量头（解析失败 throw 时由 catch 带给调用方回写）。
-  private pendingUserInfo: SubscriptionConfig['userInfo'] | undefined;
 
   constructor(protocolParser: ProtocolParser, logManager: LogManager) {
     this.protocolParser = protocolParser;
@@ -377,6 +376,8 @@ export class SubscriptionService {
     /** §16.3.4：304 命中 → servers 空、调用方短路 reconcile（仅刷元数据）。 */
     notModified?: boolean;
   }> {
+    // Per-call metadata only: concurrent fetches must never observe another request's usage header.
+    let pendingUserInfo: SubscriptionConfig['userInfo'] | undefined;
     try {
       // url 常含 ?token=，日志脱敏（去 query）防 token 落 app.log。
       this.logManager.addLog(
@@ -411,9 +412,11 @@ export class SubscriptionService {
         this.logManager.addLog('info', '订阅流量信息已获取', 'Subscription');
       }
       // 归一化（算出 used/remaining）后暂存：解析失败时 catch 原样附给调用方回写，UI 才能显示「已用尽」。
-      this.pendingUserInfo = parseSubscriptionUsage(userInfo, [], undefined);
+      pendingUserInfo = parseSubscriptionUsage(userInfo, [], undefined);
 
-      const trimmed = text.trim();
+      // Strip BOM/CR before envelope probing so a BOM-prefixed JSON envelope is still unwrapped and
+      // provider detection sees the real first key.
+      const trimmed = normalizeSubscriptionInput(text).trim();
       // 信封 data 内含节点配置（机场把 Clash/sing-box 包进 data）→ 解包后继续原解析，不误报；
       // 空内容（任何形态：空信封/登录页/纯文本）由解析器统一抛 EmptySubscriptionContentError，
       // 宿主 catch 后经 enrichUpstreamEmpty 用标准用量头归一成带原因的语义化错误。
@@ -458,7 +461,7 @@ export class SubscriptionService {
       // 结构化「空内容」（任何响应形态下解析得 0 节点）→ 用标准用量头归一为带原因的语义化错误；
       // 其余错误（网络/体积等）原样上抛。用量头一并带给调用方（流量用尽/停用时机场仍回 200+用量头，
       // 丢弃会让 UI 用量冻结在旧值）。不覆盖 error 已有字段。
-      const enriched = enrichUpstreamEmpty(error, this.pendingUserInfo);
+      const enriched = enrichUpstreamEmpty(error, pendingUserInfo);
       if (enriched !== error) {
         const context = enriched as Error & ParseFailureContext;
         Object.assign(error, {
@@ -468,9 +471,8 @@ export class SubscriptionService {
         });
       }
       if (typeof error === 'object' && error !== null && error.userInfo === undefined) {
-        error.userInfo = this.pendingUserInfo;
+        error.userInfo = pendingUserInfo;
       }
-      this.pendingUserInfo = undefined;
       throw error;
     }
   }
@@ -490,12 +492,17 @@ export class SubscriptionService {
     const tempSubId = randomUUID(); // 不入库
     try {
       const { text } = await this.fetchSubscriptionText(url, viaProxy, userAgent);
-      const { servers } = await this.parseSubscriptionContent(text.trim(), tempSubId, {
-        allowProviders: true,
-        viaProxy,
-        userAgent,
-        throwOnEmpty: true,
-      });
+      const normalized = normalizeSubscriptionInput(text).trim();
+      const { servers } = await this.parseSubscriptionContent(
+        unwrapNestedContainer(normalized) ?? normalized,
+        tempSubId,
+        {
+          allowProviders: true,
+          viaProxy,
+          userAgent,
+          throwOnEmpty: true,
+        }
+      );
       return {
         ok: true,
         nodeCount: servers.length,

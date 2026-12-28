@@ -86,34 +86,36 @@ export class NodeMeasurementStore {
   ): Promise<void> {
     await this.load();
     const valid = new Map(nodes.map((node) => [node.id, measurementFingerprint(node, target)]));
-    for (const id of Object.keys(this.records))
-      if (this.records[id].fingerprint !== valid.get(id)) delete this.records[id];
+    const next: NodeMeasurements = Object.create(null);
+    for (const [id, record] of Object.entries(this.records))
+      if (record.fingerprint === valid.get(id)) next[id] = record;
     for (const [id, record] of Object.entries(measured))
       if (
         Number.isFinite(record.latency) &&
         Number.isFinite(record.testedAt) &&
         record.testedAt >= 0 &&
         record.fingerprint === valid.get(id) &&
-        (!this.records[id] || record.testedAt >= this.records[id].testedAt)
+        (!next[id] || record.testedAt >= next[id].testedAt)
       ) {
         // A failed country lookup does not erase a previously measured exit region.
-        this.records[id] = {
+        next[id] = {
           ...record,
           detail: record.detail
             ? {
                 ...record.detail,
-                exit: record.detail.exit ?? this.records[id]?.detail?.exit,
+                exit: record.detail.exit ?? next[id]?.detail?.exit,
                 gateway: record.detail.gateway?.countryCode
                   ? record.detail.gateway
                   : !record.detail.gateway ||
-                      record.detail.gateway.ip === this.records[id]?.detail?.gateway?.ip
-                    ? (this.records[id]?.detail?.gateway ?? record.detail.gateway)
+                      record.detail.gateway.ip === next[id]?.detail?.gateway?.ip
+                    ? (next[id]?.detail?.gateway ?? record.detail.gateway)
                     : record.detail.gateway,
               }
-            : this.records[id]?.detail,
+            : next[id]?.detail,
         };
       }
-    this.database.replace('node', this.records);
+    this.database.replace('node', next);
+    this.records = next;
   }
 }
 /** All due nodes enter the same bounded-concurrency run; freshness matches the UI. */

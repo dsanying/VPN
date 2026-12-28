@@ -61,10 +61,21 @@ describe('notifyUser', () => {
     expect(showMock).not.toHaveBeenCalled();
   });
 
-  it('提供 onClick → 注册 click 监听', () => {
+  it('提供 onClick → 注册 click 监听且触发回调', () => {
     const cb = jest.fn();
     notifyUser('t', 'b', cb);
-    expect(onMock).toHaveBeenCalledWith('click', cb);
+    const click = onMock.mock.calls.find(([event]) => event === 'click');
+    expect(click).toBeTruthy();
+    click![1]();
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('onClick 抛异常 → 静默吞掉，不外抛', () => {
+    notifyUser('t', 'b', () => {
+      throw new Error('click failed');
+    });
+    const click = onMock.mock.calls.find(([event]) => event === 'click');
+    expect(() => click![1]()).not.toThrow();
   });
 
   it('未提供 onClick → 不注册监听', () => {

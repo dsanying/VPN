@@ -197,6 +197,8 @@ export class DnsInterfaceWatcher {
 
   /** 停止：杀子进程 + 反注册 resume + 取消在飞去抖。幂等、best-effort（每步独立 try，单步失败不阻断其余）。 */
   stop(): void {
+    // 先置未启动态：kill 触发的 close/迟到 data 事件必须视为停后事件，不得再排去抖或降级轮询。
+    this.started = false;
     if (this.debounceHandle !== null) {
       this.deps.clearSchedule(this.debounceHandle);
       this.debounceHandle = null;
@@ -227,7 +229,6 @@ export class DnsInterfaceWatcher {
       }
     }
     this.lineBuffer = '';
-    this.started = false;
     // 复位降级态：同实例再次 start() 应重新尝试事件源，而不是继承上一代的降级轮询。
     this.pollIntervalMs = this.deps.pollIntervalMs ?? 0;
   }
@@ -243,6 +244,7 @@ export class DnsInterfaceWatcher {
 
   /** stdout chunk → 按行切分 → 命中触发行即排去抖。chunk 可能含半行，跨 chunk 用 lineBuffer 拼接。 */
   private onStdoutData(chunk: Buffer | string): void {
+    if (!this.started) return;
     this.lineBuffer += chunk.toString();
     const parts = this.lineBuffer.split('\n');
     this.lineBuffer = parts.pop() ?? ''; // 末段可能是半行，留回缓存等下个 chunk 补全。
@@ -273,6 +275,7 @@ export class DnsInterfaceWatcher {
    * （若开启）与 resume 腿仍是兜底。
    */
   private scheduleReconcile(reason: string): void {
+    if (!this.started) return;
     if (this.debounceHandle !== null) {
       this.deps.clearSchedule(this.debounceHandle);
     }

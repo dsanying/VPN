@@ -123,7 +123,7 @@ func installCore(srcDir, wantHash string) string {
 	if srcDir == "" || len(wantHash) != 64 {
 		return "ERR bad-args"
 	}
-	sbData, err := os.ReadFile(filepath.Join(srcDir, "sing-box"))
+	sbData, err := helperrpc.ReadRegularFile(filepath.Join(srcDir, "sing-box"))
 	if err != nil {
 		return "ERR read-singbox " + err.Error()
 	}
@@ -141,6 +141,20 @@ func installCore(srcDir, wantHash string) string {
 	if err != nil {
 		return "ERR readdir " + err.Error()
 	}
+	// 预检全部条目：拒绝符号链接/FIFO/设备等非普通文件（root 读 app 可写目录），
+	// 同时避免写入一半才失败留下半套内核。真正读取时再用 O_NOFOLLOW 打开防 TOCTOU。
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return "ERR stat " + e.Name() + " " + err.Error()
+		}
+		if !info.Mode().IsRegular() {
+			return "ERR unsafe-entry " + e.Name()
+		}
+	}
 	if err := os.MkdirAll(coreDir, 0o755); err != nil {
 		return "ERR mkdir " + err.Error()
 	}
@@ -152,7 +166,7 @@ func installCore(srcDir, wantHash string) string {
 		name := e.Name()
 		data := sbData
 		if name != "sing-box" {
-			data, err = os.ReadFile(filepath.Join(srcDir, name))
+			data, err = helperrpc.ReadRegularFile(filepath.Join(srcDir, name))
 			if err != nil {
 				return "ERR read " + name + " " + err.Error()
 			}

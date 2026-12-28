@@ -109,6 +109,46 @@ describe('parseXrayOutbounds', () => {
     expect(ss.shadowsocksSettings?.password).toBe('sspw');
   });
 
+  it('preserves grpc multiMode and http transport method/headers', () => {
+    const r = parseXrayOutbounds(
+      [
+        {
+          protocol: 'vless',
+          tag: 'grpc',
+          settings: { vnext: [{ address: 'a.com', port: 443, users: [{ id: 'u1' }] }] },
+          streamSettings: {
+            network: 'grpc',
+            security: 'tls',
+            grpcSettings: { serviceName: 'svc', multiMode: true },
+          },
+        },
+        {
+          protocol: 'vmess',
+          tag: 'http',
+          settings: { vnext: [{ address: 'b.com', port: 443, users: [{ id: 'u2' }] }] },
+          streamSettings: {
+            network: 'http',
+            security: 'tls',
+            httpSettings: {
+              path: '/h',
+              host: ['h.example.com'],
+              method: 'PUT',
+              headers: { 'X-Test': ['one', 'two'] },
+            },
+          },
+        },
+      ],
+      NOW
+    );
+    expect(r.servers[0].grpcSettings).toEqual({ serviceName: 'svc', multiMode: true });
+    expect(r.servers[1].httpSettings).toEqual({
+      path: '/h',
+      host: ['h.example.com'],
+      method: 'PUT',
+      headers: { 'X-Test': ['one', 'two'] },
+    });
+  });
+
   it('不支持协议计 skipped；内部协议(freedom) 忽略不计', () => {
     const r = parseXrayOutbounds(
       [

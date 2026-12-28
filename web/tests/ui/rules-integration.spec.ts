@@ -86,6 +86,43 @@ for (const operation of ['新增', '编辑'] as const)
     await mock.expectNoUnexpectedRequests();
   });
 
+test('编辑已卸载应用的应用规则仍可按名称搜索到原应用', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
+  const mock = await installDesktopMock(page);
+  await page.goto('/#/rules');
+  await expect(page.getByRole('heading', { level: 1, name: '规则', exact: true })).toBeVisible();
+  await page.evaluate(async () => {
+    const harness = (window as any).desktopTest;
+    const config = structuredClone(harness.getConfig());
+    config.appRoutingEnabled = true;
+    config.customAppPresets = [
+      {
+        id: 'old-a',
+        name: 'old-a',
+        installedApplication: {
+          id: 'old-a',
+          name: 'old-a',
+          path: '/Applications/old-a.app',
+          processPaths: ['/Applications/old-a.app/Contents/MacOS/main'],
+          processPathRegex: [],
+          coverage: 'bundle',
+        },
+      },
+    ];
+    config.appRules = [{ appId: 'old-a', enabled: true, action: 'direct' }];
+    await (window as any).electron.ipcRenderer.invoke('config:save', { config });
+  });
+  const row = page.locator('tr[data-row-key="application:old-a"]');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: '编辑', exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  const picker = drawer.getByRole('combobox', { name: '选择应用', exact: true });
+  await picker.click();
+  await page.keyboard.type('old-a');
+  await expect(page.getByRole('option', { name: /old-a/ })).toBeVisible();
+  await mock.expectNoUnexpectedRequests();
+});
+
 test('匹配与应用同表排序，域名移到应用上方后按同一列表保存', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
   const mock = await installDesktopMock(page);

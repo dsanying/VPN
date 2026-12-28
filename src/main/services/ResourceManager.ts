@@ -1,5 +1,6 @@
 import { app } from 'electron';
 import * as path from 'path';
+import { randomBytes } from 'crypto';
 import fs = require('fs/promises');
 import type { LogLevel } from '../../shared/types';
 import type { LogManager } from './LogManager';
@@ -391,15 +392,19 @@ export class ResourceManager {
     if (this.platform === 'darwin') {
       // 仅 force（§5 reseed 决策）+ 注入了 helper installCore 时才重播种；否则 no-op（保持改动前行为）。
       if (force && deps?.installCore) {
+        let seedDir: string | null = null;
         try {
           const os = require('os') as typeof import('os');
-          const seedDir = path.join(os.tmpdir(), 'shadowvpn-core-reseed');
-          await fs.mkdir(seedDir, { recursive: true });
-          await fs.copyFile(this.getBundledSingBoxPath(), path.join(seedDir, 'sing-box'));
+          seedDir = await fs.mkdtemp(path.join(os.tmpdir(), 'shadowvpn-core-reseed-'));
+          const seedBin = path.join(seedDir, 'sing-box');
+          await fs.copyFile(this.getBundledSingBoxPath(), seedBin);
+          await fs.chmod(seedBin, 0o755);
           const r = await deps.installCore(seedDir);
           if (!r.ok) this.log('warn', `随包内核重播种失败: ${r.error ?? ''}`);
         } catch (e) {
           this.log('warn', `随包内核刷新失败: ${(e as Error)?.message ?? e}`);
+        } finally {
+          if (seedDir) await fs.rm(seedDir, { recursive: true, force: true }).catch(() => {});
         }
       }
       return this.getSingBoxPath();
@@ -585,14 +590,17 @@ export class ResourceManager {
    * tmp 失败/rename 被 AV 锁 → 抛给上层 catch 告警回落降级（不留半残破文件占着 dst 位）。
    */
   private async atomicCopy(src: string, dst: string): Promise<void> {
-    const tmp = `${dst}.tmp`;
+    // Unique temp name so concurrent heal/reseed writers cannot interleave bytes in one .tmp.
+    const tmp = `${dst}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     try {
       await fs.copyFile(src, tmp);
       await fs.chmod(tmp, 0o755);
       await fs.rename(tmp, dst);
+      await fs.unlink(`${dst}.tmp`).catch(() => {}); // Drop legacy fixed-name leftovers.
     } catch (e) {
       // chmod/rename 失败（如 Windows AV 持 .tmp 扫描锁）→ 清理半残 .tmp 防跨重启累积，再抛给调用方降级。
       await fs.unlink(tmp).catch(() => {});
+      await fs.unlink(`${dst}.tmp`).catch(() => {});
       throw e;
     }
   }

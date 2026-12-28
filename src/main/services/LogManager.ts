@@ -215,7 +215,7 @@ export class LogManager extends EventEmitter implements ILogManager {
     this.foldIndex.clear();
     await this.enqueue(async () => {
       await this.initPromise;
-      await fs.writeFile(this.logFilePath, '', 'utf-8');
+      await fs.writeFile(this.logFilePath, '', { encoding: 'utf-8', mode: 0o600 });
       for (let i = 1; i <= this.maxLogFiles; i++)
         await this.ignoreMissing(() => fs.unlink(this.rotatedPath(i)));
     });

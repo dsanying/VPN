@@ -145,6 +145,29 @@ describe('§15 doTestAllServers 分流 + testServersViaMainCore 编排', () => {
     expect(selectCalls).toHaveLength(0);
   });
 
+  it('主核报告可用但池没有端口 → 不静默空跑，回退临时核', async () => {
+    const events: string[] = [];
+    const selectCalls: { k: number; tag: string }[] = [];
+    const probe = makeProbe({ poolPorts: [] }, events, selectCalls);
+    const svc = new SpeedTestService(
+      mockLog,
+      () => ({}),
+      () => probe
+    );
+    const proxySpy = jest
+      .spyOn(
+        svc as unknown as {
+          testServersViaProxy: (...a: unknown[]) => Promise<Map<string, number | null>>;
+        },
+        'testServersViaProxy'
+      )
+      .mockResolvedValue(new Map([['s1', 88]]));
+    const { results } = await svc.testAllServers([vless('s1')]);
+    expect(proxySpy).toHaveBeenCalledTimes(1);
+    expect(results.get('s1')).toBe(88);
+    expect(selectCalls).toHaveLength(0);
+  });
+
   it('未注入 getMainCoreProbe（单测/兜底）→ 恒走临时核路径，池零影响', async () => {
     const svc = new SpeedTestService(mockLog, () => ({}));
     const proxySpy = jest
