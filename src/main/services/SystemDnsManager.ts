@@ -204,8 +204,8 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
 
   /**
    * 方案B：挑接管前的内网 LAN 解析器（私网 IPv4，排除受控 IP）。读失败/无私网解析器 → null。
-   * marker 在（接管已激活，如 switchMode 重启的 start 腿——stop 腿因 stopping 守卫未还原）→ 生效解析器已是受控 IP，
-   * 改用 marker.original（接管前真实 LAN）；否则（干净启动）读 scutil/netsh 生效解析器（含 DHCP 下发的）。
+   * 干净启动读 scutil/netsh 生效解析器（含 DHCP 下发的）；异常残留（marker 尚在 / 系统 DNS 仍是受控 IP）时
+   * 再以活体 DHCP lease 与 marker.original 兜底，避免拿到受控 IP 自身。
    */
   async getLanResolverForDns(): Promise<string | null> {
     try {
@@ -214,8 +214,8 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
       // 旧 marker 若排在前面，会把 dns-lan 指到旧网关的解析器（新网络里不可达），内网域名全灭。三路合并去重，
       // pickLanResolverIp 按序取第一个私网 IPv4（异常态：系统 DNS 仍是受控 IP → 新鲜值无私网 → 落活体/marker）。
       const fresh = await this.readEffectiveResolvers().catch((): string[] => []);
-      // 活体探测（接管免疫）：mid-session 重启（更新 apply / 换配置的停→立刻起）时系统 DNS 仍是上一会话的
-      // 受控 IP（stop 腿按设计不还原），新鲜值=scutil 只剩受控 IP；marker.original 又因 setDns 捕获用的
+      // 活体探测（接管免疫）：崩溃残留/外部接管等情况下系统 DNS 可能仍是上一会话的
+      // 受控 IP（正常 stop→start 已由 stopInner 还原），新鲜值=scutil 只剩受控 IP；marker.original 又因 setDns 捕获用的
       // networksetup -getdnsservers 对 DHCP 模式返空（校园网正是 DHCP 下发）而无私网候选——两路同时失效 →
       // lanResolver=null → split-horizon 三腿整条不发 → ai.cuhk.edu.cn 单腿落公网 DoH 视图 → 内网 API 断
       // （2026-11-01 真机实证：14:58 内核 apply 重启后即坏，此前 11 小时的内网答案全靠 cache.db 旧缓存掩盖）。

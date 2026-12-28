@@ -62,14 +62,12 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
       version: opts.checkResult.latestVersion,
       versionLine: `sing-box version ${opts.checkResult.latestVersion}`,
     });
-    const stageSpy = jest
-      .spyOn(svc as any, 'stageCore')
-      .mockImplementation((_d: any, v: any, _h: any) => ({
-        version: v,
-        dir: '/tmp/staged',
-        stagedAt: 'now',
-        coreSha256: 'a'.repeat(64),
-      }));
+    const stageSpy = jest.spyOn(svc as any, 'stageCore').mockImplementation((_d: any, v: any) => ({
+      version: v,
+      dir: '/tmp/staged',
+      stagedAt: 'now',
+      coreSha256: 'a'.repeat(64),
+    }));
     jest.spyOn(svc as any, 'saveAutoState').mockImplementation(() => {});
     let autoState: any = {};
     jest.spyOn(svc as any, 'loadAutoState').mockImplementation(() => autoState);
@@ -94,7 +92,34 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
     });
     await svc.runAutoUpdateCycle();
     expect(downloadSpy).toHaveBeenCalledTimes(1);
-    expect(stageSpy).toHaveBeenCalledWith(expect.any(String), '1.13.14', 'a'.repeat(64));
+    expect(stageSpy).toHaveBeenCalledWith(expect.any(String), '1.13.14');
+  });
+
+  it('stageCore 记录的是暂存后主二进制的 sha256，而不是下载压缩包摘要（否则落位凭证闸恒判不符）', () => {
+    const os = require('os');
+    const realPath = require('path');
+    const { createHash } = require('crypto');
+    const sourceDir = fs.mkdtempSync(realPath.join(os.tmpdir(), 'shadowvpn-stage-src-'));
+    const coreName = process.platform === 'win32' ? 'sing-box.exe' : 'sing-box';
+    const binary = 'extracted-sing-box-binary';
+    fs.writeFileSync(realPath.join(sourceDir, coreName), binary);
+    const svc = new CoreUpdateService(makeLogManager());
+    const stagedDir = realPath.join(sourceDir, 'staged');
+    const internals = svc as unknown as {
+      getStagedDir: () => string;
+      saveAutoState: (patch: unknown) => void;
+      stageCore: (dir: string, version: string) => { coreSha256?: string };
+    };
+    jest.spyOn(internals, 'getStagedDir').mockReturnValue(stagedDir);
+    jest.spyOn(internals, 'saveAutoState').mockImplementation(() => {});
+    try {
+      const staged = internals.stageCore(sourceDir, '1.14.11');
+      const expected = createHash('sha256').update(binary).digest('hex');
+      expect(staged.coreSha256).toBe(expected);
+      expect(fs.readFileSync(realPath.join(stagedDir, coreName), 'utf8')).toBe(binary);
+    } finally {
+      fs.rmSync(sourceDir, { recursive: true, force: true });
+    }
   });
 
   /**

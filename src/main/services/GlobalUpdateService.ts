@@ -34,6 +34,10 @@ export class GlobalUpdateService {
   getSnapshot(): GlobalUpdateSnapshot {
     return { ...this.snapshot, items: this.snapshot.items.map((item) => ({ ...item })) };
   }
+  /** 是否有 apply 正在执行：空闲自动安装据此避让，不抢跑并在 busy 失败后不误记「本会话已试过」。 */
+  isApplying(): boolean {
+    return this.applying;
+  }
   start(): void {
     if (this.started) return;
     this.started = true;
@@ -158,18 +162,20 @@ export class GlobalUpdateService {
   }
   async apply(kind: UpdateKind): Promise<GlobalUpdateSnapshot> {
     if (this.applying) throw new Error('Update preparation is busy');
-    // 已预备的更新独立于在途检查：等待检查结束而非拒绝，避免「待重启」按钮在慢速检查期间不可点或点击报错。
-    while (this.flight || this.versionFlight) {
-      try {
-        await (this.flight ?? this.versionFlight);
-      } catch {
-        /* A failed check must not block applying an already-prepared update. */
-      }
-    }
-    if (!this.snapshot.items.some((item) => item.kind === kind && item.status === 'ready'))
-      throw new Error('No prepared update');
+    // 入口同步置闸：下方等待在途检查的 await 期间也必须挡住第二个 apply（否则两个调用都越过 busy 检查、
+    // 先后执行 deps.apply，停/启代理与换核窗口互相踩踏）。
     this.applying = true;
     try {
+      // 已预备的更新独立于在途检查：等待检查结束而非拒绝，避免「待重启」按钮在慢速检查期间不可点或点击报错。
+      while (this.flight || this.versionFlight) {
+        try {
+          await (this.flight ?? this.versionFlight);
+        } catch {
+          /* A failed check must not block applying an already-prepared update. */
+        }
+      }
+      if (!this.snapshot.items.some((item) => item.kind === kind && item.status === 'ready'))
+        throw new Error('No prepared update');
       const appliedKinds = (await this.deps.apply(kind)) ?? [kind];
       this.markApplied(appliedKinds);
     } finally {

@@ -688,9 +688,11 @@ export class CoreUpdateService {
   }
 
   /** 把解压目录（含核心+配套文件）复制到 userData/core-staged 暂存，写元数据。返回 staged 信息。
-   *  coreSha256：主二进制官方摘要（下载链路已验），随 state 持久化——applyStagedNow 落位时交 helper 复验，
-   *  防「state 文件被改指向任意目录」借道 install-core 写 root 受保护目录（SecAudit H1 的 staging 侧收口）。 */
-  private stageCore(sourceDir: string, version: string, coreSha256: string): StagedCoreInfo {
+   *  coreSha256：**暂存后的主二进制** sing-box 的 sha256，随 state 持久化——tryApplyStaged 落位前与 helper
+   *  install-core 均复验主二进制本身；防「state 文件被改指向任意目录」借道写 root 受保护目录（SecAudit H1 的
+   *  staging 侧收口）。注意不能直接存下载压缩包的官方摘要：安装校验对象是解压后的二进制，二者必然不同，
+   *  存压缩包摘要会让每次自动更新都在落位前被判凭证不符并清理（2026-12-28 真机日志实证 1.14.11 被丢弃）。 */
+  private stageCore(sourceDir: string, version: string): StagedCoreInfo {
     const dir = this.getStagedDir();
     // 清掉旧暂存目录，避免不同版本文件残留混入
     try {
@@ -705,11 +707,12 @@ export class CoreUpdateService {
         fs.copyFileSync(src, path.join(dir, file));
       }
     }
+    const coreName = process.platform === 'win32' ? 'sing-box.exe' : 'sing-box';
     const staged: StagedCoreInfo = {
       version,
       dir,
       stagedAt: new Date().toISOString(),
-      coreSha256,
+      coreSha256: sha256File(path.join(dir, coreName)),
     };
     this.saveAutoState({ staged });
     this.logManager.addLog(
@@ -817,8 +820,9 @@ export class CoreUpdateService {
           );
           throw new Error('Core compatibility validation failed');
         }
-        // 暂存（从解压目录复制到 core-staged，因临时目录随后清理）。sha256 随 staged 持久化，落位时 helper 复验。
-        this.stageCore(path.dirname(extracted.corePath), preflight.version ?? latest, sha256);
+        // 暂存（从解压目录复制到 core-staged，因临时目录随后清理）。stageCore 对暂存后的主二进制重算
+        // sha256 随 state 持久化，落位前与 helper install-core 复验同一对象（压缩包摘要只在 downloadFile 校验）。
+        this.stageCore(path.dirname(extracted.corePath), preflight.version ?? latest);
         // 下载后立即尝试落位（代理未运行→直接换；运行中→保持 staged，延到安全窗口）
         await this.tryApplyStaged('post-download', true);
       } finally {

@@ -2326,8 +2326,11 @@ if (gotTheLock) {
       if (!item) return;
       if (softwareAutoInstallTried.has(item.version ?? '')) return;
       if (proxyManager?.getStatus().running) return;
-      softwareAutoInstallTried.add(item.version ?? '');
+      // 另一条更新 apply（更新链路自动应用 core/data/订阅）在飞时不抢跑，也不消耗本版本唯一自动尝试机会；
+      // 其结束后 publish 会再次触发本闸门。
+      if (globalUpdateService.isApplying()) return;
       if (softwareAutoInstallPending) return;
+      softwareAutoInstallTried.add(item.version ?? '');
       softwareAutoInstallPending = true;
       logManager.addLog(
         'info',
@@ -2337,11 +2340,10 @@ if (gotTheLock) {
       try {
         await globalUpdateService.apply('software');
       } catch (error) {
-        logManager.addLog(
-          'warn',
-          `软件更新自动安装失败,保留侧边栏手动入口: ${error instanceof Error ? error.message : error}`,
-          'Main'
-        );
+        const message = error instanceof Error ? error.message : String(error);
+        // busy 属并发竞争而非安装失败：归还本版本的自动尝试机会，下一次 publish/停止触发时重试。
+        if (message.includes('busy')) softwareAutoInstallTried.delete(item.version ?? '');
+        logManager.addLog('warn', `软件更新自动安装失败,保留侧边栏手动入口: ${message}`, 'Main');
       } finally {
         softwareAutoInstallPending = false;
       }

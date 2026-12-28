@@ -414,8 +414,9 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   private privilegeService: PlatformPrivilegeService | null = null;
   // ensureSystemProxyCleared 单飞：终态清理可能被 giveUp/健康检查/信号死多路并发触发，防重复 disable。
   private clearingSystemProxy = false;
-  // ensureSystemDnsRestored 单飞：与系统代理同终态多路并发，防重复 restore。
-  private clearingSystemDns = false;
+  // ensureSystemDnsRestored 单飞：多路并发共享同一次还原；共享 promise（而非布尔早退），
+  // 让停核路径必须等到系统 DNS 真正还原后才继续拆 TUN。
+  private systemDnsRestorePromise: Promise<void> | null = null;
   /**
    * 链路变化 watcher（issue #368 后语义）：**核起即起、三平台、与 DNS 接管解耦**。
    * macOS 侧仍负责接管重灌（门控 shouldReconcileDns：TUN+marker 在+**引擎存活**）；三平台共同负责链路变化后补刷 OS DNS 缓存。
@@ -1681,6 +1682,10 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   }
 
   private async stopInner(opts?: { quitting?: boolean }): Promise<void> {
+    // 停核前先还原接管中的系统 DNS：TUN 拆除后若系统 DNS 仍指向 8.8.8.8，接入网 DNS 不再被劫持进核，
+    // 应用在 stop→start 空窗里解析 split-horizon 域名（ai.cuhk.edu.cn 等）会拿到公网边缘 IP 并缓存，
+    // 后续按 IP 直连无法再被域名/CUHK 规则纠正。必须在拆核之前完成（含无核早退/崩溃残留路径）。
+    await this.ensureSystemDnsRestored();
     await this.nodeAdapters?.stop();
     await this.compatibilityCores.close();
     // 出口路由托管清理：趁内核接口还在先删 exit 拆半默认路由（best-effort、绝不抛）。幂等,若已无则 no-op。
@@ -1759,9 +1764,9 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     // macOS 停核断网安全网（补回腿）：放在最后——sing-box 已完全退出（sing-tun unsetRoutes 已跑），此刻若检测全局
     // default 缺失即补回起核前快照的网关。best-effort、绝不抛，不扰动上方已调试好的拆除时序。非 macOS no-op。
     await this.restoreDefaultRouteIfMissing();
-    // 停核收尾 → best-effort 刷 OS DNS 缓存（fire-and-forget，绝不阻塞停止；restoreDns 由用户停止前置的
-    // ensureSystemProxyCleared → ensureSystemDnsRestored 收口，先于本方法）。清掉 TUN+FakeIP 会话期系统解析器
-    // 缓存的假 IP——停核后仍命中会致直连态撞不可达的假地址。重启经 stop+start 各刷一次，可接受、不去抖。
+    // 停核收尾 → best-effort 刷 OS DNS 缓存（fire-and-forget，绝不阻塞停止；系统 DNS 还原已在 stopInner
+    // 入口完成，崩溃/外部死亡路径由 ensureSystemProxyCleared → ensureSystemDnsRestored 收口）。清掉 TUN+FakeIP
+    // 会话期系统解析器缓存的假 IP——停核后仍命中会致直连态撞不可达的假地址。重启经 stop+start 各刷一次，可接受、不去抖。
     this.flushOsDnsCacheBestEffort('stop');
   }
 
@@ -6939,7 +6944,8 @@ rm -f "$STOPFLAG"
     if (this.stopping) return; // 主动停止/重启中 → 跳过，避免清了又被 start() reconcile 设回的竞态
     // 系统 DNS 还原与系统代理清理同终态点收口（各自 marker + 单飞门控，互不影响）：让每条「核已死」路径
     // （giveUp/健康检查/信号死·崩溃/重启 catch/外部死亡/用户停止前置）都顺带还原可能残留的受控 DNS，
-    // 无需在 7 处终态点各加一行。stopping 守卫共用（重启 stop 腿跳过，由 start reconcile 重设/还原）。
+    // 无需在 7 处终态点各加一行。重启 stop 腿的系统 DNS 还原另由 stopInner 入口无条件执行（拆 TUN 前必须
+    // 先还原，不能等 start reconcile）；本方法的 stopping 守卫只影响系统代理部分。
     await this.ensureSystemDnsRestored();
     if (this.clearingSystemProxy) return; // 单飞：多路终态并发只清一次
     const mgr = this.systemProxyManager;
@@ -7033,7 +7039,8 @@ rm -f "$STOPFLAG"
    * stopping 早返回语义打架。
    */
   async ensureSystemDnsRestored(): Promise<void> {
-    if (this.clearingSystemDns) return; // 单飞：多路终态并发只还原一次
+    // 单飞：多路并发共享同一个在飞 promise（调用方 await 到的都是还原完成，而非早退看到半完成态）。
+    if (this.systemDnsRestorePromise) return this.systemDnsRestorePromise;
     // 本方法覆盖全部「核已死」终态点（崩溃/外部死亡/giveUp 这些不经 stop()，经 ensureSystemProxyCleared 收口），
     // 故顺带停 watcher。issue #368 后 watcher 不再只服务 DNS 接管，停它的理由也随之变了：不是「接管失效仍空转」，
     // 而是**核已死**——刷缓存与重灌都失去对象。幂等：watcher 不在则 no-op。放 marker 判定之前：无 marker
@@ -7044,16 +7051,21 @@ rm -f "$STOPFLAG"
     // 仅当 DNS 确由 暗影VPN 接管（marker 在）才动手 → 不误改用户自配/系统默认 DNS
     if (!mgr.hasMarker()) return;
 
-    this.clearingSystemDns = true;
+    const restore = (async () => {
+      try {
+        await mgr.restoreDns();
+      } catch (e) {
+        this.logToManager(
+          'warn',
+          `终态还原系统 DNS 失败: ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
+    })();
+    this.systemDnsRestorePromise = restore;
     try {
-      await mgr.restoreDns();
-    } catch (e) {
-      this.logToManager(
-        'warn',
-        `终态还原系统 DNS 失败: ${e instanceof Error ? e.message : String(e)}`
-      );
+      await restore;
     } finally {
-      this.clearingSystemDns = false;
+      if (this.systemDnsRestorePromise === restore) this.systemDnsRestorePromise = null;
     }
   }
 

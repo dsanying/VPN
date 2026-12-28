@@ -80,6 +80,27 @@ it('apply waits for an in-flight check instead of rejecting, then applies the pr
     'applied'
   );
 });
+it('second apply while one is waiting/applying throws busy and never runs deps.apply twice', async () => {
+  const deps = fixture();
+  deps.prepare.core.mockResolvedValue({
+    kind: 'core',
+    status: 'ready',
+    restart: 'proxy',
+  });
+  await deps.service.check();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  deps.apply.mockImplementation(() => gate);
+  const first = deps.service.apply('core');
+  expect(deps.service.isApplying()).toBe(true);
+  await expect(deps.service.apply('core')).rejects.toThrow('Update preparation is busy');
+  release();
+  await first;
+  expect(deps.apply).toHaveBeenCalledTimes(1);
+  expect(deps.service.isApplying()).toBe(false);
+});
 it('apply waiting on a check still rejects when the check leaves no prepared update', async () => {
   const { service, prepare, apply } = fixture();
   let finish!: () => void;
