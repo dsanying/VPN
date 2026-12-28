@@ -1,6 +1,6 @@
 /**
  * GFW DNS 投毒 decoy IP 集（R3 防御层，§14.4）—— GFW 对被墙域名注入的伪造应答指向**有限已知 IP 段**
- * （Facebook/Twitter/Dropbox + 历史单点）。node-dns-race 命中这些 IP 的应答判 POISONED、弃之不抢跑
+ * （Facebook/Twitter/Dropbox + 旧单点）。node-dns-race 命中这些 IP 的应答判 POISONED、弃之不抢跑
  * （first-clean-wins），令干净上游胜出。纯字节匹配、零 I/O、可逐字节单测。
  *
  * 来源：GFWatch（USENIX Security '21 "How Great is the Great Firewall?"，https://gfwatch.org）+ 社区维护清单
@@ -41,7 +41,7 @@ function parseV6(cidr: string): DecoyCidr {
   return { bytes, prefixLen: parseInt(len, 10) };
 }
 
-// Facebook（含 face:b00c v6）/ Twitter / Dropbox 段 + 历史单点 + 本机实测样本。
+// Facebook（含 face:b00c v6）/ Twitter / Dropbox 段 + 旧单点 + 本机实测样本。
 const V4_DECOY_CIDRS: readonly DecoyCidr[] = [
   '31.13.0.0/16',
   '66.220.0.0/16',
@@ -57,7 +57,7 @@ const V4_DECOY_CIDRS: readonly DecoyCidr[] = [
   '162.125.0.0/16', // Dropbox
   '185.45.7.0/24', // 实测 chat.openai 185.45.7.x
   '45.114.11.0/24', // 实测 gemini 45.114.11.25
-  '8.7.198.45/32', // 历史单点
+  '8.7.198.45/32', // 旧单点
   '46.82.174.68/32',
   '59.24.3.173/32',
   '93.46.8.89/32',

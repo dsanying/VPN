@@ -1,7 +1,7 @@
 /**
  * sing-box 版本解析的单一权威。
  *
- * 历史问题：配置生成层（ProxyManager）曾用 `parseFloat("1." + minor)` 判断版本带，
+ * 旧问题：配置生成层（ProxyManager）曾用 `parseFloat("1." + minor)` 判断版本带，
  * 这会把 minor 当小数 —— "1.9" → 1.9 被误判为 > 1.13，"1.20" → 1.2 被误判为 < 1.13。
  * 核心更新层（CoreUpdateService）则早已用整数编码避开该坑。此模块把两边统一到整数编码。
  */

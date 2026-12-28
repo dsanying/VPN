@@ -16,7 +16,7 @@
 import type { ServerConfig, ProxyExitBlock } from '@shared/types';
 import { isSpeedTestable } from '@shared/endpoint-routes';
 
-/** 陈旧阈值：超此时长未重测视为历史值；主进程保存记录，自动任务按成功/失败周期刷新。单一真值。 */
+/** 陈旧阈值：超此时长未重测视为旧值；主进程保存记录，自动任务按成功/失败周期刷新。单一真值。 */
 export { NODE_MEASUREMENT_FRESH_MS as STALE_MS } from '@shared/node-availability';
 import { measurementExpired } from '@shared/node-availability';
 

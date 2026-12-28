@@ -9,7 +9,7 @@ import { SPEED_TEST_CONCURRENCY, type NodeProbeDetails } from '../../shared/spee
 /**
  * 测速编排单一入口（根治：托盘 + 渲染 IPC 两入口都只调它）。
  *
- * 历史病灶：托盘 onSpeedTest 与渲染 IPC speed-test-handlers 各自手写「testAllServers + 广播 + 回写托盘」，
+ * 旧实现病灶：托盘 onSpeedTest 与渲染 IPC speed-test-handlers 各自手写「testAllServers + 广播 + 回写托盘」，
  * 必然漂移——IPC 入口漏了 `trayManager.updateSpeedTestResults`，导致服务器页测速不同步到托盘列表。
  * 此函数把全部传播副作用（渲染逐节点广播 + 进度广播 + 托盘回写 + 测速态）收敛在唯一一处，
  * 结构上杜绝再次漂移；新增入口只需调它，自动获得一致传播。
@@ -335,7 +335,7 @@ async function runSpeedTestInternal(
     }
     const result = { ...runResult, details: { ...runResult.details, ...details } };
     // 唯一回写托盘点：合并入托盘延迟显示（不替换 → 子集/单节点测速不塌缩）+ isSpeedTesting=false + 菜单重建。
-    // toast 仅托盘入口（notifyTrayToast=true）触发——渲染入口（服务器页/首页）测速由 use-speed-test 自弹，避免双 toast。
+    // toast 仅托盘入口（notifyTrayToast=true）触发——渲染入口（服务器页/主界面）测速由 use-speed-test 自弹，避免双 toast。
     // §16.2：outcome + 波前缺席数透传给托盘 toast（interrupted → 「测速中断」；skipped → 副行「N 未纳入」，见 App.tsx）。
     getTrayManager()?.updateSpeedTestResults(runResult.results, config.servers, {
       ...(nodeRegions ? { nodeRegions, nodeRegionSources } : {}),

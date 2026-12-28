@@ -90,7 +90,7 @@ export interface StatsWorkerHostOptions {
   workerPath: string;
   /** 流量帧 relay（batch3：经 registry 只发给 'stats' 订阅者；main 侧 isUiActive 门控后调用）。 */
   onStats: (s: TrafficStats) => void;
-  /** 连接聚合 relay（首页拓扑；batch3：经 registry 只发给 'aggregate' 订阅者；门控后调用，issue #227）。 */
+  /** 连接聚合 relay（连接页拓扑；batch3：经 registry 只发给 'aggregate' 订阅者；门控后调用，issue #227）。 */
   onAggregate: (agg: ConnectionsAggregate) => void;
   /** 连接明细 relay（batch3 §3.7：detail 由 pull 改 push topic；经 registry 只发给 'detail' 订阅者；门控后调用）。 */
   onDetail: (conns: ConnectionsSnapshot) => void;

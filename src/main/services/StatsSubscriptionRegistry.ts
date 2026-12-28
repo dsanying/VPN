@@ -1,8 +1,8 @@
 /**
  * StatsSubscriptionRegistry —— stats 数据面订阅表（batch3 §3.7）。
  *
- * 背景：batch2 把 worker demand 收敛成 setDemand，但 demand 的**源**仍是「窗口可见」（isUiActive）——非首页可见视图
- * （设置页）下拓扑流仍在跑（Mac 真机 0.47Hz）。batch3 把源换成 renderer 按 topic 精确声明的订阅：无订阅者 → 逐级停机。
+ * 背景：batch2 把 worker demand 收敛成 setDemand，但 demand 的**源**仍是「窗口可见」（isUiActive）——非当前可见视图
+ * （设置页）下拓扑流仍在跑（Mac 实测 0.47Hz）。batch3 把源换成 renderer 按 topic 精确声明的订阅：无订阅者 → 逐级停机。
  *
  * 职责（收口三处各自订阅 + GET/event 双路径）：
  *  - 维护 topic → 订阅 wc 集；订阅即回初始帧（合并原 CONNECTIONS_AGGREGATE_GET/CONNECTIONS_GET 初值 pull）。
@@ -33,7 +33,7 @@ export interface StatsSubscriptionRegistryOptions {
 
 export class StatsSubscriptionRegistry {
   /**
-   * topic → (wc.id → 引用计数)。为什么用计数而非 Set：同一窗口内两个组件（如首页两个订同一 topic 的视图）会各自
+   * topic → (wc.id → 引用计数)。为什么用计数而非 Set：同一窗口内两个组件（如主界面两个订同一 topic 的视图）会各自
    * subscribe/unsubscribe 同一 (wc, topic)。Set 去重只存一份成员，任一组件 unsubscribe 即 delete 整个 wc → 另一个
    * 仍挂载的组件被误断流。改为按 (wc, topic) 计数：subscribe 时 count++，unsubscribe 时 count--，仅计数归 0 才真正
    * 移除 wc.id 并驱动 demand 重算。对外语义（hasSubscribers/subscribersOf 按 wc 去重）不变。

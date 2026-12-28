@@ -37,8 +37,8 @@ import { errorText } from '@shared/error-text';
 type ProxyMode = UserConfig['proxyMode'];
 
 /**
- * 解锁检测显示态（issue 2）：提到 store 使其跨首页组件卸载存活——切导航离开首页 → UnlockInline 卸载但检测态留存，
- * 切回时直接展示、不从头重跑。progress/complete/invalidated 由 use-native-events 持久订阅写入（无论首页是否挂载均累积）；
+ * 解锁检测显示态（issue 2）：提到 store 使其跨主界面组件卸载存活——切导航离开主界面 → UnlockInline 卸载但检测态留存，
+ * 切回时直接展示、不从头重跑。progress/complete/invalidated 由 use-native-events 持久订阅写入（无论主界面是否挂载均累积）；
  * 检测的发起唯一驱动 = 主进程 backend self-run（GAP-1），渲染端纯展示、不再自触发。
  */
 export interface UnlockDisplayState {
@@ -159,14 +159,14 @@ interface ConnectionStatus {
 interface AppState {
   // UI State
   currentView: string;
-  // 首页空状态跳服务器页时的意图：'add-server' 唤起 ServerConfigDialog，'add-sub' 唤起订阅对话框（SubscriptionDialog），
+  // 主界面空状态跳服务器页时的意图：'add-server' 唤起 ServerConfigDialog，'add-sub' 唤起订阅对话框（SubscriptionDialog），
   // 'ts-settings'（§H）落组网 tab + 自动打开 TS 设置弹窗（选出口设备），null 为无意图
   serverPageAction: 'add-server' | 'add-sub' | 'ts-settings' | null;
   // 设置页子节（general/about/...）。提升到 store，供非设置页组件（如 naive 横幅「去更新」）跨页导航到指定节
   settingsSection: string;
   // F27：进入设置页前的来源视图，设置页「返回」按钮的导航目标（默认 home）
   settingsReturnView: string;
-  // F2：拆分全局 error/isLoading → 仅 start/stop 写的 proxyBusy/proxyError，避免无关操作污染首页状态
+  // F2：拆分全局 error/isLoading → 仅 start/stop 写的 proxyBusy/proxyError，避免无关操作污染主界面状态
   proxyBusy: boolean;
   proxyPhase: 'idle' | 'starting' | 'stopping'; // 操作意图相位：按钮文案/颜色由此驱动，与瞬时 connectionStatus 解耦
   proxyError: string | null;
@@ -199,7 +199,7 @@ interface AppState {
   // proxyStopped 后 refreshPendingChanges 拉取。动作条汇总 + 徽标数据源。核未运行 → 全空（动作条隐藏）。
   pendingChanges: PendingNodeChanges;
 
-  // issue 2：解锁检测显示态提到 store（跨首页组件卸载存活，切页回来不重跑）。见 UnlockDisplayState。
+  // issue 2：解锁检测显示态提到 store（跨主界面组件卸载存活，切页回来不重跑）。见 UnlockDisplayState。
   unlock: UnlockDisplayState;
 
   // 启动前配置校验 gate 剔除的非法节点（serverId → 信息）：节点列表据此标灰 + tooltip（不禁用点击）。
@@ -249,7 +249,7 @@ interface AppState {
   // issue 2 解锁检测显示态 actions：
   /** 发起/失效一轮检测：results 置 allChecking + running=true（切页不丢的「检测中」态；egress/checkedAt 清空待新值）。 */
   beginUnlockCheck: () => void;
-  /** 单服务 settle 增量点亮（EVENT_UNLOCK_PROGRESS 持久订阅写入，无论首页是否挂载均累积）。 */
+  /** 单服务 settle 增量点亮（EVENT_UNLOCK_PROGRESS 持久订阅写入，无论主界面是否挂载均累积）。 */
   setUnlockProgress: (serviceId: string, result: UnlockResult) => void;
   /** 应用一轮完整终态（run() 返回 / EVENT_UNLOCK_UPDATED）：notReady/blocked → idle，否则 results/checkedAt/egress，running=false。 */
   applyUnlockSnapshot: (snap: UnlockSnapshot) => void;

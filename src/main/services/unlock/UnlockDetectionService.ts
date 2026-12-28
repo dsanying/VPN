@@ -65,7 +65,7 @@ export const SETTLE_RETRY_BACKOFF_MS = 2000;
  *  - checker 主轮 + settle-retry 的单 checker 预算 = min(CHECKER_BUDGET_MS, 剩余)；
  *  - settle-retry 退避若跨 deadline 直接停（保留现有终态）。
  * 慢隧道超预算落 notReady/timeout，靠 G-flip2（出口伴测成功→invalidate 重检）恢复，不靠单轮空等——这正是「10-15s 上限」语义。
- * **值经真机反馈定为 10s**（陈先生 2026-07-13：慢节点检测 ≤10s 比较合理）。慢隧道超预算落 notReady/timeout 靠 G-flip2 恢复。
+ * **值经反馈定为 10s**（慢节点检测 ≤10s 比较合理）。慢隧道超预算落 notReady/timeout 靠 G-flip2 恢复。
  */
 export const TOTAL_DETECTION_BUDGET_MS = 10_000;
 /** 单次网络操作在 deadline 逼近时的最小配额（防按剩余收紧算出 0/负值的退化请求）。 */

@@ -563,7 +563,7 @@ export class CoreUpdateService {
    *  coreSha256：**暂存后的主二进制** sing-box 的 sha256，随 state 持久化——tryApplyStaged 落位前与 helper
    *  install-core 均复验主二进制本身；防「state 文件被改指向任意目录」借道写 root 受保护目录（SecAudit H1 的
    *  staging 侧收口）。注意不能直接存下载压缩包的官方摘要：安装校验对象是解压后的二进制，二者必然不同，
-   *  存压缩包摘要会让每次自动更新都在落位前被判凭证不符并清理（2026-12-28 真机日志实证 1.14.11 被丢弃）。 */
+   *  存压缩包摘要会让每次自动更新都在落位前被判凭证不符并清理。 */
   private stageCore(sourceDir: string, version: string): StagedCoreInfo {
     const dir = this.getStagedDir();
     // 清掉旧暂存目录，避免不同版本文件残留混入
@@ -746,6 +746,9 @@ export class CoreUpdateService {
 
       const staged = this.loadAutoState().staged;
       if (!staged) return 'noop';
+      // 每次新落位尝试先清上一次失败原因：失败后若随后被 deferred（代理仍运行）或用户重试，
+      // 更新项应重新可操作，而不是永久停在 error 隐藏掉待生效入口；真正再次失败会重新写入。
+      if (this.loadAutoState().stagedError) this.saveAutoState({ stagedError: undefined });
 
       // staged 已不再领先当前 / 已知坏：作废清理
       const current = await this.getCurrentVersion();

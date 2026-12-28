@@ -1,7 +1,7 @@
 /**
  * 出口路由托管（System 模式 TS exit_node 的出网路由）。
  *
- * 背景（真机实证）：sing-box 的 tailscale system_interface 只往内核接口装 tailnet/accept 子网路由，**不为
+ * 背景（实测）：sing-box 的 tailscale system_interface 只往内核接口装 tailnet/accept 子网路由，**不为
  * exit_node 装出口 0/0 路由** → 绑接口 dialer 拨公网 `network unreachable`。手动补一条 **ifscope `default`（0/0）**
  * 即通 → tsnet 在内核接口模式会把 0/0 转发给 exit peer。ifscope 作用域不进全局表竞争 → 与全局 default/主 TUN 共存，
  * 无需折半（折半只为压全局表里的 default，ifscope 用不上）；暗影VPN 经 helper `route add -ifscope` 只加不删，不删全局 default。
@@ -142,7 +142,7 @@ export class MeshExitRouteManager {
     const cur = this.installed;
     if (!cur) return;
     this.installed = null;
-    // BUG2 防误删（macOS，真机实证）：停核时 sing-box 拆除 TS utun，其 ifscope 路由随接口自动消失。此时若再对
+    // BUG2 防误删（macOS，实测）：停核时 sing-box 拆除 TS utun，其 ifscope 路由随接口自动消失。此时若再对
     // 「已不存在的 iface」发 `route delete -ifscope <goneIface> -net 0/1`，macOS 因该 ifscope 已无效会落到 main 表、
     // 误删主 TUN 的拆半默认（netstat 显示全部 utun 路由消失、代理失效）。故接口已消失 → 路由已随之清理 → 跳过 delete。
     if (process.platform === 'darwin' && !(await this.listUtuns()).has(cur.iface)) {

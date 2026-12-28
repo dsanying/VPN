@@ -94,7 +94,7 @@ export default function NodesPage() {
   );
   const source = group;
   // 无来源筛选时也按分组顺序排列(自建 → 自定义组 → 组网 → 各订阅),保证卡片网格按组连续、不跨列混杂;
-  // 勿回退为 config.servers 存储顺序(2026-12 曾回归:订阅顺序与组顺序相反)。
+  // 勿回退为 config.servers 存储顺序(订阅顺序与组顺序相反)。
   const sourceNodes = group.length
     ? groups.filter((item) => group.includes(item.id)).flatMap((item) => item.servers)
     : groups.flatMap((item) => item.servers);
@@ -185,7 +185,7 @@ export default function NodesPage() {
   };
   const select = async (n: ServerConfig) => {
     // 不承载全隧道的组网节点不可选为出口（内网段流量经 force-route 自动进入，无需选择）——
-    // 首页下拉本就不列出它，此处拦截保持三处选择面同一口径，防「选中后上网变直连」陷阱态。
+    // 主界面下拉本就不列出它，此处拦截保持三处选择面同一口径，防「选中后上网变直连」陷阱态。
     if (isEndpointProtocol(n.protocol) && !meshNodeCarriesFullTunnel(n)) {
       notifyActionFailed('use', new Error(t('vpn.meshNotExitNode')));
       return;

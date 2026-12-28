@@ -28,7 +28,7 @@ export function validateUserConfig(
   }
 
   // mixed-only 迁移 + 治理：本地端口收敛为单一 mixedPort（同口 HTTP+SOCKS）。
-  // 种子：mixedPort 未设(>0) → 旧 httpPort（忽略历史 65533 哨兵；用户现 http 端口不变，仅 SOCKS app 需改指同口），
+  // 种子：mixedPort 未设(>0) → 旧 httpPort（忽略旧 65533 哨兵；用户现 http 端口不变，仅 SOCKS app 需改指同口），
   //       再无则新装默认 7890。幂等：mixedPort 一旦 >0 不再改写。
   // 治理：彻底删除 deprecated httpPort/socksPort（不再写回持久化配置；运行时一律走 shared/proxy-ports#localProxyPort）。
   if (!config.mixedPort || config.mixedPort <= 0) {
@@ -208,7 +208,7 @@ export function validateUserConfig(
       }
     }
 
-    // 协议特有必填校验（单一真值 shared/server-completeness.protocolRequirementError，与渲染侧首页连接
+    // 协议特有必填校验（单一真值 shared/server-completeness.protocolRequirementError，与渲染侧主界面连接
     // 闸门 isServerComplete 共用）。缺必填字段（如 anytls 无密码、其余协议漏字段）→ 剔除该节点（改 sanitize：
     // 原 throw 会致整配置回落默认丢全量；无必填字段的节点本就连不通，剔除无功能损失，与 isServerComplete 判废一致）。
     const protocolError = protocolRequirementError(server);

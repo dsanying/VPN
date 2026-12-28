@@ -105,7 +105,7 @@ export function buildTailscaleEndpoint(
   // Phase 2：reverseMesh=true → system_interface=true（真 TUN，反向可达/作 subnet router）；需 helper 提权，
   // 由连接闸门/校验确保仅 helper 活跃时成立。缺省省略=tsnet 用户态、零提权。
   // 下发固定 system_interface_name：① 出口托管(MeshExitRouteManager)按此名在内核接口装 exit 拆半默认路由
-  //（sing-box 只装 tailnet+子网、不装 exit 0/0，真机实证）；② 起停/清理按名精确定位。见 mesh-exit-route.ts。
+  //（sing-box 只装 tailnet+子网、不装 exit 0/0，实测）；② 起停/清理按名精确定位。见 mesh-exit-route.ts。
   if (meshUsesSystemInterface(server)) {
     ep.system_interface = true;
     // macOS 内核 utun 名由内核动态分配、不接受自定义名（设了可能 FATAL）→ 仅非 macOS 下发固定名；

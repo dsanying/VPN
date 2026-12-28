@@ -3,7 +3,7 @@ import { isAccountBasedProtocol, isMeshNodeUnroutable } from './endpoint-routes'
 
 /**
  * 协议「必填字段是否齐备」的**单一真值**——主侧 `ConfigManager.validateConfig`（缺则 throw）
- * 与渲染侧首页连接闸门 `isServerComplete`（缺则置灰）共用，杜绝两处各自按协议枚举导致的漂移
+ * 与渲染侧主界面连接闸门 `isServerComplete`（缺则置灰）共用，杜绝两处各自按协议枚举导致的漂移
  * （WireGuard 当初漏列 → 连接按钮恒置灰、anytls 曾在 validateConfig 漏校验，均属此类）。
  *
  * 新增协议：只改这里一处 + 同步 ALL_PROTOCOLS，两个闸门 + 单测护栏自动覆盖。
@@ -118,7 +118,7 @@ export function protocolRequirementError(server: ServerConfig): string | null {
 }
 
 /**
- * 节点是否「配置齐备、可启动代理」——首页连接按钮 disabled 闸门用。
+ * 节点是否「配置齐备、可启动代理」——主界面连接按钮 disabled 闸门用。
  * = 存在 + address/port 合法 + 协议必填齐备 + 协议受支持。
  */
 export function isServerComplete(server: ServerConfig | undefined | null): boolean {

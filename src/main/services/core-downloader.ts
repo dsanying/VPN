@@ -127,7 +127,7 @@ export class CoreDownloader {
     );
     const sess = await this.updateSession();
     // 下载失败兜底镜像前缀：优先用户配置的 ghProxyPrefix，否则用内置 preset[0]（gh-proxy.org）。
-    // 旧硬编码 mirror.ghproxy.com 已停服，复用 shared/gh-proxy 单一权威（同 RuleResourceManager 重试链）。
+    // 旧硬编码 mirror.ghproxy.com 已停服，复用 shared/gh-proxy 单一权威。
     let ghPrefix: string | undefined;
     try {
       const cfg = await this.configProvider();
@@ -165,7 +165,7 @@ export class CoreDownloader {
         //     「摘要不符 → 不留下临时文件」这条不变量因此只是**大概率**成立，CI 上间歇性判红。
         // 现在把清理串成 close → unlink → 继续，使「promise 落定时临时文件已不在」成为可断言的事实。
         // 副带收益：镜像重试现在只在 unlink 完成**之后**才发起，于是「首发的异步 unlink 删掉重试刚写好的
-        // 文件」那一类事故（见 core-downloader-integrity.test.ts 里同一毫秒撞名那条的回归记录）在结构上
+        // 文件」那一类问题（见 core-downloader-integrity.test.ts 里同一毫秒撞名那条的回归记录）在结构上
         // 也不再可能——临时文件名的随机段仍保留，两道防线不互斥。
         const afterCleanup = (): void => {
           // 候选渠道按顺序重试，同一官方摘要始终生效

@@ -86,8 +86,8 @@ export interface DnsInterfaceWatcherDeps {
 /**
  * 纯门控判定：是否应执行 DNS reconcile（镜像 setDns 的接管条件）。
  * 仅 TUN 模式 + 当前确有 marker（接管已激活）+ **内核进程存活** 才放行 —— 系统代理/手动模式、未接管、
- * 或内核已死时，watcher 绝不擅自改系统 DNS。存活门控是 2026-10-28 事故（核死后 marker 滞留、
- * 链路一变重灌把 8.8.8.8 灌回休眠服务）的直接修复：重灌的前提必须是接管真正在服役。抽成纯函数
+ * 或内核已死时，watcher 绝不擅自改系统 DNS。存活门控保证重灌的前提是接管真正在服役：
+ * 核死后 marker 可能滞留，链路一变重灌会把 8.8.8.8 灌回休眠服务。抽成纯函数
  * 便于单测，也供 ProxyManager 接线层与本判定共用同一真值。
  *
  * @param config 当前生效配置（ProxyManager.currentConfig）；null/非 TUN → false。

@@ -584,7 +584,7 @@ export function buildRouteConfig(
     // 或两个 WG 节点 allowedIPs 重叠），sing-box 路由首条命中 → 后者静默失效。按 config.servers 顺序，
     // 先声明者占有该段（隐式优先级），后者重复段跳过 + 累计告警，杜绝「无声误路由到另一节点」。
     // 试点（design §14）：endpoint 自声明归位（preferred_by）替代手动 ip_cidr force-route。
-    // sing-box 源码确证（2026-06-28，核 SagerNet/sing-box + wireguard-go）裁定 WG 关外网用 / WG 全隧道与 TS 不用：
+    // sing-box 源码确证（核 SagerNet/sing-box + wireguard-go）裁定 WG 关外网用 / WG 全隧道与 TS 不用：
     //  · WG 关外网（allowedIPs 无 0/0）：PreferredAddress = endpoint.Lookup = peer allowed_ips（wireguard/endpoint.go），
     //    与 ip_cidr(endpointForcedRouteCidrs) 镜像等价 + config 静态即就绪 → 安全，用 preferred_by。
     //  · WG 全隧道（含 0/0）：wireguard-go allowedips trie 的 root cidr=0、commonBits>=0 恒真 → Lookup(任意 IP，含
@@ -703,38 +703,10 @@ export function buildRouteConfig(
     action: 'route',
     outbound: 'direct',
   });
-  // 【已删除：DOH_UPSTREAM_IPS 后置直连放行】
-  // 原在此处再发一条 ip_cidr=DOH_UPSTREAM_IPS(223.5.5.5/1.12.12.12) + port[53,443] 直连。恒为死规则：
-  // 上方 C 条（无条件发射）的 ip_cidr 已包含 BOOTSTRAP_DIRECT_DNS_IPS ⊇ DOH_UPSTREAM_IPS、端口同为
-  // [53,443]（+用户自定义端口），首命中即停，本条永远匹配不到。
-
-  // 【已删除：Chrome/Edge 后台 beacon 域名黑名单（issue #352）】
-  // 曾在此处无条件（`proxyMode !== 'direct'` 即发射）reject 14 个 Google 域名。整块删除，不留缩表版本。
-  //
-  // 删除依据（逐条独立成立）：
-  //  ① **声称的机制不成立**。原注释称这些域名在代理出口超时会"耗尽连接池、导致所有正常网页也超时"。
-  //     sing-box 侧不存在跨目的地共享的连接池（每条连接独立 goroutine + socket）；Chrome 侧的 socket
-  //     上限是**每 host 6 条**，卡死在 gvt2 的 socket 结构上无法挤占 www.google.com 的配额。
-  //     引入 commit（2026-05-12，夹在一个 DNS 修复里）无关联 issue、无复现、无测试，claim 从未被验证。
-  //  ② **代码与自身意图从第一天就不一致**：注释写"强制直连"，代码写 `action: 'reject'`。说明该块未被复核。
-  //  ③ **代价已实测，收益始终未证**。`clients2.google.com` 是扩展商店 CRX 的更新与下载端点，被 reject 后
-  //     点"添加至 Chrome"必失败（`Download interrupted`），系统代理与 TUN 同症（route 规则模式无关）——
-  //     这正是其他 sing-box 客户端不复现的原因。真内核 A/B：本表在场 `connection closed: rejected`；
-  //     移除后同一 URL 302 → CRX 200 / 47794 B。表内另有三处静默功能损失：`update.googleapis.com`
-  //     （Chrome 永不自升级）、`oauthaccountmanager.googleapis.com`（Google 账号登录/令牌刷新）、
-  //     `mtalk.google.com`（FCM = 网页推送通知的承载通道）。
-  //  ④ 严格按"掉了无用户可见损失"筛完只剩 `clientservices.googleapis.com` 与 `optimizationguide-pa`
-  //     两条纯遥测，收益不可感知而政策仍是硬编码不可关——不值得保留。
-  //  ⑤ 屏蔽浏览器遥测不是代理客户端的职责（用户侧 uBlock/hosts 才是），代客户决定属越界。
-  //
-  // 删除后这些域名与其它 Google 域名同等对待：smart 落 `geosite-geolocation-!cn` → 代理，global 走 final。
-  // 若"过一会就断网"的原始症状再次出现，那是节点侧（UDP 中继 / mux / DNS）问题，届时可正常诊断——
-  // 本表此前恰恰掩盖了它。**禁止以任何形式重建此类无条件域名黑名单**，由下方单测（#352 门）钉住。
-
   // 智能分流的「地区分流」geo 基线层（仅 smart + region.enabled）：enabled=false → 跳整块，
   // 只剩自定义规则 + final（≈近全局，规则仍生效）。region 决定用哪套 geo，reverse 决定方向。
   if (proxyMode === 'smart' && region.enabled) {
-    // 已移除 ::/0 block：block 静默丢包会让 Chrome 等浏览器在 TCP SYN 时陷入 21 秒重传等待（Happy Eyeballs 假死），
+    // 不发射 ::/0 block：block 静默丢包会让 Chrome 等浏览器在 TCP SYN 时陷入 21 秒重传等待（Happy Eyeballs 假死），
     // 误以为海外网站全打不开；改依赖浏览器原生 fallback（或用户在 Mac 本机关闭 IPv6 分配）。
     const localGeo = localRegionGeo(region);
     const foreignGeo = foreignRegionGeo(region);
@@ -794,7 +766,7 @@ export function buildRouteConfig(
       const filePath = path.join(runtimeDir, rs.fileName);
       // 缺失/损坏即跳过：不引用不存在的本地文件（否则 sing-box `initialize rule-set` FATAL）。
       // fail-closed：缺失不再远程兜底——引用该 tag 的路由规则由 generateRouteConfig 末尾「悬空引用剪枝」剪掉，
-      // 重新在「规则资源」页下载后定义恢复 → 规则自动恢复（应用分流仍按进程名生效）。
+      // 重新下载后定义恢复 → 规则自动恢复（应用分流仍按进程名生效）。
       if (!isValidSrsFile(filePath)) continue;
       routeConfig.rule_set.push({ tag: rs.tag, type: 'local', format: 'binary', path: filePath });
     }
@@ -838,7 +810,7 @@ export function buildRouteConfig(
   // fail-closed 兜底：剪掉引用「未定义 rule_set tag」的路由规则——本地 geo 缺失/损坏未注入定义即成悬空引用，
   // 否则 sing-box `initialize rule-set` FATAL 崩整个代理。复用 applyRuleSetPrune 的三态递归剪枝（string/array/logical）：
   // smart geo 缺失→该方向规则 skip；app 规则只掉 geo 半（进程名规则独立保留）；自定义规则 AND/OR 合理坍缩。
-  // 重下缺失资源后定义恢复 → 规则自动恢复（RuleResourceManager.download 触发 core reload）。
+  // 重下缺失资源后定义恢复 → 规则自动恢复（重新下载触发 core reload）。
   {
     const definedTags = new Set((routeConfig.rule_set ?? []).map((rs) => rs.tag));
     const referenced = new Set<string>();

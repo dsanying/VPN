@@ -197,7 +197,7 @@ export function buildDnsConfig(
   // §15 主核测速探测池 DNS server：K 个 dns-probe-exit-k（**223.5.5.5 over DoH:443**，detour=probe-selector-k）。端点
   // （WG/WARP/TS）经 probe-in-k 测速时目标域名 dial 解析穿被测节点隧道 → AliDNS ECS 按出口地理返 IP（geo 正确）。
   // §17.6：transport 从 udp:53 换 DoH:443——与伴测 dns-probe-exit-proxy(§17.5) 同解，治 **TS 池测速超时**（udp 出 tsnet
-  //   userspace gVisor 是弱腿，真机实证 TS 卡片/分组/全部测速全超时；DoH/TCP 穿 tsnet 可达，D1 伴测已证）。223.5.5.5
+  //   userspace gVisor 是弱腿，实测 TS 卡片/分组/全部测速全超时；DoH/TCP 穿 tsnet 可达，D1 伴测已证）。223.5.5.5
   //   China-reachable + DoH 对 WG/WARP 亦通（D3 WARP 伴测 DoH 已证），取代原 udp（镜像临时核 dns-exit，仅 WG/WARP proven、
   //   死 TS）。恒加进 servers（仅池就绪时），未被引用的 server 核不主动连接、零成本；被引用由下方 inbound 键控 rule 承担。
   for (let k = 0; k < probePoolPorts.length; k++) {
@@ -213,10 +213,10 @@ export function buildDnsConfig(
 
   // V37 出口伴测 / 出口 IP 探测专用出口 DNS（§17.5）：**223.5.5.5 over DoH:443**，detour=selectedServerTag(proxy-selector，
   // 随热切换跟当前节点)。使探测目标域名穿当前出口隧道解析、AliDNS ECS 按出口 geo 返可达 IP。选 223.5.5.5-DoH 的第一性：
-  //   · China-reachable：治大陆出口（Dalutone 等，真机实证 dns.google 8.8.4.4:443 穿大陆 context deadline exceeded 16s → 检测超时）；
-  //   · TCP/DoH：穿 tsnet userspace gVisor 可达（治 TS-exit——udp 53 出 tsnet 是弱腿；DoH:443/TCP 真机实证 75ms 通）；
+  //   · China-reachable：治大陆出口（Dalutone 等，实测 dns.google 8.8.4.4:443 穿大陆 context deadline exceeded 16s → 检测超时）；
+  //   · TCP/DoH：穿 tsnet userspace gVisor 可达（治 TS-exit——udp 53 出 tsnet 是弱腿；DoH:443/TCP 实测 75ms 通）；
   //   · 与 dns-bootstrap 同为 IP-DoH proven 形态（server 已是 IP、无需 domain_resolver）。
-  // 取代历史两个半解：§17.1 udp-223.5.5.5(死 TS) 与 §17.4 段A dns-remote=dns.google(死大陆)。仅 probe-proxy-in 就绪时注入。
+  // 取代此前两个半解：§17.1 udp-223.5.5.5(死 TS) 与 §17.4 段A dns-remote=dns.google(死大陆)。仅 probe-proxy-in 就绪时注入。
   // 门控依赖不变量：此 server + 下方 rule 引用 probe-proxy-in 入站，而该入站由 inbounds/route builder 以 (probeDirectPort
   //   && probeProxyPort) 双门控创建。二者恒 co-assigned（allocateProbePorts 对 3 端口原子赋值/清空）→ 单查 probeProxyPort
   //   足够、不会 emit 引用不存在入站的 rule。若未来解耦端口分配，此处须同步改双门控。
@@ -288,8 +288,8 @@ export function buildDnsConfig(
   // type:'udp' 直指 lanResolverForDns（启动时接管**前**实测的 DHCP 解析器 IP）：
   //   ① 不依赖系统 resolver（接管把系统 DNS 改成受控 IP 也不影响，仍拿真实 LAN DNS，优于 type:local）；
   //   ② 私网 IP 经 rule C 直连放行，不经 route hijack（rule C 退化为首跳冗余兜底）；
-  //   ③ **弃用 type:'dhcp'（2026-10-30 真机实证）**：dhcp 传输每次重取都要对网关发 DHCP DISCOVER，校园网
-  //      对已租约客户端的重发现基本不应答——单日日志「初次成功 3 次、重取超时 103 次」，核启动数秒后 dns-lan
+  //   ③ **弃用 type:'dhcp'（实测）**：dhcp 传输每次重取都要对网关发 DHCP DISCOVER，校园网
+  //      对已租约客户端的重发现基本不应答（重取超时远多于成功），核启动数秒后 dns-lan
   //      即死（fetch DNS servers: context deadline exceeded），内网专属域名 NXDOMAIN、split-horizon 域名拿到
   //      公网假答案（ai.cuhk.edu.cn→公网边缘 IP），用户内网 API 反复中断。直读 DHCP lease（ipconfig getoption/
   //      netsh/resolvectl）不受该限制——lanResolverForDns 就是这么来的。换网跟随由链路变化 watcher 的
@@ -316,9 +316,9 @@ export function buildDnsConfig(
   // 银行/U盾公网域名解析器：仅 Win 改 dns-domestic 绕死环；其余 dns-local（mac 经 mDNSResponder 直连解公网正常）。
   const bankResolverTag = winLoopRisk ? 'dns-domestic' : 'dns-local';
 
-  // 直连去向域名解析 · split-horizon 内网修复（真机实证：ai.cuhk.edu.cn 开代理即断）：
+  // 直连去向域名解析 · split-horizon 内网修复（ai.cuhk.edu.cn 开代理即断）：
   // 校园/企业内网域名只在接入网 LAN 解析器上有内网答案（ai.cuhk.edu.cn→10.20.232.122），公共 DNS 给的是
-  // 公网边缘（真机 curl 对照：公共答案 302 SSO 重定向、内网 IP 401 内网网关）。直连投影/影子原取
+  // 公网边缘（curl 对照：公共答案 302 SSO 重定向、内网 IP 401 内网网关）。直连投影/影子原取
   // getDomesticResolverTag（race on → dns-node-race 公共 DoH 竞速），隧道内直连域名被解析去错误服务器。
   // 修复：有 LAN 解析器（lanResolverForDns 非空 → 已建 dns-lan=udp 直指接管前实测的 DHCP 解析器，
   // 不受 DNS 接管影响）时，直连域名先问 dns-lan，**答案为私网地址才采纳**（内网存在 = split-horizon 实锤）；否则退回
@@ -457,7 +457,7 @@ export function buildDnsConfig(
   if (foreign.isDomain) bootstrapDomains.push(foreign.server);
   dnsRules.push({
     domain: dedupe(bootstrapDomains),
-    // 根治 §3.6：DoH server 自身域名解析统一用 dns-bootstrap（IP-DoH 抗 UDP53 劫持），删原 dns-bootstrap-udp 历史残留
+    // 根治 §3.6：DoH server 自身域名解析统一用 dns-bootstrap（IP-DoH 抗 UDP53 劫持），删原 dns-bootstrap-udp 残留
     // （明文 UDP53，违背同段「引入 IP-DoH 避免 UDP53」自定设计；删前全仓库唯一消费点即此）。
     server: 'dns-bootstrap',
   } as SingBoxDnsRule);
@@ -528,7 +528,7 @@ export function buildDnsConfig(
   // 在 FakeIP 下会坏的域名 → 在 fakeip catch-all 之前命中、改走真实解析器，绕过 FakeIP。内联硬编码、无下载依赖。
   if (enableFakeIp && config.fakeIpFilter !== false) {
     if (config.fakeIpFilterList === undefined) {
-      // 默认（未编辑）：与历史逐字节一致。captive→internalResolverTag（接入网/LAN 解析器反映真实本地网络，
+      // 默认（未编辑）：与旧版逐字节一致。captive→internalResolverTag（接入网/LAN 解析器反映真实本地网络，
       // 否则系统误判断网/锁屏登录卡死）；ntp/stun→dns-domestic（真实 DoH，校时与 P2P 需真实 IP）。
       dnsRules.push({
         domain: FAKEIP_FILTER_CAPTIVE_DOMAINS,
@@ -740,7 +740,7 @@ export function buildDnsConfig(
   //     effectiveAppRules 对非-smart 一律返空（singbox-config-helpers），本函数于是自然空转。在此重复判一次
   //     是死条件（变异实测不红），反而制造「有两处门」的假象。route 侧没有 direct 去向时 DNS 侧不得单方面
   //     拐向境内 —— 该跨模块契约由 INV-EXIT-7 钉住。
-  // toggle 关 ⇒ 一条都不发 ⇒ 逐字节回到历史形态，回退路径干净。
+  // toggle 关 ⇒ 一条都不发 ⇒ 逐字节回到旧形态，回退路径干净。
   const pushDirectExitShadowRules = (): void => {
     const directDomains: string[] = [];
     const directSuffixes: string[] = [];
@@ -824,7 +824,7 @@ export function buildDnsConfig(
       }
       if (rule.action === 'direct') {
         // 直连去向：有 LAN 解析器时发「dns-lan 条件采纳 + 境内兜底」三元组（split-horizon 修复，见
-        // directExitDnsRules 注释）；否则单条境内解析器（历史形态，字节不变）。
+        // directExitDnsRules 注释）；否则单条境内解析器（旧形态，字节不变）。
         dnsRules.push(...directExitDnsRules(matcher as Record<string, unknown>, withQueryType));
         projectedRuleIds.add(rule.id);
         continue;
@@ -935,7 +935,7 @@ export function buildDnsConfig(
         pushAutomaticCountryDns();
         if (localGeo.length > 0) {
           dnsRules.push({
-            // 单 tag 与历史一致序列化为标量字符串（保 cn 逐字节）；多 tag 走数组。
+            // 单 tag 与旧版一致序列化为标量字符串（保 cn 逐字节）；多 tag 走数组。
             rule_set: localGeo.length === 1 ? localGeo[0] : localGeo,
             server: localResolver,
           } as SingBoxDnsRule);
@@ -1032,7 +1032,7 @@ export function buildDnsConfig(
   // （geo 正确）且 transport 须任意隧道栈（WG/WARP gVisor · tsnet gVisor · proxy）皆可承载。
   // → 指专用 dns-probe-exit-proxy（223.5.5.5 DoH:443，detour=proxy-selector，见上方 server 定义 §17.5）：China-reachable
   // 治大陆出口 + TCP/DoH 穿 tsnet 治 TS-exit。同时绕过 S0/S1 地区分类（把探测当独立路径，避免 www.gstatic.com 落 geosite-cn
-  // → dns-domestic → 隧道拨 CN geo IP 失败=V37 原病）。取代历史两半解：§17.1 udp-223.5.5.5(死 TS) 与 §17.4 dns-remote(死大陆)。
+  // → dns-domestic → 隧道拨 CN geo IP 失败=V37 原病）。取代此前两半解：§17.1 udp-223.5.5.5(死 TS) 与 §17.4 dns-remote(死大陆)。
   // disable_cache：proxy-selector 随热切换跨节点，缓存 geo 答案污染下一节点。仅 probe-proxy-in 就绪时注入。
   if (probeProxyPort) {
     dnsRules.unshift({

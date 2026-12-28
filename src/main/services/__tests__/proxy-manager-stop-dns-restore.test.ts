@@ -40,6 +40,7 @@ afterAll(() => {
 });
 
 interface ProxyInternals {
+  lifecycleGeneration: number;
   singboxPid: number | null;
   singboxProcess: unknown;
   stopSingBoxProcess: () => Promise<void>;
@@ -93,6 +94,17 @@ describe('ProxyManager stop 还原系统 DNS（防 stop→start 空窗 DNS 泄�
     await svc.stop();
 
     expect(order).toEqual(['restore-dns', 'stop-core']);
+  });
+
+  it('旧世代还原完成后 marker 仍在时，新世代调用会重新发起还原', async () => {
+    const restoreDns = jest.fn(async () => {});
+    const { svc, internals } = makeSvc(restoreDns);
+    internals.lifecycleGeneration = 1;
+    const first = svc.ensureSystemDnsRestored(1);
+    internals.lifecycleGeneration = 2;
+    const second = svc.ensureSystemDnsRestored(2);
+    await Promise.all([first, second]);
+    expect(restoreDns).toHaveBeenCalledTimes(2);
   });
 
   it('并发还原共享同一 promise：等待方都能等到还原完成', async () => {

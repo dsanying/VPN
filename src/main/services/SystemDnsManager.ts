@@ -8,10 +8,9 @@
  *
  * 残留面收敛：
  *  - macOS 只接管「设备存在且链路活跃」的网络服务（filterMacActiveTargets）——休眠服务（未插的
- *    USB 网卡、空 Thunderbolt Bridge）无流量无解析器，接管它们只会放大崩溃残留面（事故：休眠
- *    USB LAN ×2 + 雷电桥残留 8.8.8.8 过夜）；
+ *    USB 网卡、空 Thunderbolt Bridge）无流量无解析器，接管它们只会放大崩溃残留面；
  *  - 还原按 marker.original 键**全量**进行，不按当前活跃集过滤——接管后服务可能转休眠（拔网卡/
- *    关 Wi-Fi），networksetup 对休眠服务仍可写，按活跃集过滤会漏还原（正是事故泄漏路径之一）。
+ *    关 Wi-Fi），networksetup 对休眠服务仍可写，按活跃集过滤会漏还原。
  */
 
 import { exec, execFile, execFileSync } from 'child_process';
@@ -131,9 +130,16 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
    */
   private dnsOpChain: Promise<void> = Promise.resolve();
   private dnsEpoch = 0;
+  /** 同步退出还原的独立世代：识别异步 applyDns 子进程在 sync 还原后才落地写回受控 IP 的窗口。 */
+  private syncRestoreEpoch = 0;
 
   protected beginDnsEpoch(): number {
     return ++this.dnsEpoch;
+  }
+
+  protected beginSyncRestoreEpoch(): number {
+    this.syncRestoreEpoch++;
+    return this.beginDnsEpoch();
   }
 
   protected isDnsEpochCurrent(epoch: number): boolean {
@@ -260,7 +266,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
       // 受控 IP（正常 stop→start 已由 stopInner 还原），新鲜值=scutil 只剩受控 IP；marker.original 又因 setDns 捕获用的
       // networksetup -getdnsservers 对 DHCP 模式返空（校园网正是 DHCP 下发）而无私网候选——两路同时失效 →
       // lanResolver=null → split-horizon 三腿整条不发 → ai.cuhk.edu.cn 单腿落公网 DoH 视图 → 内网 API 断
-      // （2026-11-01 真机实证：14:58 内核 apply 重启后即坏，此前 11 小时的内网答案全靠 cache.db 旧缓存掩盖）。
+      // （实测：内核 apply 重启后即坏，此前内网答案全靠 cache.db 旧缓存掩盖）。
       // DHCP lease 直读（mac ipconfig getoption / win netsh / linux resolvectl）不受接管与 networksetup 空读
       // 影响，作第二路补上；marker 仍殿后（换网后旧 marker 最陈旧，语义不变）。
       const live = await this.readLanResolversLive().catch((): string[] => []);
@@ -353,6 +359,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
     // marker 前置写入（intent）：set 期间崩溃也留 marker，下次启动据此还原。
     this.originalDns = original;
     this.writeMarker(original);
+    const syncEpoch = this.syncRestoreEpoch;
 
     try {
       await retry(
@@ -360,6 +367,11 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
           for (const t of readableTargets) {
             if (!this.isDnsEpochCurrent(epoch)) return;
             await this.applyDns(t, [this.controlledIp]);
+            if (this.syncRestoreEpoch !== syncEpoch) {
+              // 同步退出还原已抢先把原值写回；本子进程若随后落地会覆盖成受控 IP → 立即补还原。
+              await this.revertAfterSyncRestore(t, original[t] ?? []);
+              return;
+            }
           }
         },
         {
@@ -453,16 +465,30 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
     this.originalDns = mergedOriginal;
     this.writeMarker(mergedOriginal);
 
+    const syncEpoch = this.syncRestoreEpoch;
     for (const t of toApply) {
       if (!this.isDnsEpochCurrent(epoch)) return;
       try {
         await this.applyDns(t, [this.controlledIp]);
+        if (this.syncRestoreEpoch !== syncEpoch) {
+          await this.revertAfterSyncRestore(t, mergedOriginal[t] ?? []);
+          return;
+        }
       } catch (e) {
         this.log('warn', `重灌服务 "${t}" DNS 失败: ${e}`);
       }
     }
     if (!this.isDnsEpochCurrent(epoch)) return;
     this.log('info', `DNS 重灌：${toApply.length} 个未受控服务接管为 ${this.controlledIp}`);
+  }
+
+  /** 同步还原已发生时，撤销异步 applyDns 子进程后落地的受控 IP 写入（best-effort）。 */
+  private async revertAfterSyncRestore(service: string, original: string[]): Promise<void> {
+    try {
+      await this.applyDns(service, original);
+    } catch (error) {
+      this.log('warn', `同步还原后撤销异步 DNS 写入失败 "${service}": ${error}`);
+    }
   }
 
   /**
@@ -512,7 +538,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
    * 与异步版同口径：按 original 键全量还原，不按活跃集过滤（见 restoreDns 注释）。
    */
   restoreDnsSync(): void {
-    this.beginDnsEpoch(); // 使在飞的异步 restore/reconcile 立即失效（同步退出兜底拥有最终写权）
+    this.beginSyncRestoreEpoch(); // 使在飞的异步 restore/reconcile 立即失效（同步退出兜底拥有最终写权）
     const marker = SystemDnsBase.readMarker();
     const original = marker?.original ?? this.originalDns ?? null;
     if (!original) return;
@@ -639,7 +665,7 @@ export class MacOSSystemDns extends SystemDnsBase {
   /**
    * 免劫持活体探测（覆写基类 scutil 版）：接管后 scutil --dns 已被改写成受控 IP，零判别力。
    * 直读 DHCP lease（`ipconfig getoption <if> domain_name_server`）——本地 lease 数据库，不发 DHCP
-   * DISCOVER（校园网对已租约客户端的重发现不应答，2026-10-30 实证 103/106 超时）、不受系统 DNS 劫持影响。
+   * DISCOVER（校园网对已租约客户端的重发现不应答，实测多数超时）、不受系统 DNS 劫持影响。
    * 接口定位走 defaultRouteInterfaces（字面 default 表项）：核运行中被 auto_route /1 路由劫走的
    * `route get` 拿不到物理网卡，本探测在换网漂移场景（核运行中）必须仍能定位真实接入网。
    */
@@ -735,9 +761,9 @@ export class WindowsSystemDns extends SystemDnsBase {
     return all;
   }
 
-  // ── 收口（2026-06-17，真机实证）：Windows 不接管系统 DNS（与 Linux 同口径） ──
+  // ── 收口：Windows 不接管系统 DNS（与 Linux 同口径） ──
   // 根因：① sing-box TUN `strict_route`(WFP) 已在路由层把所有 :53(含 DHCP/系统分配 DNS)强制逼进 TUN → 被 hijack，
-  //   不需要也不应再改系统 DNS 设置项；② `netsh set dnsservers` 需管理员，暗影VPN GUI 非提权 → 真机每次 ACCESS DENIED
+  //   不需要也不应再改系统 DNS 设置项；② `netsh set dnsservers` 需管理员，暗影VPN GUI 非提权 → 实测每次 ACCESS DENIED
   //   失败，且 set 前已写 marker → 失败后 marker 卡死 → 每次启动反复「还原 netsh 失败、保留 marker」刷错误日志。
   // 故 setDns/restoreDns/sync 收敛为 no-op（READ 机制保留供方案B）。
   protected override async setDnsImpl(): Promise<void> {
@@ -747,11 +773,11 @@ export class WindowsSystemDns extends SystemDnsBase {
     );
   }
   protected override async restoreDnsImpl(epoch: number): Promise<void> {
-    // 清历史（旧版 netsh 失败）残留的 stuck marker，否则 hasMarker 恒 true 致每个终态点/启动 recovery 反复空跑还原。
+    // 清旧版 netsh 失败残留的 stuck marker，否则 hasMarker 恒 true 致每个终态点/启动 recovery 反复空跑还原。
     if (this.isDnsEpochCurrent(epoch)) this.clearMarker();
   }
   restoreDnsSync(): void {
-    this.beginDnsEpoch();
+    this.beginSyncRestoreEpoch();
     this.clearMarker();
   }
 }
@@ -1097,7 +1123,7 @@ export class LinuxSystemDns extends SystemDnsBase {
 
   /** 同步还原（退出/关机）：与异步版同一判据——只认地址，接口不在即视作已还原。 */
   restoreDnsSync(): void {
-    this.beginDnsEpoch();
+    this.beginSyncRestoreEpoch();
     const marker = SystemDnsBase.readMarker();
     const address = marker?.tunInet4Address ?? this.tunInet4Address;
     const iface = address ? this.currentTunInterface(address) : null;

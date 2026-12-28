@@ -295,7 +295,7 @@ export class WindowsSystemProxy extends SystemProxyBase {
           // 在显式系统代理下会自禁 QUIC、回退 TCP→CONNECT（正确走代理）。旧版的「防火墙 block 全部 UDP443」是**blanket**、
           // 会误杀国内 QUIC（与「只拦海外代理域名 QUIC」的 route 设计不符）→ 已移除。选择性 QUIC 阻断（仅海外代理域名、
           // CN 豁免）由 sing-box route 规则在 TUN 模式实现（系统代理下 QUIC 不进核、route 够不着，靠上述 app 自禁）。
-          // 仅保留 delete：清理历史版本残留的 暗影VPN_Block_QUIC 规则（升级迁移），不再 add。
+          // 仅保留 delete：清理旧版本残留的 暗影VPN_Block_QUIC 规则（升级迁移），不再 add。
           await execAsync(
             `"${this.netshExe}" advfirewall firewall delete rule name="暗影VPN_Block_QUIC"`
           ).catch(() => {});

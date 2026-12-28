@@ -64,8 +64,6 @@ export const IPC_CHANNELS = {
   RULES_DELETE: 'rules:delete',
   RULES_REORDER: 'rules:reorder',
 
-  // 规则资源管理（.srs 下载/管理）
-
   // 日志管理
   LOGS_GET: 'logs:get',
   LOGS_CLEAR: 'logs:clear',
@@ -145,7 +143,7 @@ export const IPC_CHANNELS = {
   // 已删），削平 sing-box 启动期日志洪流对主线程的 IPC 冲击（每条一次 send → 撞 Windows 拖动 move 循环致拖动卡顿）。
   EVENT_LOG_RECEIVED_BATCH: 'event:logReceivedBatch',
   EVENT_STATS_UPDATED: 'event:statsUpdated',
-  // 首页拓扑连接聚合（StatsWorkerHost 每帧 O(N) 聚合后广播，载荷 ~Top-N host + 出口数，与连接总数解耦）。
+  // 连接页拓扑聚合（StatsWorkerHost 每帧 O(N) 聚合后广播，载荷 ~Top-N host + 出口数，与连接总数解耦）。
   // 取代旧 EVENT_CONNECTIONS_UPDATED（每秒全量 ConnectionEntry[] relay）——连接风暴下渲染端被全量明细拖死（issue #227）。
   // batch3 §3.7：兼作 aggregate topic 的初始帧 + 增量 push 通道（订阅即回缓存帧，之后 seq 变更才推）。
   EVENT_CONNECTIONS_AGGREGATE: 'event:connectionsAggregate',

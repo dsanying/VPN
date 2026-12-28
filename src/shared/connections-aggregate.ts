@@ -1,5 +1,5 @@
 /**
- * 连接聚合（首页拓扑数据下沉 main，issue #227）——纯函数：从连接明细聚合出 ConnectionsAggregate
+ * 连接聚合（连接页拓扑数据下沉 main，issue #227）——纯函数：从连接明细聚合出 ConnectionsAggregate
  * （Top-N host + 各出口分布 + 出口总数）。取代渲染端 topology-layout 内对全量 ConnectionEntry[] 的每秒
  * O(N) 聚合 + 全量明细经 IPC 广播：main 算一次、广播小载荷（~Top-N host + 出口数），渲染端只做坐标布局。
  *

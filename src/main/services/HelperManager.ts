@@ -35,7 +35,7 @@ const SYSTEM_SUPPORT = '/Library/Application Support/ShadowVPN';
 const SOCKET_PATH = `${SYSTEM_SUPPORT}/helper.sock`;
 const CORE_PINS_DEST = `${SYSTEM_SUPPORT}/core-pins.json`;
 // 通信使用 JSON-RPC 2.0；助手应用版本与功能列表来自 ping 元数据。
-/** launchctl 加载态探测缓存 TTL：getStatus 被首页/设置页高频轮询，避免每次都 spawn launchctl。 */
+/** launchctl 加载态探测缓存 TTL：getStatus 被主界面/设置页高频轮询，避免每次都 spawn launchctl。 */
 const LOADED_PROBE_TTL_MS = 10_000;
 /** SMAppService 上次权威读数(1/2)的保持窗口：sm 偶发返回 0(NotRegistered，多在装卸过渡期)/3/null 时，30s 内仍用上次
  *  权威值、跳过 BTM/launchctl 启发式（消除装卸瞬间「修复」按钮抖动）。须 > TTL(10s)+卡片轮询(5s)×2，保证稳态自动续期。 */
@@ -44,7 +44,7 @@ const SM_HOLD_MS = 30_000;
 const SM_CACHE_TTL_MS = 3_000;
 
 export class HelperManager implements IPrivilegedHelper {
-  /** 路径不符 warn 仅首次记（getStatus 被设置页/首页高频调用，避免刷屏）。 */
+  /** 路径不符 warn 仅首次记（getStatus 被设置页/主界面高频调用，避免刷屏）。 */
   private pathMismatchWarned = false;
   private helperBinaryMismatchWarned = false;
   /** confdir 不符 warn 同理仅首次记。 */
@@ -271,7 +271,7 @@ export class HelperManager implements IPrivilegedHelper {
 
     // --confdir 不符检测：plist 烧录的允许配置目录 ≠ 当前 userData（数据目录改名/迁移后）。
     // 此状态 daemon ping 仍通（ready=true、卡片显示就绪），但 helper 的
-    // cfgAllowed 会拒绝 start（config-path-denied）→ 每次启停静默回退 osascript 裸弹授权框（真机实证）。
+    // cfgAllowed 会拒绝 start（config-path-denied）→ 每次启停静默回退 osascript 裸弹授权框（实测如此）。
     // 与 pathMismatch 不同，本检测不限 isPackaged：dev/prod 共用同一 userData（resolveUserDataPath 恒为
     // ShadowVPN），差异在任何模式下都是真实失配；plist 缺 --confdir 的旧 helper 恒拒全部 start → 同样算不符。
     let confdirMismatch = false;
@@ -758,7 +758,7 @@ export class HelperManager implements IPrivilegedHelper {
    * 结构化解析 .btm（NSKeyedArchiver）取本 helper 的 disposition（0x1=enabled, 0x2=allowed/「允许在后台」开关）：
    * plutil 转 xml1 → plist.parse → 遍历 $objects，对每个含 disposition 的 record 解引用其 identifier(CF$UID) 字符串、
    * 匹配本 LABEL 命中读其内联 disposition。不可用「就近 disposition」文本启发式（$objects 扁平去重、identifier 串与
-   * record dict 位置无关，就近取必张冠李戴，真机实证）。多条记录（gc 窗口内新旧并存）取 generation 最大者，gen 并列
+   * record dict 位置无关，就近取必张冠李戴，实测如此）。多条记录（gc 窗口内新旧并存）取 generation 最大者，gen 并列
    * 取含 allowed 位者（乐观：误报<漏报）。返回 {ok:false}=plutil 执行/解析失败（回退启发式、不缓存）；{ok:true,disp:null}
    * =成功但无本 helper 记录；{ok:true,disp:N}=命中。plutil -convert json 对 CF$UID 报错，必须 xml1。.btm 644 可读零 root。
    */

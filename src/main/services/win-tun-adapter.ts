@@ -45,23 +45,23 @@ interface PsProbeResult {
  * 它们不进 catch，管道照样空。若此时照发哨兵，「目标确实不存在」与「查询根本没跑通」就被合并成同一个结论 `absent`/`free`，
  * 后果比原缺陷更糟：CIM/WMI 被 EDR 拦住的**健康**机器会被判成「TUN 网卡从未创建」→ `absent-timeout` → 硬闸 stopCore
  * → 三腿耗尽 → `CoreStartTunPersistentError` 永久拒连。旧实现靠退出码 1 把这两类一起归进 `unknown`（fail-open，
- * 安全但门失效），两者都不对。真机实测（`$Error` 的 CategoryInfo）显示这两类明确可分：
+ * 安全但门失效），两者都不对。实测（`$Error` 的 CategoryInfo）显示这两类明确可分：
  *   地址空闲 / 网卡不存在 → `ObjectNotFound`（`CmdletizationQuery_NotFound_*`）；CIM 会话不可用 → `ResourceUnavailable`。
  * 故哨兵的发放条件是「零错误，或被吞的错误**全部**是 ObjectNotFound」。
  *
  * 脚本作为**单个 argv 元素**经 `-Command` 传入：`execFile` 不过 shell，argv 边界即转义边界，故命令行层没有
  * 可注入面；PowerShell 语法层仍靠调用方的单引号转义 + 输入校验（IP 正则 / 网卡名字符集）把关。
  *
- * **为什么不是 `-EncodedCommand`**（原实现，2026-08-26 真机实测推翻）：base64 编码的 PowerShell 是恶意脚本的
+ * **为什么不是 `-EncodedCommand`**：base64 编码的 PowerShell 是恶意脚本的
  * 典型形态，杀软要在进程创建回调里深扫，于是 `execFile` 的 `CreateProcessW` **同步阻塞主线程**。Windows 11
- * 26200 实测，同一段脚本只换传参方式（每次插 nonce 保证内容都是冷的，排除按哈希缓存）：
+ * 实测，同一段脚本只换传参方式（每次插 nonce 保证内容都是冷的，排除按哈希缓存）：
  *   `-EncodedCommand` 同步段 2298 / 2328 / 2336 / 4729 ms；`-Command` 同步段 8.2 / 8.3 / 8.5 / 9.9 ms。
  * 这不是延迟而是**主进程冻结**——起核路径上两次探测的同步段合计 ~7.2s，占一次 TUN 冷启（12.1s）的六成，
  * 期间 UI 完全无响应，且任何「并行预热」都吃不掉它（B1 只兑现 130ms 的真因）。编码传参消掉的那层命令行
  * 转义面，由「脚本是单个 argv 元素」这条性质等价提供，故换回明文**不放宽任何输入约束**。
  *
  * **stdout 只可用来比对 ASCII**：中文 Windows 的 PowerShell 按 OEM codepage（936）写 stdout，Node execFile
- * 默认按 utf8 解码 → 非 ASCII 输出必成乱码（真机实测：网卡名「以太网」回传即乱码）。本模块的比对对象全是
+ * 默认按 utf8 解码 → 非 ASCII 输出必成乱码（实测：网卡名「以太网」回传即乱码）。本模块的比对对象全是
  * ASCII——IP 字面量、受 resolveWinTunInterfaceName 限制在 [A-Za-z0-9_-] 的自家网卡名、哨兵本身——故不受影响。
  * 若将来要拿它比对用户可自定义的中文网卡名/别名，必须先在脚本里 `[Console]::OutputEncoding = [Text.Encoding]::UTF8`。
  */

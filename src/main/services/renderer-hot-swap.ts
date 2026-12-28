@@ -221,7 +221,7 @@ export async function applyHotSwapFromRoots(deps: {
       return 'failed';
     }
     fsm.renameSync(staging, dest); // 暂存 → 正式（同目录 rename 原子）
-    // 只保留当前版本目录，清历史（含上次中断的 .staging）。
+    // 只保留当前版本目录，清理旧版本（含上次中断的 .staging）。
     for (const entry of fsm.readdirSync(store.hotRootDir)) {
       if (entry !== version)
         fsm.rmSync(path.join(store.hotRootDir, entry), { recursive: true, force: true });

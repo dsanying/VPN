@@ -498,11 +498,11 @@ export class IpInfoService {
   }
 
   /**
-   * 本地【直连出口】解析——**单端点**（非「链」，名沿用历史；保留函数封装作「direct 只信国内端点」规矩的单一
+   * 本地【直连出口】解析——**单端点**（非「链」，名沿用旧称；保留函数封装作「direct 只信国内端点」规矩的单一
    * 锚点 + 单测点，并为将来加国内备用端点留位）。
    *
    * 【只用国内端点 myip.ipip.net】，**绝不** fallback 到国外端点（ip-api/ipify/Cloudflare）：上层旁路由/软路由的
-   * 透明分流会把国外端点劫持走代理出口 → 本地出口被误标为境外（真机实证：起核初期 IPIP 的 dns-bootstrap 撞
+   * 透明分流会把国外端点劫持走代理出口 → 本地出口被误标为境外（实测：起核初期 IPIP 的 dns-bootstrap 撞
    * use-of-closed → 旧实现 fallback 到 ip-api → 直连出口显示软路由代理 IP，刷新才恢复）。与 EP_CF_TRACE「绝不进
    * 直连链」同规矩。IPIP 暂态失败交 withRetry 重试（DIRECT_* 宽预算，等 dns-bootstrap 就绪即成功）；成功但缺国别码
    * （境外直连出口、国内库无 ISO 码）由渲染端 Globe 兜底——不取 ip-api 增补（同样会被劫持给错码/错 IP）。

@@ -246,7 +246,7 @@ export function meshUsesSystemInterface(server: ServerConfig): boolean {
   if (p === 'wireguard') {
     // WARP（Cloudflare anycast 出口）不支持组网/反向可达，恒 gVisor——内核接口对它无意义：它不是子网路由器、
     // 不可被反向访问。且 WARP system:true 会与主 TUN / 另一 System 接口抢内核 utun 资源 →
-    // `post-start endpoint/wireguard[Cloudflare WARP]: Connect: resource busy` FATAL（真机实证，多网卡时必现）。
+    // `post-start endpoint/wireguard[Cloudflare WARP]: Connect: resource busy` FATAL（实测多网卡时必现）。
     // 用 isWarpServer 鲁棒判定（含旧/导入的无 warpDevice 标记 WARP，按端点域名兜底）→ 无论 reverseMesh 一律否决。
     if (isWarpServer(server)) return false;
     return server.wireguardSettings?.reverseMesh === true;

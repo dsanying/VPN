@@ -36,14 +36,23 @@ export async function applyProxyUpdates(
   const errors: Partial<Record<UpdateKind, string>> = {};
   let applyError: unknown;
 
-  if (deps.wasRunning) await deps.stop();
+  if (deps.wasRunning) {
+    try {
+      await deps.stop();
+    } catch (error) {
+      // 停代理失败也保留原始错误，但仍走下方恢复 start 尝试，避免代理停在半停状态无人拉起。
+      applyError = error;
+    }
+  }
 
-  try {
-    await deps.applyRoutingData();
-    applied.push('data');
-  } catch (error) {
-    applyError = error;
-    if (!deps.hasPreparedRoutingData()) stale.push('data');
+  if (!applyError) {
+    try {
+      await deps.applyRoutingData();
+      applied.push('data');
+    } catch (error) {
+      applyError = error;
+      if (!deps.hasPreparedRoutingData()) stale.push('data');
+    }
   }
 
   if (!applyError) {

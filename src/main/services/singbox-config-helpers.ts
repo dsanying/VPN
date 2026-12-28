@@ -201,7 +201,7 @@ export function getNodeDialDomainResolver(
 }
 
 /**
- * 国内内容域名解析器 → server tag（根治 2026-06-28，对称 getNodeResolverTag；设计 dns-route-subsystem-overhaul §3.2）。
+ * 国内内容域名解析器 → server tag（对称 getNodeResolverTag；设计 dns-route-subsystem-overhaul §3.2）。
  * race on（resolveNodeDomainsAhead!==false，ProxyManager 经 effective config 反映 race server 就绪）→ 共用本地 race
  *   server（dns-node-race，多上游国内 DoH，与节点域名同一 server/上游池/预算）；off/未就绪 → fallback（调用点现状单上游）。
  * 数据流（子代理确证）：FakeIP 模式国内内容真实解析唯一落在 direct 出口的 default_domain_resolver（fallback=dns-bootstrap）；

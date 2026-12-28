@@ -68,6 +68,26 @@ it('keeps a deferred core ready while reporting the apply error', async () => {
   expect(outcome.error).toEqual(new Error('Core update: deferred'));
 });
 
+it('treats stop rejection as apply error but still attempts to restart the proxy', async () => {
+  const calls: string[] = [];
+  const { value } = deps({
+    stop: jest.fn(async () => {
+      calls.push('stop');
+      throw new Error('stop failed');
+    }),
+    start: jest.fn(async () => {
+      calls.push('start');
+    }),
+    applyRoutingData: jest.fn(async () => {
+      calls.push('data');
+    }),
+  });
+  const outcome = await applyProxyUpdates(value);
+  expect(outcome.error).toEqual(new Error('stop failed'));
+  expect(outcome.applied).toEqual([]);
+  expect(calls).toEqual(['stop', 'start']);
+});
+
 it('preserves the original apply error when proxy restart also fails', async () => {
   const { value, calls } = deps({
     applyRoutingData: jest.fn(async () => {

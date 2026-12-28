@@ -362,7 +362,7 @@ export type RegionId = string;
 export interface RegionRoutingConfig {
   /** Runtime-only automatic policy; persisted legacy settings remain readable for old backups. */
   automatic?: boolean;
-  enabled: boolean; // 自动策略仅在地区与规则资源均就绪时开启
+  enabled: boolean; // 自动策略仅在地区与规则数据均就绪时开启
   region: RegionId; // 当前直连网络出口地区；未知为空
   reverse: boolean; // 旧配置兼容字段；自动策略恒 false
 }
@@ -484,7 +484,7 @@ export interface UserConfig {
   // 原 systemProxyBypass 已并入此字段（单一清单，杜绝两处重复）。
   bypassLANList?: string[];
   // 拦截浏览器自带 DoH（对 DoH 域名的 TCP 443/853 与 UDP 443 执行 reject），逼其回退系统 UDP 53 重进
-  // hijack-dns/FakeIP 体系。**默认开**（undefined ≠ false，保持历史行为——此前是恒开且无开关）。
+  // hijack-dns/FakeIP 体系。**默认开**（undefined ≠ false，保持旧行为——此前是恒开且无开关）。
   // 关掉 = 允许浏览器 DoH，代价是域名级分流退化成 IP 级。语义与清单见 shared/browser-doh。
   blockBrowserDoh?: boolean;
   // 被拦的 DoH 域名关键词（子串匹配）。未设置 → 用 DEFAULT_BROWSER_DOH_KEYWORDS；设置后完全以本清单为准。
@@ -498,7 +498,7 @@ export interface UserConfig {
 
   // fake-ip-filter 默认清单（NTP/STUN/Captive 等在 FakeIP 下会坏的域名 → 真实解析）。默认开（undefined/true=开），仅 false=关。
   fakeIpFilter?: boolean;
-  // FakeIP 例外域名清单（用户可编辑）：undefined=用内置默认（DEFAULT_FAKEIP_FILTER_DOMAINS，与历史字节一致）；
+  // FakeIP 例外域名清单（用户可编辑）：undefined=用内置默认（DEFAULT_FAKEIP_FILTER_DOMAINS，与旧版字节一致）；
   // 已编辑则存全量。仅 fakeIpFilter 开时生效。内置 captive 域名仍走内网解析器，其余按出口选解析器（见 singbox-dns-builder）。
   fakeIpFilterList?: string[];
   // #347：拨号前把目的域名解析成真实 IP 再交给出站（sing-box route action `resolve`），而非把域名随包发给节点。

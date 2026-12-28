@@ -314,7 +314,7 @@ export function parseMacActiveDevices(stdout: string): Set<string> {
  *
  * 为什么必须过滤：接管休眠服务（未插的 USB 网卡、无成员的 Thunderbolt Bridge）没有任何收益
  * （无流量、无解析器），却把「崩溃残留 8.8.8.8」的泄漏面从活跃的 1 个服务放大到全部服务
- * （真实事故：2026-10-28 休眠 USB LAN ×2 + 雷电桥残留过夜）。热插后新活跃的服务由
+ * （休眠 USB LAN、雷电桥等残留 8.8.8.8）。热插后新活跃的服务由
  * reconcileDns（链路 watcher）按同一判据补接管。
  */
 export function filterMacActiveTargets(

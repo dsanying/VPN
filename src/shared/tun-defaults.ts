@@ -14,7 +14,7 @@
  * 平台决定、会漂，产品语义不能随之漂。
  *
  * **为什么 mtu 也要走 `auto`**：把具体数值写进存储会派生一串问题——需要哨兵去猜「这个数是用户设的还是
- * 历史默认」（旧实现用 `mtu === 9000` 当哨兵）、UI 因此不敢暴露该项、平台默认散落多处、且改了默认也惠及
+ * 旧默认」（旧实现用 `mtu === 9000` 当哨兵）、UI 因此不敢暴露该项、平台默认散落多处、且改了默认也惠及
  * 不到存量用户（他们存储里是死数字）。改用 `auto` 后这些一并消失：存储存**意图**，解析期落**平台值**。
  */
 import type { TunStack, TunMtu } from './types';
@@ -25,7 +25,7 @@ export type ConcreteTunStack = 'system' | 'gvisor' | 'mixed';
 /**
  * `Auto` 档的平台映射（单一真值）：
  *   · macOS（darwin）→ gvisor —— Apple 严格接管场景强制 gvisor / system·mixed 不可用（sing-box TunnelVision 文档）
- *     + 历史稳定组合实证 + DNS/NetworkExtension 约束；
+ *     + 旧稳定组合实证 + DNS/NetworkExtension 约束；
  *   · Windows（win32）→ gvisor —— 207 实测（wintun）：新默认组合（gvisor/65535）相对旧默认（system/1350）
  *     **+133% 吞吐、CPU 减半**；热切换环路三栈补测均 21/21 零失败（**裸 sing-box 最小配置**，暗影VPN 本体
  *     回归见 benchmark 0.5），据此同批删除原「仅 system 放行」的 guard（见 ProxyManager.planHotSwitch）。
@@ -56,7 +56,7 @@ export const PLATFORM_DEFAULT_STACK: Record<string, ConcreteTunStack> = {
  *   · **三平台 system/mixed 一律 4064** —— 修 1400B UDP 数据报丢包的最小档（三平台复现），同时规避
  *     Windows `system + 65535` 塌到 ~11 Mbps 的组合。
  *
- * 旧值（mac 1400 / Win·Linux 1350，且不分栈）是历史强制默认，与实测最优档差 70%~数倍。
+ * 旧值（mac 1400 / Win·Linux 1350，且不分栈）是旧强制默认，与实测最优档差 70%~数倍。
  */
 export const PLATFORM_DEFAULT_MTU: Record<string, Record<ConcreteTunStack, number>> = {
   darwin: { system: 4064, gvisor: 9000, mixed: 4064 },

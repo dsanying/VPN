@@ -232,7 +232,7 @@ export function buildMacUpdateScript(opts: {
     `DEST=${dest}`,
     'BAK="$DEST.bak-$$"',
     'STAGE="$(dirname "$DEST")/.shadow-vpn-update-$$.app"',
-    // 清历史中断遗留的暂存（M2，防 /Applications 下 .shadow-vpn-update-*.app 垃圾堆积）
+    // 清旧版本中断遗留的暂存（M2，防 /Applications 下 .shadow-vpn-update-*.app 垃圾堆积）
     'rm -rf "$(dirname "$DEST")"/.shadow-vpn-update-*.app 2>/dev/null',
     // 挂载 DMG（失败=极罕见→回退手动 open，唯一保留 DMG 的分支）
     'MNT=$(hdiutil attach "$DMG" -nobrowse -noautoopen -mountrandom /tmp 2>/dev/null | grep -o "/tmp/[^[:space:]]*" | tail -1)',

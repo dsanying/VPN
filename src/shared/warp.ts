@@ -17,7 +17,7 @@ export const WARP_ENDPOINT_DOMAIN = 'cloudflareclient.com';
 
 /**
  * 判定 WireGuard 节点是否为 Cloudflare WARP。**鲁棒**：新节点带自删凭据 `warpDevice`，但**旧/导入的 WARP 节点无此标记**
- * → 必须同时按端点域名（`*.cloudflareclient.com`）兜底，否则旧 WARP 漏判（真机实证：旧 WARP 节点 `warpDevice` 缺失，
+ * → 必须同时按端点域名（`*.cloudflareclient.com`）兜底，否则旧 WARP 漏判（实测：旧 WARP 节点 `warpDevice` 缺失，
  * 致接入模式/子网路由该隐藏未隐藏、且 system 误判可触发 `Connect: resource busy`）。供 builder 接入模式否决
  * （meshUsesSystemInterface）、WG 表单只读/隐藏组网、列表角标共用单一真值。
  */

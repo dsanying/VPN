@@ -186,7 +186,7 @@ export class SpeedTestService {
    */
   private getCoreGeneration: () => number;
 
-  /** 进行中的测速 Promise + 其覆盖的节点 id 集：多入口并发（首页/托盘/页级全部/本组/单节点，各传不同 serverIds
+  /** 进行中的测速 Promise + 其覆盖的节点 id 集：多入口并发（主界面/托盘/页级全部/本组/单节点，各传不同 serverIds
    *  子集）时按「覆盖」编排——新请求 ⊆ 在飞集 → 复用同一次（零重跑、避免双临时 sing-box 端口冲突）；未覆盖 → 串行链
    *  在其后（不同分组/单节点/子集先-全量后 各自被完整测到，永不并发双 sing-box、无静默漏测）。 */
   private currentTest: Promise<SpeedTestRunResult> | null = null;
@@ -973,7 +973,7 @@ export class SpeedTestService {
     // 必须有 direct 出站（sing-box 启动要求）
     outbounds.push({ type: 'direct', tag: 'direct' });
 
-    // 两类解析不变量（issue #154 + 2026-07 端点修正，真机 debug 确证）：
+    // 两类解析不变量（issue #154 + 端点修正，实测确证）：
     //  · 代理出站（vless/vmess/trojan/hy2/tuic/ss/snell/anytls/naive/ssh…）：目标域名以 ATYP=domain **透传给出口远程
     //    解析**，不经本机 dns-direct（代理 dialer 只拨 server 地址、destination 进协议头）。各节点量到自身真实路径。
     //    ⚠️ 勿引入 sniff / outbound.domain_strategy / 针对目标的本地解析——会破坏此不变量。

@@ -8,7 +8,7 @@
  * 不变量：
  *  - 永不 reject（任何失败经**返回值**上报，绝不抛）——刷缓存是增益项，绝不阻塞/拖垮代理生命周期；
  *  - **失败必须可被上层观测**（issue #367）：返回 `OsDnsFlushResult` 携带成败 + 失败分类 + 详情。
- *    历史实现把三种失败（命令缺失 / 权限被拒 / 超时）一律吞成一行 warn，导致「刷新到底有没有发生过」
+ *    旧实现把三种失败（命令缺失 / 权限被拒 / 超时）一律吞成一行 warn，导致「刷新到底有没有发生过」
  *    在产品里无处可查；而它恰好守着「系统解析器缓存了错误记录」这类故障的唯一出口（issue #363）。
  *  - 每个外部命令 3s 硬超时（defaultExec 内置；注入 exec 时超时由注入方按 timeoutMs 参数落实）；helper 路径的
  *    超时由 HelperManager.sendCommand（5s）另行落实，不经本模块的 exec；
@@ -119,7 +119,7 @@ export function classifyExecFailure(err: unknown): OsDnsFlushFailureReason {
 
 function defaultExec(file: string, args: string[], timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    // stderr 必须捕获：失败分类（尤其 permission-denied）唯一的判据来源就是它。历史实现丢弃了 stdio，
+    // stderr 必须捕获：失败分类（尤其 permission-denied）唯一的判据来源就是它。旧实现丢弃了 stdio，
     // 于是 polkit 拒绝与任意非零退出在上层完全不可区分。
     // killSignal SIGKILL：默认 SIGTERM 若被命令捕获而不退出，回调永不触发 → promise 永不 settle →
     // lastDnsFlush 永不落库，恰好复现 issue #367 要消灭的「刷新到底发生过没有，无处可查」。
@@ -291,7 +291,7 @@ export async function flushOsDnsCache(deps: OsDnsFlushDeps = {}): Promise<OsDnsF
     // 其余平台无对应机制：显式标 skipped，与「刷新成功」区分——否则诊断里 no-op 会被读成「已生效」。
     return { ok: true, skipped: true, detail: `平台 ${platform} 无 DNS 缓存刷新机制，已跳过` };
   } catch (e) {
-    // 不变量：永不 reject。失败经返回值上报（issue #367：历史实现在此吞成一行 warn）。
+    // 不变量：永不 reject。失败经返回值上报（issue #367：旧实现在此吞成一行 warn）。
     const reason = classifyExecFailure(e);
     const raw = e instanceof Error ? e.message : String(e);
     // hint **不参与截断**：分类的全部价值就兑现在这一句可操作提示上，把它拼进 raw 再截断，

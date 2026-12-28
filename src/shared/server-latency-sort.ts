@@ -2,7 +2,7 @@
  * 节点列表「按延迟排序」单一比较器 —— 渲染下拉 + 主进程托盘 + 服务器页 sortServers 三处共用，
  * 杜绝排序语义在多处漂移（server-list-helpers.sortServers 的 latency 分支委托至此）。
  *
- * 语义（与 server-list 历史行为一致）：
+ * 语义（与 server-list 旧行为一致）：
  *  - 有效延迟（>=0）按 order 升/降序；无有效结果（未测 undefined / 超时）始终沉底、不随 order 翻转；
  *    两者都无结果 → 按名称升序（locale 感知，**与 order 无关**）——空测速=稳定默认序。
  *  - 「无测速结果默认按名称」即两者都无结果分支；调用方在开关关时**不调用本函数**（保留 config 原序），
@@ -26,7 +26,7 @@ export function sortServersByLatency<T extends { id: string; name: string }>(
     if (a.latency === null && b.latency === null) return a.name.localeCompare(b.name);
     if (a.latency === null) return 1; // 无结果沉底（不随 asc/desc 翻转）
     if (b.latency === null) return -1;
-    // 同延迟返回 0：稳定排序保留入参顺序（与 server-list sortServers 历史行为一致，不额外按名称打散）。
+    // 同延迟返回 0：稳定排序保留入参顺序（与 server-list sortServers 旧行为一致，不额外按名称打散）。
     return order === 'asc' ? a.latency - b.latency : b.latency - a.latency;
   });
   return decorated.map((d) => d.server);

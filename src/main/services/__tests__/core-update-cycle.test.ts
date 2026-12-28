@@ -463,11 +463,15 @@ describe('CoreUpdateService stagedError 持久化与传播', () => {
     }
   });
 
-  function makeSvc(initialState: CoreAutoUpdateState, installImpl?: () => Promise<void>) {
+  function makeSvc(
+    initialState: CoreAutoUpdateState,
+    installImpl?: () => Promise<void>,
+    running = false
+  ) {
     let state: CoreAutoUpdateState = initialState;
     const svc = new CoreUpdateService(makeLogManager());
     const proxy = {
-      getStatus: () => ({ running: false }),
+      getStatus: () => ({ running }),
       getCoreVersion: jest.fn().mockResolvedValue('1.13.13'),
       getCoreVersionLine: jest.fn().mockResolvedValue('sing-box version 1.13.13'),
       buildPreflightConfigJson: () => null,
@@ -510,6 +514,18 @@ describe('CoreUpdateService stagedError 持久化与传播', () => {
       staged: { version: '1.13.14', stagedAt: 'now' },
       stagedError: PIN_ERROR,
     });
+  });
+
+  it('失败后若处于 deferred（代理仍运行）→ 清除旧 stagedError，更新项重新可操作', async () => {
+    const { svc, getState } = makeSvc(
+      { staged: { ...STAGED }, stagedError: PIN_ERROR },
+      undefined,
+      true
+    );
+    const r = await svc.tryApplyStaged('auto-check');
+    expect(r).toBe('deferred');
+    expect(getState().staged?.version).toBe('1.13.14');
+    expect(getState().stagedError).toBeUndefined();
   });
 
   it('落位成功 → clearStaged 同时清除 staged 与 stagedError', async () => {

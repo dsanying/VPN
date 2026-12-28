@@ -171,7 +171,7 @@ export class ConfigManager implements IConfigManager {
         );
       }
 
-      // 隐私锁功能已整体移除：旧配置里残留的 privacyPassword（含历史明文）一次性剥除，
+      // 隐私锁功能已整体移除：旧配置里残留的 privacyPassword（含旧版明文）一次性剥除，
       // 迁移哈希机制随之废弃——字段不回写、不再经 CONFIG_GET 下发。
       if ((config as unknown as Record<string, unknown>).privacyPassword !== undefined) {
         delete (config as unknown as Record<string, unknown>).privacyPassword;
