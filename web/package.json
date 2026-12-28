@@ -15,8 +15,8 @@
     "check:build": "node scripts/client-checks.mjs --phase build",
     "check:ui": "node scripts/client-checks.mjs --phase ui",
     "lint": "node scripts/client-checks.mjs --phase static",
-    "lint:design": "node --test scripts/client-ui.test.mjs && node scripts/check-client-ui.mjs --project . --source src --source update-popup && node scripts/generate-client-tokens.mjs --check",
-    "lint:eslint": "eslint src update-popup --max-warnings 0",
+    "lint:design": "node --test scripts/client-ui.test.mjs && node scripts/check-client-ui.mjs --project . --source src && node scripts/generate-client-tokens.mjs --check",
+    "lint:eslint": "eslint src --max-warnings 0",
     "lint:i18n": "node --test scripts/client-i18n.unit.test.mjs && node scripts/check-client-i18n.mjs",
     "lint:dependency-builds": "node ./scripts/check-ignored-builds.mjs && node scripts/check-runtime-patches.mjs && node --test scripts/logviewer-runtime.test.mjs",
     "i18n:prune": "node scripts/check-client-i18n.mjs --prune",
@@ -27,8 +27,8 @@
     "test:ui:full": "pnpm build:ui && node scripts/run-runtime.mjs ui-full",
     "typecheck": "tsc -b --pretty false",
     "check:static": "node scripts/client-checks.mjs --phase static",
-    "check:client": "node --test scripts/check-expanded.test.mjs && node scripts/check-expanded.mjs --project . --source src --source update-popup && pnpm check:client:time",
-    "check:client:time": "node --test scripts/check-client-time.test.mjs && node scripts/check-client-time.mjs --project . --source src --source update-popup"
+    "check:client": "node --test scripts/check-expanded.test.mjs && node scripts/check-expanded.mjs --project . --source src && pnpm check:client:time",
+    "check:client:time": "node --test scripts/check-client-time.test.mjs && node scripts/check-client-time.mjs --project . --source src"
   },
   "dependencies": {
     "@ant-design/icons": "6.3.4",

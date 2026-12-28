@@ -14,7 +14,7 @@ import type {
   SingBoxConnectionEvents,
 } from './singbox-api-client';
 
-// 流推送间隔：1s（纳秒，int64）。对齐旧轮询 1s 节奏（首页速率/连接数体感）。
+// 流推送间隔：1s（纳秒，int64）。对齐旧轮询 1s 节奏（状态栏速率/连接数体感）。
 const STATUS_INTERVAL_NS = 1_000_000_000;
 const CONNECTIONS_INTERVAL_NS = 1_000_000_000;
 // OOM 安全网（审计 #3）：sing-box 系统性漏发 CLOSED（UDP/QUIC NAT 超时回收高发）时 connMap 漏删条目单调累积。
@@ -143,7 +143,7 @@ export class StatsService {
    * @param getApiClient 取运行期管理 API 客户端（ProxyManager.getApiClient；核未起返回 null）。每次开流时取最新。
    * @param onConnections 连接快照回调（topology 统一供数；连接事件流每帧推送）
    * @param isWindowVisible 窗口可见性谓词。无可见窗口（已销毁：关窗释放内存/轻量模式，或 macOS Cmd+H
-   *   系统级隐藏、普通最小化）= 无 UI 消费者 → 跳过 broadcast（含首页 stats）。缺省（未注入，如单测）=
+   *   系统级隐藏、普通最小化）= 无 UI 消费者 → 跳过 broadcast（含状态栏 stats）。缺省（未注入，如单测）=
    *   不门控、始终广播。
    */
   constructor(
@@ -166,7 +166,7 @@ export class StatsService {
 
   /**
    * 启动长流周期重建定时器（issue #210 根因 #3）。已运行则不重复启动。stop 时清理（L4：resubscribe 不触碰它）。
-   * 周期触发调 resubscribeStreamsOnly（不归零快照，避免首页闪烁 M4）；崩溃/重启场景由外部调 resubscribe（归零）。
+   * 周期触发调 resubscribeStreamsOnly（不归零快照，避免状态栏闪烁 M4）；崩溃/重启场景由外部调 resubscribe（归零）。
    */
   private startResubscribeTimer(): void {
     if (this.resubscribeTimer) return;
@@ -191,7 +191,7 @@ export class StatsService {
    * 重订阅到「当前」api client（E-1）。崩溃自动重启路径（ProxyManager.handleProcessExit 直接 return，不经
    * emit('stopped') → 不调本服务 stop()）下 `started` 仍为 true → start() 幂等闸门直接 return → 旧 statusStop
    * 句柄仍绑死旧 client / 旧 api 端口（端口每次启动可能重解析变化），旧流即便自愈也连不回新核 → Status 流
-   * （首页速率/总量/连接数）显示停滞。本方法无视幂等闸门：先停现有流句柄（旧句柄 cancel 旧 client 的流），
+   * （状态栏速率/总量/连接数）显示停滞。本方法无视幂等闸门：先停现有流句柄（旧句柄 cancel 旧 client 的流），
    * 再按新 getApiClient() 重订阅 Status（始终）+ Connections（跟随 started），即时切到新 client。
    * 同时满足首次启动（started=false）：置位 started 后等效于 start()，故 'started' 监听器统一调用本方法即可。
    */
@@ -203,9 +203,9 @@ export class StatsService {
     this.unsubscribeStatusStream();
     this.unsubscribeConnectionsStream();
     // F2：snapshot 归零并广播（对齐 stop() 语义）。新核重启后 totals/speed/activeConnections 本就从 0 起；
-    // 不归零则崩溃 auto-restart（不走 stop()）后，新核首帧到达前 ~1s 窗口里首页 activeConnections 显旧值、
+    // 不归零则崩溃 auto-restart（不走 stop()）后，新核首帧到达前 ~1s 窗口里状态栏 activeConnections 显旧值、
     // 而连接列表已被 unsubscribeConnectionsStream 清空，计数/列表不一致。归零 + 广播使重连窗口状态一致。
-    // 注意：周期重建（startResubscribeTimer）调 resubscribeStreamsOnly（不归零），避免首页每 30min 闪烁 0。
+    // 注意：周期重建（startResubscribeTimer）调 resubscribeStreamsOnly（不归零），避免状态栏每 30min 闪烁 0。
     this.snapshot = {
       uploadSpeed: 0,
       downloadSpeed: 0,
@@ -227,7 +227,7 @@ export class StatsService {
   /**
    * 周期重建专用（issue #210 根因 #3）：仅重订阅两条流（停旧句柄 + 重新订阅），**不归零 snapshot**。
    * 与 resubscribe() 的区别：周期重建是同一核的流刷新（规避 grpc-js 长流对象驻留），速率/总量是连续值，
-   * 归零会让首页每 30min 闪烁 0（M4）。旧句柄已 cancel，新核首帧到达即覆盖快照（重连瞬断 < 1s）；
+   * 归零会让状态栏每 30min 闪烁 0（M4）。旧句柄已 cancel，新核首帧到达即覆盖快照（重连瞬断 < 1s）；
    * connMap 经 unsubscribeConnectionsStream 清空重建（连接列表本就该重置，避免跨流 id 漂移）。
    */
   private resubscribeStreamsOnly(): void {
@@ -319,7 +319,7 @@ export class StatsService {
     this.snapshot.downloadSpeed = num(status?.downlink) ?? 0;
     this.snapshot.totalUpload = num(status?.uplinkTotal) ?? 0;
     this.snapshot.totalDownload = num(status?.downlinkTotal) ?? 0;
-    // activeConnections 不取 Status 的 connectionsIn/Out——sing-box 1.14 SubscribeStatus 实测不填这俩（真机首页
+    // activeConnections 不取 Status 的 connectionsIn/Out——sing-box 1.14 SubscribeStatus 实测不填这俩（真机状态栏/连接页
     // 恒 0 而连接信息页正常）；改由 Connections 流的 connMap.size 维护（见 onConnectionEvents），此处只更速率/总量。
     if (this.isWindowVisible && !this.isWindowVisible()) return; // 无 UI 消费者 → 跳过广播
     this.onUpdate({ ...this.snapshot });
@@ -393,7 +393,7 @@ export class StatsService {
         case 'NEW':
           // sing-box 1.14 SubscribeConnections 的初始/重置帧会把「已关闭连接历史环」（最近 ≤1000 条死连接，含刚被
           // 切换杀掉的整批旧节点连接）作为 NEW 下发，仅 closedAt>0 可区分；这些死连接不进服务端 snapshots → 永不补发
-          // CLOSED。若照收入 map 即成永久幽灵（连接页/首页拓扑显示已死的旧节点连线、上下行数值冻结，看着像"切换未断连"）。
+          // CLOSED。若照收入 map 即成永久幽灵（连接页拓扑显示已死的旧节点连线、上下行数值冻结，看着像"切换未断连"）。
           // 故 NEW 丢弃 closedAt>0 条目：只留活连接。附带根治 connMap 死连接单调累积（审计 #3）。
           if (ev?.connection && !(Number(ev.connection.closedAt) > 0)) {
             this.connMap.set(id, ev.connection);
@@ -412,7 +412,7 @@ export class StatsService {
       if (oldest === undefined) break;
       this.connMap.delete(oldest);
     }
-    // 活动连接数由本流的 connMap.size 维护（Status 的 connectionsIn/Out 核不填 → 首页恒 0 的根因）；在可见性
+    // 活动连接数由本流的 connMap.size 维护（Status 的 connectionsIn/Out 核不填 → 状态栏恒 0 的根因）；在可见性
     // 短路前更新，使下一次 Status onUpdate 广播到的计数恒为真实活跃连接数。
     this.snapshot.activeConnections = this.connMap.size;
     // 不可见（无 UI 消费者）→ 只维护 connMap、跳过列表物化 + 广播（省每秒对全部连接的全量重建 + splitHostPort，

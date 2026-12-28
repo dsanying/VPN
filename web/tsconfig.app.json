@@ -28,6 +28,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", "update-popup"],
+  "include": ["src"],
   "exclude": ["src/**/__tests__/**"]
 }

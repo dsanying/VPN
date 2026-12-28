@@ -110,10 +110,7 @@ function subscribeOperationalFeedback() {
     }
     const status = next.connectionStatus;
     const running = !!status?.proxyCore.running;
-    const confirmed =
-      action === 'connect'
-        ? running && (status?.proxyModeType !== 'systemProxy' || status.proxy.enabled)
-        : !running;
+    const confirmed = action === 'connect' ? running : !running;
     if (confirmed) notifyActionSuccess(action);
     else notifyActionFailed(action, i18n.t('common.requestFailed'));
   });

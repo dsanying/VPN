@@ -15,6 +15,7 @@ afterAll(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 const make = () =>
   Object.assign(Object.create(ProxyManager.prototype), {
+    lifecycleGeneration: 1,
     helperManager: { getStatus: jest.fn(), stopCore: jest.fn().mockResolvedValue(undefined) },
     helperGate: jest.fn().mockResolvedValue('proceed'),
     cleanup: jest.fn(),

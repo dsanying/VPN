@@ -60,7 +60,6 @@ const baseData = (isProxyRunning: boolean): TrayMenuData => ({
   subscriptions: [],
   selectedServerId: null,
   proxyMode: 'smart',
-  proxyModeType: 'tun',
 });
 
 /** 从最近一次模板里取「状态头」label 与「启停开关」label。 */

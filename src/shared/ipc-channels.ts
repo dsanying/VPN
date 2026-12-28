@@ -105,9 +105,6 @@ export const IPC_CHANNELS = {
   // 更新管理
   UPDATE_CHECK: 'update:check',
   UPDATE_INSTALL: 'update:install', // 渲染端唯一写入口：{kind} 形态经 GlobalUpdateService.apply
-  // App 更新弹窗（独立 mini 更新窗）：主进程 → 弹窗推四态状态载荷；弹窗 → 主进程回传按钮/关闭动作。
-  UPDATE_POPUP_STATE: 'update:popupState',
-  UPDATE_POPUP_ACTION: 'update:popupAction',
 
   APP_UNINSTALL_ALL: 'app:uninstall-all', // B6：完全卸载 暗影VPN（提权 helper / 受保护目录内核 / 用户配置 / 应用本体）
 

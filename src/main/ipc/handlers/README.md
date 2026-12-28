@@ -8,23 +8,24 @@
 
 | 模块 | 职责 |
 |---|---|
-| `config-handlers.ts` | 读/存用户配置、代理模式、单项值的 get/set |
-| `server-handlers.ts` | 节点解析 / 增 / 改 / 删、从 URL 添加 |
-| `subscription-handlers.ts` | 订阅导入与更新、调度 |
-| `proxy-handlers.ts` | 启停代理、模式切换、节点热切、流量统计 |
-| `speed-test-handlers.ts` | 节点测速（批量 + 进度广播） |
-| `rules-handlers.ts` | 自定义路由规则 CRUD + 排序 |
-| `log-handlers.ts` | 获取/清空日志、设级别、实时 `event:logReceived` 广播 |
-| `system-handlers.ts` | 系统集成（系统代理、路径、OS 相关） |
-| `helper-handlers.ts` | 提权 helper 安装 / 状态 |
-| `core-update-handlers.ts` | sing-box 内核更新与暂存 |
-| `update-handlers.ts` | 应用自动更新 |
-| `version-handlers.ts` | 应用 / 内核版本信息 |
-| `diagnostic-handlers.ts` | 诊断报告采集 / 导出 |
-| `ipinfo-handlers.ts` | 出口 IP / geo 查询 |
-| `privacy-handlers.ts` | 隐私 / 轻量模式、密码锁 |
 | `autostart-handlers.ts` | 开机自启 |
 | `backup-handlers.ts` | 配置备份 / 恢复 |
+| `config-handlers.ts` | 读/存用户配置、代理模式、单项值的 get/set |
+| `diagnostic-handlers.ts` | 诊断报告采集 / 导出 |
+| `enterprise-handlers.ts` | 企业 VPN 配置与连接 |
+| `helper-handlers.ts` | 提权 helper 安装 / 状态 |
+| `ipinfo-handlers.ts` | 出口 IP / geo 查询 |
+| `log-handlers.ts` | 获取/清空日志、设级别、实时 `event:logReceived` 广播 |
+| `proxy-handlers.ts` | 启停代理、模式切换、节点热切、流量统计 |
+| `rules-handlers.ts` | 自定义路由规则 CRUD + 排序 |
+| `server-handlers.ts` | 节点解析 / 增 / 改 / 删、从 URL 添加 |
+| `speed-test-handlers.ts` | 节点测速（批量 + 进度广播） |
+| `stats-subscription-handlers.ts` | 统计 / 连接数据流订阅（stats、aggregate、detail） |
+| `subscription-handlers.ts` | 订阅导入与更新、调度 |
+| `system-handlers.ts` | 系统能力（进程枚举、已安装应用） |
+| `unlock-handlers.ts` | 网站连通性 / 解锁检测 |
+| `update-handlers.ts` | 应用更新与全局更新检查 |
+| `version-handlers.ts` | 应用 / 内核版本信息 |
 
 ## 注册（主进程）
 

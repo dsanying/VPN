@@ -21,15 +21,9 @@ jest.mock('../ResourceManager', () => ({
 }));
 
 import * as fs from 'fs';
-import { setTimeout as realSetTimeout } from 'timers';
 
 import { CoreUpdateService } from '../CoreUpdateService';
 import type { CoreAutoUpdateState } from '../core-update-state-store';
-
-// M1 修复：jest30 + node26 组合下 useFakeTimers() 会删除 globalThis.setTimeout，且 useRealTimers() 不恢复
-// （typeof globalThis.setTimeout === 'undefined'）。applyStagedNow 内裸用 setTimeout(2000) 会 ReferenceError。
-// 修法：M1 测试在 useRealTimers() 后从 node 'timers' 模块钉回真实 setTimeout 到 globalThis；
-//   后续 test 的 beforeEach useFakeTimers() 会用 mocked 版替换它（非删除），不破坏 scheduler 其他 fake-timer 测试。
 
 function makeLogManager() {
   return { addLog: jest.fn() } as any;
@@ -228,10 +222,10 @@ describe('CoreUpdateService.runAutoUpdateCycle', () => {
 });
 
 /**
- * tryApplyStaged 枚举结果 + applyStagedNow 恢复 + M4 守门（修 fable review M1/M2/M4）。
- * 直接 mock 文件/进程边界，断言枚举返回与 restoreBackup / proxy 恢复行为。
+ * tryApplyStaged 枚举结果 + M4 守门（修 fable review M1/M2/M4）。
+ * 直接 mock 文件/进程边界，断言枚举返回与 restoreBackup 行为。
  */
-describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
+describe('CoreUpdateService.tryApplyStaged', () => {
   // 真实临时 staged 目录 + sing-box 文件（避免 spy 不可配置的 fs.existsSync）
   const os = require('os');
   const realPath = require('path');
@@ -256,7 +250,6 @@ describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
   });
 
   function makeProxy(running: boolean) {
-    // 有状态：stop() 翻转 running→false（拟真，否则 applyStagedNow 停代理后 tryApplyStaged 仍判运行中误 deferred）
     let isRunning = running;
     return {
       getStatus: jest.fn(() => ({ running: isRunning })),
@@ -426,32 +419,6 @@ describe('CoreUpdateService.tryApplyStaged / applyStagedNow', () => {
     expect(r).toBe('noop');
     expect(installSpy).not.toHaveBeenCalled();
     expect(clearSpy).not.toHaveBeenCalled();
-  });
-
-  it('M1：applyStagedNow wasRunning + install 失败 → 仍恢复代理(start)，返回 failed', async () => {
-    jest.useRealTimers(); // applyStagedNow 内 setTimeout(2000) 需真实定时器
-    (globalThis as any).setTimeout = realSetTimeout; // 钉回真实 setTimeout（jest30 useRealTimers 不恢复 global）
-    const { svc, proxy } = makeSvc({
-      running: true,
-      installImpl: async (_d, _v, onBackupDone) => {
-        onBackupDone?.();
-        throw new Error('mid-copy fail');
-      },
-    });
-    const r = await svc.applyStagedNow();
-    expect(r).toBe('failed');
-    expect(proxy.stop).toHaveBeenCalled();
-    expect(proxy.start).toHaveBeenCalled(); // 不留停止态
-  });
-
-  it('M1：applyStagedNow wasRunning + applied → 落位后重启代理', async () => {
-    jest.useRealTimers(); // 同上：applyStagedNow 内 setTimeout 需真实定时器
-    (globalThis as any).setTimeout = realSetTimeout; // 同上钉回
-    const { svc, proxy } = makeSvc({ running: true });
-    const r = await svc.applyStagedNow();
-    expect(r).toBe('applied');
-    expect(proxy.stop).toHaveBeenCalled();
-    expect(proxy.start).toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "extends": "./web/tsconfig.app.json",
-  "include": ["web/src/**/*", "src/shared/**/*", "web/update-popup/**/*"],
+  "include": ["web/src/**/*", "src/shared/**/*"],
   "exclude": [
     "node_modules",
     "dist",

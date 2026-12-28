@@ -95,16 +95,19 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "server": "dns-domestic",
         },
         {
-          "domain_keyword": [
-            "steam",
-          ],
           "domain_suffix": [
             "bank.example.com",
             ".bank.example.com",
             "direct.example",
             ".direct.example",
           ],
-          "server": "dns-remote",
+          "server": "dns-rule-bp1",
+        },
+        {
+          "domain_keyword": [
+            "steam",
+          ],
+          "server": "dns-rule-bp2",
         },
         {
           "query_type": [
@@ -113,6 +116,27 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           ],
           "rewrite_ttl": 60,
           "server": "fakeip",
+        },
+        {
+          "domain_suffix": [
+            "bank.example.com",
+            "direct.example",
+          ],
+          "query_type": [
+            "A",
+            "AAAA",
+          ],
+          "server": "dns-rule-bp1",
+        },
+        {
+          "domain_keyword": [
+            "steam",
+          ],
+          "query_type": [
+            "A",
+            "AAAA",
+          ],
+          "server": "dns-rule-bp2",
         },
         {
           "query_type": [
@@ -170,6 +194,24 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "inet4_range": "198.18.0.0/15",
           "tag": "fakeip",
           "type": "fakeip",
+        },
+        {
+          "detour": "rule-sel-bp1",
+          "domain_resolver": "dns-bootstrap",
+          "path": "/dns-query",
+          "server": "dns.google",
+          "server_port": 443,
+          "tag": "dns-rule-bp1",
+          "type": "https",
+        },
+        {
+          "detour": "rule-sel-bp2",
+          "domain_resolver": "dns-bootstrap",
+          "path": "/dns-query",
+          "server": "dns.google",
+          "server_port": 443,
+          "tag": "dns-rule-bp2",
+          "type": "https",
         },
       ],
       "strategy": "ipv4_only",
@@ -9431,6 +9473,16 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "server": "fakeip",
         },
         {
+          "domain_suffix": [
+            "example.com",
+          ],
+          "query_type": [
+            "A",
+            "AAAA",
+          ],
+          "server": "dns-rule-r1",
+        },
+        {
           "query_type": [
             "A",
             "AAAA",
@@ -9486,6 +9538,15 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "inet4_range": "198.18.0.0/15",
           "tag": "fakeip",
           "type": "fakeip",
+        },
+        {
+          "detour": "rule-sel-r1",
+          "domain_resolver": "dns-bootstrap",
+          "path": "/dns-query",
+          "server": "dns.google",
+          "server_port": 443,
+          "tag": "dns-rule-r1",
+          "type": "https",
         },
       ],
       "strategy": "ipv4_only",
@@ -9936,6 +9997,12 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
             ".time.android.com",
           ],
           "server": "dns-domestic",
+        },
+        {
+          "action": "reject",
+          "domain_suffix": [
+            "ads.example",
+          ],
         },
         {
           "query_type": [
@@ -18184,6 +18251,16 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "server": "fakeip",
         },
         {
+          "domain_suffix": [
+            "proxied.example",
+          ],
+          "query_type": [
+            "A",
+            "AAAA",
+          ],
+          "server": "dns-rule-q1",
+        },
+        {
           "query_type": [
             "A",
             "AAAA",
@@ -18239,6 +18316,15 @@ exports[`generateSingBoxConfig — characterization 快照（抽取前锁基线�
           "inet4_range": "198.18.0.0/15",
           "tag": "fakeip",
           "type": "fakeip",
+        },
+        {
+          "detour": "rule-sel-q1",
+          "domain_resolver": "dns-bootstrap",
+          "path": "/dns-query",
+          "server": "dns.google",
+          "server_port": 443,
+          "tag": "dns-rule-q1",
+          "type": "https",
         },
       ],
       "strategy": "ipv4_only",

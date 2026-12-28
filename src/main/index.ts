@@ -47,7 +47,11 @@ import {
 import { shouldQuitOnAllWindowsClosed } from './window-close-policy';
 import { ProxyManager } from './services/ProxyManager';
 import { DiagnosticService } from './services/DiagnosticService';
-import { createSystemProxyManager, SystemProxyBase } from './services/SystemProxyManager';
+import {
+  createSystemProxyManager,
+  SystemProxyBase,
+  isSystemProxyOwnedByMarker,
+} from './services/SystemProxyManager';
 import { createSystemDnsManager, SystemDnsBase } from './services/SystemDnsManager';
 import { resourceManager } from './services/ResourceManager';
 import { registerIconProtocolSchemes, registerIconProtocol } from './icon-protocol';
@@ -81,6 +85,7 @@ import { setIpcLogger, registerIpcHandler } from './ipc/ipc-handler';
 import { createAutoStartManager } from './services/AutoStartManager';
 import { privateDocumentStore } from './services/private-document-store';
 import { GlobalUpdateService } from './services/GlobalUpdateService';
+import { applyProxyUpdates } from './services/proxy-update-apply';
 import { setGlobalUpdateService } from './ipc/handlers/update-handlers';
 import { UpdateService } from './services/UpdateService';
 import { CoreUpdateService } from './services/CoreUpdateService';
@@ -1374,10 +1379,15 @@ async function runCleanup(): Promise<void> {
     //    代理无 marker → 不动，符合通用-E「仅 暗影VPN 自己设置的才被强关」不变量。跨会话残留由 marker 兜）。
     try {
       const proxyStatus = await systemProxyManager.getProxyStatus();
-      if (proxyStatus.enabled && SystemProxyBase.readMarker()) {
+      const marker = SystemProxyBase.readMarker();
+      if (marker && isSystemProxyOwnedByMarker(proxyStatus, marker)) {
         logManager.addLog('info', 'Disabling system proxy...', 'Main');
         await systemProxyManager.disableProxy();
         logManager.addLog('info', 'System proxy disabled', 'Main');
+      } else if (marker) {
+        // 当前代理不是我们（用户已改走第三方本地代理等）→ 只清失效 marker，绝不动系统设置；
+        // 同时避免后续 syncCleanupOnExit 仅凭 marker 存在就同步强关用户代理。
+        SystemProxyBase.clearMarkerFile();
       }
     } catch (error) {
       // 系统代理清理失败不应阻止应用退出
@@ -1443,7 +1453,6 @@ async function updateTrayMenuState(isProxyRunning: boolean, hasError?: boolean):
       nodeGroups: config.nodeGroups || [],
       selectedServerId: config.selectedServerId,
       proxyMode: config.proxyMode,
-      proxyModeType: config.proxyModeType,
     });
 
     trayManager.updateTrayIcon(isProxyRunning ? 'connected' : 'idle');
@@ -1541,22 +1550,15 @@ if (gotTheLock) {
       .catch(() => {});
 
     // 启动期系统代理 marker 恢复：上次会话崩溃/强杀/断电导致 disableProxy 未执行时 marker 残留，
-    // 实查系统代理仍指向我们（127.0.0.1:<记录端口>，或 host 匹配兜 mac socks 端口差异）则拆除，
-    // 防用户重启后代理指向死端口断网。指向校验防 stomp 用户自配的本地代理；
+    // 实查系统代理仍指向我们（精确 host:port 匹配 http/https/socks，旧 marker 的 socks 回退 ourHostPort）
+    // 则拆除，防用户重启后代理指向死端口断网。精确匹配防误关同在本机不同端口的用户代理（Clash/Stash 等）；
     // marker 在但代理已非我们 → 只清 marker（否则退出门控永远放行、每次退出误关用户代理）。
     // 常规路径成本仅一次同步 ENOENT 读（无 marker 即跳过），不阻塞启动。
     try {
       const marker = SystemProxyBase.readMarker();
       if (marker) {
         const status = await systemProxyManager.getProxyStatus();
-        const markerHost = marker.ourHostPort.split(':')[0];
-        const candidates = [status.httpProxy, status.httpsProxy, status.socksProxy].filter(
-          (p): p is string => !!p
-        );
-        const pointsToUs = candidates.some(
-          (p) => p === marker.ourHostPort || p.split(':')[0] === markerHost
-        );
-        if (status.enabled && pointsToUs) {
+        if (isSystemProxyOwnedByMarker(status, marker)) {
           logManager.addLog(
             'warn',
             `检测到上次会话残留的系统代理(${marker.ourHostPort})，正在拆除...`,
@@ -1565,7 +1567,7 @@ if (gotTheLock) {
           await systemProxyManager.disableProxy(); // 拆除成功后内部 clearMarker
           logManager.addLog('info', '残留系统代理已拆除', 'Main');
         } else {
-          // marker 失效（代理未启用 / 已被用户改走）→ 只清 marker，不动系统设置
+          // marker 失效（代理未启用 / 已被用户改走 / 指向同 host 其它端口）→ 只清 marker，不动系统设置
           SystemProxyBase.clearMarkerFile();
           logManager.addLog('info', '清理失效的系统代理 marker（当前代理未指向本应用）', 'Main');
         }
@@ -2145,30 +2147,26 @@ if (gotTheLock) {
       apply: async (kind) => {
         if (kind === 'software') return updateService.installPreparedUpdate();
         // One explicit restart applies all prepared proxy-side changes together.
-        const wasRunning = updateProxy.getStatus().running;
-        if (wasRunning) await updateProxy.stop();
-        let applyError: unknown;
-        try {
-          await updateRoutingData.applyPrepared();
-          if ((await coreUpdateService.getAutoStatus()).staged) {
-            const result = await coreUpdateService.tryApplyStaged('manual-apply');
-            if (result !== 'applied') {
-              const status = await coreUpdateService.getAutoStatus();
-              throw new Error(status.stagedError ?? `Core update: ${result}`);
-            }
-          }
-        } catch (error) {
-          applyError = error;
+        const outcome = await applyProxyUpdates({
+          wasRunning: updateProxy.getStatus().running,
+          stop: () => updateProxy.stop(),
+          start: async () => updateProxy.start(await configManager.loadConfig()),
+          applyRoutingData: () => updateRoutingData.applyPrepared(),
+          hasPreparedRoutingData: () => updateRoutingData.hasPreparedUpdates(),
+          getCoreStatus: async () => {
+            const status = await coreUpdateService.getAutoStatus();
+            return { staged: !!status.staged, stagedError: status.stagedError };
+          },
+          applyStagedCore: () => coreUpdateService.tryApplyStaged('manual-apply'),
+        });
+        if (outcome.error) {
+          globalUpdateService?.markPartialApply({
+            applied: outcome.applied,
+            stale: outcome.stale,
+            errors: outcome.errors,
+          });
+          throw outcome.error;
         }
-        // 恢复代理失败不得掩盖原始落位/应用失败；无原始失败时则如实抛出恢复失败。
-        if (wasRunning) {
-          try {
-            await updateProxy.start(await configManager.loadConfig());
-          } catch (restartError) {
-            if (!applyError) applyError = restartError;
-          }
-        }
-        if (applyError) throw applyError;
         pendingUpdateConfig = false;
         return ['core', 'data', 'subscriptions'];
       },

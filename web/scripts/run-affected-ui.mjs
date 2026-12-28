@@ -29,7 +29,7 @@ const MAP = [
   [/^src\/components\/vpn\/(ApplicationIdentity|NodeAvailability)/, () => ['node-list', 'connections-live-traffic']],
   [/^src\/domain\/components\/settings\/flag-assets/, () => ['server-region-icons', 'node-list', 'nodes-card-visual']],
   [/^src\/domain\/lib\/entry-latency/, () => ['desktop-actions', 'node-list']],
-  [/^src\/store\/useUpdateStore|^src\/components\/vpn\/GlobalUpdateNotice|^src\/components\/vpn\/Update/, () => ['global-updates', 'update-popup', 'sider-update']],
+  [/^src\/store\/useUpdateStore|^src\/components\/vpn\/GlobalUpdateNotice|^src\/components\/vpn\/Update/, () => ['global-updates', 'sider-update']],
 ];
 
 /** 核心共享层：任何命中都直接全量（页面级映射无法收敛其影响面）。 */

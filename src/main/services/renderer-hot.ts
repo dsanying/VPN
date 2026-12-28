@@ -14,7 +14,7 @@ import { createHash } from 'crypto';
  * build-info.js（BUILD_DATE/BUILD_COMMIT 注入）随构建日期必然变化，参与比较会永远判不等，排除。
  */
 
-/** 主进程代码目录（asar 内相对路径）。preload.js / preload-update-popup.js / shared 都在其下。 */
+/** 主进程代码目录（asar 内相对路径）。preload.js / shared 都在其下。 */
 export const MAIN_CODE_DIR = 'dist/main';
 
 export interface TreeFileEntry {

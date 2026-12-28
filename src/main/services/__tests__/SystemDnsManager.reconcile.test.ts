@@ -28,6 +28,7 @@ const CONTROLLED = CONTROLLED_TUN_DNS_IP; // '8.8.8.8'
  * 便于「再次 reconcile 看幂等」。所有同步腿/方案B 原语给最小 stub。
  */
 class TestDns extends SystemDnsBase {
+  readDnsImpl?: (target: string, dnsMap: Record<string, string[]>) => Promise<string[]>;
   constructor(public dnsMap: Record<string, string[]>) {
     super();
   }
@@ -35,6 +36,7 @@ class TestDns extends SystemDnsBase {
     return Object.keys(this.dnsMap);
   }
   protected async readDns(target: string): Promise<string[]> {
+    if (this.readDnsImpl) return this.readDnsImpl(target, this.dnsMap);
     return this.dnsMap[target] ?? [];
   }
   /** public hook：applyDns 委托给它 → 测试直接 spy 这个 public 方法（类型干净，避免 protected 的 `as never` 污染）。 */
@@ -186,6 +188,121 @@ describe('reconcileDns 热插重灌', () => {
 
     expect(spy).not.toHaveBeenCalled();
     expect(readMarkerFile()).toBeNull();
+  });
+});
+
+describe('读失败 fail-safe 与 set/reconcile/restore 串行化', () => {
+  it('setDns 读失败：跳过不可读服务、绝不保存 []，保留既有 marker 原始', async () => {
+    writeMarkerFile({ 'Wi-Fi': ['192.168.5.1'] });
+    const dns = new TestDns({ 'Wi-Fi': ['192.168.5.1'], Ethernet: ['10.0.0.1'] });
+    dns.readDnsImpl = async (t, map) => {
+      if (t === 'Wi-Fi') throw new Error('networksetup read failed');
+      return map[t] ?? [];
+    };
+    const spy = jest.spyOn(dns, 'applyDnsImpl');
+
+    await dns.setDns();
+
+    expect(spy).toHaveBeenCalledWith('Ethernet', [CONTROLLED]);
+    expect(spy).not.toHaveBeenCalledWith('Wi-Fi', expect.anything());
+    expect(dns.dnsMap['Wi-Fi']).toEqual(['192.168.5.1']); // 未接管，静态 DNS 原样保留
+    expect(readMarkerFile()!.original).toEqual({
+      'Wi-Fi': ['192.168.5.1'],
+      Ethernet: ['10.0.0.1'],
+    });
+  });
+
+  it('setDns 全部服务读失败 → 完全跳过接管（不写 marker、不 apply）', async () => {
+    const dns = new TestDns({ 'Wi-Fi': ['192.168.5.1'] });
+    dns.readDnsImpl = async () => {
+      throw new Error('read failed');
+    };
+    const spy = jest.spyOn(dns, 'applyDnsImpl');
+
+    await dns.setDns();
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(readMarkerFile()).toBeNull();
+    expect(dns.dnsMap['Wi-Fi']).toEqual(['192.168.5.1']);
+  });
+
+  it('reconcileDns 读失败：不把失败服务当空保存、不 apply，保留既有 marker 原始', async () => {
+    writeMarkerFile({ 'Wi-Fi': ['192.168.5.1'] });
+    const dns = new TestDns({ 'Wi-Fi': [CONTROLLED], USB: ['10.0.0.9'] });
+    dns.readDnsImpl = async (t, map) => {
+      if (t === 'USB') throw new Error('read failed');
+      return map[t] ?? [];
+    };
+    const spy = jest.spyOn(dns, 'applyDnsImpl');
+
+    await dns.reconcileDns();
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(dns.dnsMap.USB).toEqual(['10.0.0.9']);
+    expect(readMarkerFile()!.original).toEqual({ 'Wi-Fi': ['192.168.5.1'] });
+  });
+
+  it('reconcile 在飞时 restoreDns 接管 → reconcile 放弃写 marker/apply，restore 最终清理干净', async () => {
+    writeMarkerFile({ 'Wi-Fi': ['192.168.5.1'] });
+    const dns = new TestDns({ 'Wi-Fi': [CONTROLLED], USB: ['10.0.0.1'] });
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    let readEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      readEntered = resolve;
+    });
+    dns.readDnsImpl = async (t, map) => {
+      if (t === 'USB') {
+        readEntered();
+        await readGate;
+      }
+      return map[t] ?? [];
+    };
+    const spy = jest.spyOn(dns, 'applyDnsImpl');
+
+    const reconcileP = dns.reconcileDns();
+    await entered;
+    const restoreP = dns.restoreDns(); // 递增 epoch 并使在飞 reconcile 失效
+    releaseRead();
+    await Promise.all([reconcileP, restoreP]);
+
+    expect(spy).not.toHaveBeenCalledWith('USB', [CONTROLLED]);
+    expect(dns.dnsMap['Wi-Fi']).toEqual(['192.168.5.1']); // restore 还原
+    expect(readMarkerFile()).toBeNull();
+  });
+
+  it('restore 在飞时新 setDns 接管 → 旧 restore 不清新会话 marker', async () => {
+    writeMarkerFile({ 'Wi-Fi': ['192.168.5.1'] });
+    const dns = new TestDns({ 'Wi-Fi': [CONTROLLED] });
+    let releaseRestore!: () => void;
+    const restoreGate = new Promise<void>((resolve) => {
+      releaseRestore = resolve;
+    });
+    let restoreEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      restoreEntered = resolve;
+    });
+    const origApply = dns.applyDnsImpl.bind(dns);
+    jest.spyOn(dns, 'applyDnsImpl').mockImplementation(async (target, ips) => {
+      if (ips.length === 1 && ips[0] === '192.168.5.1') {
+        restoreEntered();
+        await restoreGate;
+      }
+      await origApply(target, ips);
+    });
+
+    const restoreP = dns.restoreDns();
+    await entered;
+    const setP = dns.setDns(); // 新会话接管
+    releaseRestore();
+    await Promise.all([restoreP, setP]);
+
+    expect(dns.dnsMap['Wi-Fi']).toEqual([CONTROLLED]);
+    const marker = readMarkerFile();
+    expect(marker).not.toBeNull();
+    expect(marker!.original['Wi-Fi']).toEqual(['192.168.5.1']);
   });
 });
 

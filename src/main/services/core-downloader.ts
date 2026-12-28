@@ -142,7 +142,7 @@ export class CoreDownloader {
       const file = fs.createWriteStream(tempPath);
       let settled = false;
       // 停滞看门狗：连接/下载 30s 无进展即 abort + handleError（github 链接依次尝试候选镜像），防下载挂起致
-      // updateCore 永不 resolve、前端「更新」按钮永久转圈。收口 download-hardening 单一真值。
+      // 更新调用方永不 resolve、前端「更新」按钮永久转圈。收口 download-hardening 单一真值。
       const idle = createIdleTimeout(() => {
         try {
           request.abort();

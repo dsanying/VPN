@@ -202,6 +202,34 @@ describe('DiagnosticService — lastDnsFlush 字段接线', () => {
  * B0 接线：`getLastStartTimeline()` 的返回值必须真的进报告。这条链路的另一半（渲染）由
  * `src/shared/__tests__/diagnostic-redact.test.ts` 守；此处守 service → 报告这一跳。
  */
+describe('DiagnosticService — 节点域名解析字段接线', () => {
+  it('race 模式报告生效池', async () => {
+    const md = await withPlatformAsync('linux', async () => {
+      const svc = makeSvc();
+      svc.configManager.loadConfig.mockResolvedValue({
+        logLevel: 'info',
+        dnsConfig: { nodeResolverPool: ['ali', 'system'] },
+      });
+      jest.spyOn(svc, 'readTail').mockResolvedValue('');
+      return (await svc.buildReport()) as string;
+    });
+    expect(md).toContain('节点域名解析：race:ali,system');
+  });
+
+  it('single 模式报告单上游', async () => {
+    const md = await withPlatformAsync('linux', async () => {
+      const svc = makeSvc();
+      svc.configManager.loadConfig.mockResolvedValue({
+        logLevel: 'info',
+        dnsConfig: { resolveNodeDomainsAhead: false, nodeResolverSingle: 'dnspod' },
+      });
+      jest.spyOn(svc, 'readTail').mockResolvedValue('');
+      return (await svc.buildReport()) as string;
+    });
+    expect(md).toContain('节点域名解析：single:dnspod');
+  });
+});
+
 describe('DiagnosticService — 起核阶段耗时汇总行接线（B0）', () => {
   it('汇总行出现在报告里', async () => {
     const md = await withPlatformAsync('linux', async () => {

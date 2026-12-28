@@ -3,19 +3,19 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 export const checks = [
- {id:'client-ui',phase:'static',command:['scripts/check-client-ui.mjs','--project','.','--source','src','--source','update-popup']},
- {id:'expanded',phase:'static',command:['scripts/check-expanded.mjs','--project','.','--source','src','--source','update-popup']},
+ {id:'client-ui',phase:'static',command:['scripts/check-client-ui.mjs','--project','.','--source','src']},
+ {id:'expanded',phase:'static',command:['scripts/check-expanded.mjs','--project','.','--source','src']},
  {id:'query-contract',phase:'static',command:['scripts/check-query-contract.mjs','.']},
  {id:'tokens',phase:'static',command:['scripts/generate-client-tokens.mjs','--check']},
  {id:'translations',phase:'static',command:['scripts/check-client-i18n.mjs']},
  {id:'client-ui-negative-fixtures',phase:'static',command:['--test','scripts/client-ui.test.mjs','scripts/check-expanded.test.mjs','scripts/check-client-time.test.mjs']},
  {id:'unit',phase:'static',command:['scripts/run-unit-tests.mjs']},
- {id:'time',phase:'static',command:['scripts/check-client-time.mjs','--project','.','--source','src','--source','update-popup']},
+ {id:'time',phase:'static',command:['scripts/check-client-time.mjs','--project','.','--source','src']},
  {id:'dependency-builds',phase:'static',command:['scripts/check-ignored-builds.mjs']},
  {id:'runtime-patches',phase:'static',command:['scripts/check-runtime-patches.mjs']},
  {id:'logviewer',phase:'static',command:['--test','scripts/logviewer-runtime.test.mjs']},
  {id:'types',phase:'static',command:['node_modules/typescript/bin/tsc','-b','--pretty','false']},
- {id:'eslint',phase:'static',command:['node_modules/eslint/bin/eslint.js','src','update-popup','--max-warnings','0']},
+ {id:'eslint',phase:'static',command:['node_modules/eslint/bin/eslint.js','src','--max-warnings','0']},
  {id:'production-build',phase:'build',command:['node_modules/vite/bin/vite.js','build']},
  {id:'ui-build',phase:'ui',command:['scripts/run-runtime.mjs','build-ui']},
  {id:'browser-contracts',phase:'ui',command:['scripts/run-runtime.mjs','ui']},
@@ -40,7 +40,7 @@ export function selectChecks(args, changedPaths) {
  const fast=checks.filter(check=>check.phase==='static');
  // Unknown baseline and shared contracts affect every quick check.
  if(!changedPaths || changedPaths.some(file=>/^web\/(scripts|package|pnpm|tsconfig|src\/(components\/client|design|config|i18n))/.test(file)))return fast;
- const ui=changedPaths.some(file=>/^web\/(src|update-popup|tests)/.test(file));
+ const ui=changedPaths.some(file=>/^web\/(src|tests)/.test(file));
  const dependencies=changedPaths.some(file=>/lock|package|patches/.test(file));
  if(dependencies)return fast;
  return ui?fast.filter(check=>['client-ui','expanded','query-contract','translations','unit','time','types','eslint'].includes(check.id)):[];

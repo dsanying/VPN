@@ -688,10 +688,248 @@ test('enterprise resource DNS stays on its tunnel resolver and preserves explici
   const resource = dns.rules!.findIndex((r) => r.domain_suffix?.includes('internal.example.com'));
   expect(user).toBeGreaterThanOrEqual(0);
   expect(resource).toBeGreaterThan(user);
-  expect(dns.rules![user].server).toBe('dns-domestic');
+  expect(['dns-domestic', 'dns-node-race']).toContain(dns.rules![user].server);
   expect(dns.rules![resource].server).toBe('dns-enterprise-enterprise');
+  // 通用投影复用企业解析器，不再创建指向 rule-sel 的公网解析器服务器。
+  expect(dns.servers.some((s) => s.tag === 'dns-rule-resource')).toBe(false);
+  expect(dns.servers.filter((s) => s.tag === 'dns-enterprise-enterprise')).toHaveLength(1);
   config.proxyMode = 'global';
   expect(build(config).servers.some((s) => s.tag === 'dns-enterprise-enterprise')).toBe(false);
+});
+
+describe('buildDnsConfig — 自定义规则投影不依赖 app/process 规则，且按 route 优先级排序', () => {
+  const ruleConfig = (customRules: unknown[], over: Record<string, unknown> = {}): UserConfig =>
+    ({
+      servers: [],
+      selectedServerId: null,
+      proxyMode: 'smart',
+      proxyModeType: 'tun',
+      enableIPv6: false,
+      dnsConfig: { enableFakeIp: true },
+      customRules,
+      ...over,
+    }) as unknown as UserConfig;
+
+  it('仅普通 domain 规则：block 在 fakeip 前 reject，direct/proxy 在 fakeip 后带 query_type', () => {
+    const dns = build(
+      ruleConfig([
+        {
+          id: 'r-direct',
+          type: 'domain',
+          values: ['direct.example.com'],
+          action: 'direct',
+          enabled: true,
+        },
+        {
+          id: 'r-proxy',
+          type: 'domain',
+          values: ['proxy.example.com'],
+          action: 'proxy',
+          enabled: true,
+        },
+        {
+          id: 'r-block',
+          type: 'domain',
+          values: ['block.example.com'],
+          action: 'block',
+          enabled: true,
+        },
+      ])
+    );
+    const rules = dns.rules as unknown as Record<string, unknown>[];
+    const fakeipIdx = rules.findIndex((r) => r.server === 'fakeip');
+    expect(fakeipIdx).toBeGreaterThanOrEqual(0);
+    const block = rules.find(
+      (r) => Array.isArray(r.domain) && (r.domain as string[]).includes('block.example.com')
+    );
+    expect(block).toMatchObject({ action: 'reject' });
+    expect(rules.indexOf(block!)).toBeLessThan(fakeipIdx);
+    for (const [domain, server] of [
+      ['direct.example.com', ['dns-domestic', 'dns-node-race']],
+      ['proxy.example.com', ['dns-rule-r-proxy']],
+    ] as const) {
+      const rule = rules.find(
+        (r) => Array.isArray(r.domain) && (r.domain as string[]).includes(domain)
+      );
+      expect(rule).toBeDefined();
+      expect(rules.indexOf(rule!)).toBeGreaterThan(fakeipIdx);
+      expect(rule!.query_type).toEqual(['A', 'AAAA']);
+      expect(server).toContain(rule!.server as string);
+    }
+  });
+
+  it('bypassFakeIP 固定目标 proxy 使用规则自身解析器（rule-sel-<id>），不经全局 dns-remote', () => {
+    const s1 = {
+      id: 's1',
+      name: 'HK',
+      protocol: 'vless',
+      address: 'a.example.com',
+      port: 443,
+    } as unknown as ServerConfig;
+    const s2 = {
+      id: 's2',
+      name: 'US',
+      protocol: 'vless',
+      address: 'b.example.com',
+      port: 443,
+    } as unknown as ServerConfig;
+    const dns = build(
+      ruleConfig(
+        [
+          {
+            id: 'r-fixed',
+            type: 'domain',
+            values: ['fixed.example.com'],
+            action: 'proxy',
+            targetServerId: 's2',
+            bypassFakeIP: true,
+            enabled: true,
+          },
+        ],
+        { servers: [s1, s2], selectedServerId: 's1' }
+      )
+    );
+    const rules = dns.rules as unknown as Record<string, unknown>[];
+    const fakeipIdx = rules.findIndex((r) => r.server === 'fakeip');
+    const bypass = rules.find(
+      (r) =>
+        Array.isArray(r.domain) &&
+        (r.domain as string[]).includes('fixed.example.com') &&
+        rules.indexOf(r) < fakeipIdx
+    );
+    expect(bypass).toMatchObject({ server: 'dns-rule-r-fixed' });
+    expect(dns.servers.find((s) => s.tag === 'dns-rule-r-fixed')?.detour).toBe('rule-sel-r-fixed');
+    expect(dns.servers.filter((s) => s.tag === 'dns-rule-r-fixed')).toHaveLength(1);
+  });
+
+  it('bypassFakeIP 企业目标 proxy 使用节点专属解析器且只创建一次 server', () => {
+    const enterprise = {
+      id: 'enterprise',
+      name: 'Enterprise',
+      protocol: 'socks',
+      address: '127.0.0.1',
+      port: 22000,
+      enterpriseSettings: {
+        profileId: 'enterprise',
+        gateway: 'https://example.com/',
+        client: 'anyconnect',
+        dnsPort: 24001,
+      },
+    } as unknown as ServerConfig;
+    const dns = build(
+      ruleConfig(
+        [
+          {
+            id: 'r-ent',
+            type: 'domainSuffix',
+            values: ['internal.example.com'],
+            action: 'proxy',
+            targetServerId: 'enterprise',
+            bypassFakeIP: true,
+            enabled: true,
+          },
+        ],
+        { servers: [enterprise], selectedServerId: 'enterprise' }
+      )
+    );
+    const rules = dns.rules as unknown as Record<string, unknown>[];
+    const hits = rules.filter(
+      (r) =>
+        Array.isArray(r.domain_suffix) &&
+        (r.domain_suffix as string[]).includes('internal.example.com')
+    );
+    expect(hits.length).toBeGreaterThan(0);
+    for (const r of hits) expect(r.server).toBe('dns-enterprise-enterprise');
+    expect(dns.servers.filter((s) => s.tag === 'dns-enterprise-enterprise')).toHaveLength(1);
+    expect(dns.servers.some((s) => s.tag === 'dns-rule-r-ent')).toBe(false);
+  });
+
+  it('bypassFakeIP 直连桶在有 LAN 解析器时走 dns-lan 条件采纳三元组', () => {
+    const config = ruleConfig([
+      {
+        id: 'r-lan',
+        type: 'domain',
+        values: ['lan.example.com'],
+        action: 'direct',
+        bypassFakeIP: true,
+        enabled: true,
+      },
+    ]);
+    const idToTagMap = buildIdToTagMap(config.servers);
+    const dns = buildDnsConfig(config, 'proxy-selector', '10.0.0.1', idToTagMap, noopLog);
+    const rules = dns.rules as unknown as Record<string, unknown>[];
+    const fakeipIdx = rules.findIndex((r) => r.server === 'fakeip');
+    const evaluateIdx = rules.findIndex(
+      (r) =>
+        r.action === 'evaluate' &&
+        r.server === 'dns-lan' &&
+        Array.isArray(r.domain) &&
+        (r.domain as string[]).includes('lan.example.com')
+    );
+    expect(evaluateIdx).toBeGreaterThanOrEqual(0);
+    expect(evaluateIdx).toBeLessThan(fakeipIdx);
+    expect(rules[evaluateIdx + 1]).toMatchObject({ match_response: true, action: 'respond' });
+    expect(['dns-domestic', 'dns-node-race']).toContain(rules[evaluateIdx + 2].server as string);
+  });
+
+  it('appRules 与自定义规则冲突时，DNS precedence 与 route 一致（app 在前）', () => {
+    const executable = '/Applications/Example.app/Contents/MacOS/Example';
+    const dns = build(
+      ruleConfig(
+        [
+          {
+            id: 'r-custom-block',
+            type: 'domain',
+            values: ['ads.example.com'],
+            action: 'block',
+            bypassFakeIP: true,
+            enabled: true,
+          },
+          {
+            id: 'r-process-block',
+            type: 'processPath',
+            values: [executable],
+            action: 'block',
+            enabled: true,
+          },
+        ],
+        {
+          appRoutingEnabled: true,
+          customAppPresets: [
+            {
+              id: 'example-app',
+              name: 'Example',
+              emoji: '',
+              geositeTags: [],
+              processPaths: [executable],
+            },
+          ],
+          appRules: [{ appId: 'example-app', action: 'proxy', enabled: true }],
+        }
+      )
+    );
+    const rules = dns.rules as unknown as Record<string, unknown>[];
+    const appRule = rules.find(
+      (r) => Array.isArray(r.process_path) && (r.process_path as string[]).includes(executable)
+    );
+    expect(appRule).toMatchObject({ server: 'dns-app-example-app' });
+    const processBlock = rules.find(
+      (r) =>
+        r.action === 'reject' &&
+        Array.isArray(r.process_path) &&
+        (r.process_path as string[]).includes(executable)
+    );
+    expect(processBlock).toBeDefined();
+    expect(rules.indexOf(appRule!)).toBeLessThan(rules.indexOf(processBlock!));
+    const domainBlock = rules.find(
+      (r) =>
+        r.action === 'reject' &&
+        Array.isArray(r.domain) &&
+        (r.domain as string[]).includes('ads.example.com')
+    );
+    expect(domainBlock).toBeDefined();
+    expect(rules.indexOf(appRule!)).toBeLessThan(rules.indexOf(domainBlock!));
+  });
 });
 
 describe('buildDnsConfig — split-horizon：直连去向域名走 dns-lan 条件采纳（ai.cuhk.edu.cn 内网断连修复）', () => {

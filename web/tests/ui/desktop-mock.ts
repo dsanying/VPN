@@ -7,7 +7,6 @@ export async function installDesktopMock(
     failActionChannel?: string;
     empty?: boolean;
     running?: boolean;
-    locked?: boolean;
     failSave?: boolean;
     failDelete?: boolean;
     failStart?: boolean;
@@ -15,7 +14,6 @@ export async function installDesktopMock(
     speedFailure?: boolean;
     deferSpeed?: boolean;
     nodeProtocol?: string;
-    hasPassword?: boolean;
     extraApps?: Record<string, unknown>[];
     fixtures?: {
       servers?: Record<string, unknown>[];
@@ -65,7 +63,6 @@ export async function installDesktopMock(
       tunConfig: { mtu: 'auto', stack: 'auto', autoRoute: true, strictRoute: true },
     };
     const subscriptionMeasurements: Record<string, unknown> = {};
-    let hasPassword = options.hasPassword ?? options.locked ?? false;
     let running = options.running ?? false;
     const calls: Array<{ channel: string; args: unknown }> = [];
     const unexpected: string[] = [];
@@ -94,9 +91,6 @@ export async function installDesktopMock(
           break;
         case 'config:get':
           data = config;
-          break;
-        case 'config:getPrivacyMode':
-          data = options.locked ?? false;
           break;
         case 'config:save':
           if (options.failSave) throw new Error('Save rejected');
@@ -224,19 +218,6 @@ export async function installDesktopMock(
           break;
         case 'subscription:updateServers':
           data = { success: true, addedServers: 1, updatedServers: 0, deletedServers: 0 };
-          break;
-        case 'privacy:hasPassword':
-          data = hasPassword;
-          break;
-        case 'privacy:setPassword':
-          hasPassword = !!args.plain;
-          data = { success: true };
-          break;
-        case 'config:setPrivacyMode':
-          emit(args ? 'event:enterPrivacyMode' : 'event:exitPrivacyMode', {});
-          break;
-        case 'privacy:unlock':
-          data = { ok: !hasPassword || args.plain === 'test-only-password' };
           break;
         case 'tailscale:login':
           data = { started: true, authUrl: 'https://example.com/login' };
@@ -366,9 +347,6 @@ export async function installDesktopMock(
           break;
         case 'update:install':
           data = { success: true };
-          break;
-        case 'core-update:check':
-          data = { hasUpdate: false, currentVersion: '1.14.0', latestVersion: '1.14.0' };
           break;
         case 'version:getInfo':
           data = {

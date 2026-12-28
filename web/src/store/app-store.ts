@@ -154,7 +154,6 @@ interface ConnectionStatus {
     enabled: boolean;
     server?: string;
   };
-  proxyModeType: UserConfig['proxyModeType'];
 }
 
 interface AppState {
@@ -668,7 +667,6 @@ export const useAppStore = create<AppState>((set, get) => ({
             enabled: proxyStatus.running,
             server: proxyStatus.currentServer?.name,
           },
-          proxyModeType: get().config?.proxyModeType || 'tun',
         };
         set({ connectionStatus });
         // F2：代理被观测到健康运行 ⇒ 上一次启停失败的 proxyError 已过时 ⇒ 清除（解决僵死）。

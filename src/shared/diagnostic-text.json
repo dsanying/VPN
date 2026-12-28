@@ -64,7 +64,7 @@
     "en": "- Effective system DNS: {0}"
   },
   {
-    "zh": "- 节点域名解析档位：{0}",
+    "zh": "- 节点域名解析：{0}",
     "en": "- Node domain resolver: {0}"
   },
   {

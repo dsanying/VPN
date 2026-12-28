@@ -252,7 +252,7 @@ test('端口完成编辑后才保存一次，不提交逐字输入的中间值',
 });
 test('旧隐私状态及旧事件不遮挡客户端，不请求密码接口', async ({ page }) => {
   await chinese(page);
-  const mock = await installDesktopMock(page, { locked: true });
+  const mock = await installDesktopMock(page);
   await page.goto('/#/nodes');
   await expect(
     page.getByRole('region', { name: '节点列表' }).getByText('示例节点', { exact: true })

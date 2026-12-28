@@ -106,17 +106,25 @@ it('service construction creates no separate clock and never installs a recovere
     s.readyUpdate = { info, filePath: 'example', attempted: false };
     s.prepareUpdate = jest.fn();
     s.installUpdate = jest.fn();
-    s.promptReadyUpdate = jest.fn();
     await jest.advanceTimersByTimeAsync(2 * 86400000);
     expect(s.prepareUpdate).not.toHaveBeenCalled();
     expect(s.installUpdate).not.toHaveBeenCalled();
-    expect(s.promptReadyUpdate).not.toHaveBeenCalled();
   } finally {
     jest.clearAllTimers();
     jest.useRealTimers();
   }
 });
 
+it('does not auto-install again after a recorded failed attempt; manual install stays possible', () => {
+  const s = service();
+  const dest = s.installerPath(info);
+  fs.writeFileSync(dest, bytes);
+  s.verifiedDownloads.set(dest, digest);
+  s.readyUpdate = { info, filePath: dest, attempted: true };
+  expect(s.canAutoInstallPreparedUpdate()).toBe(false);
+  s.installUpdate = jest.fn(async () => true);
+  return expect(s.installPreparedUpdate()).resolves.toBeUndefined();
+});
 it('keeps the verified installer when proxy cleanup fails; no quit or replacement', async () => {
   const s = service();
   const dest = s.installerPath(info);

@@ -3,10 +3,7 @@
  * sendEventToRenderer（代理启停/错误、Tailscale 认证、失效节点告警等）会因此静默失效。本测覆盖其
  * setMainWindow 刷新。
  *
- * 注：UpdateService 的「更新提醒」已从原生 dialog（依赖 mainWindow）改为独立 Conduit mini 更新窗
- * （UpdateService.createUpdatePopup，不依赖 mainWindow）——原先「mainWindow 销毁→showUpdateDialog 返回
- * later 不弹」的判断已随架构移除（弹窗独立即修了该缺陷），故此处不再测 showUpdateDialog 的窗口有效性；
- * 弹窗布局纯逻辑见 update-popup-layout.test.ts，弹窗创建/定位/焦点为真机项。
+ * 注：UpdateService 的更新提醒弹窗已随死代码清理移除，本测仅覆盖 ProxyManager 的 setMainWindow 刷新。
  */
 import * as os from 'os';
 import * as path from 'path';

@@ -194,7 +194,8 @@ describe('buildDiagnosticReport', () => {
       proxyRunning: true,
       startedViaHelper: false,
       systemProxy: '127.0.0.1:7890',
-      nodeDomainResolver: 'auto',
+      nodeResolverMode: 'race',
+      nodeResolverPool: ['ali', 'dnspod'],
       logLevel: 'info',
       captureActive: false,
     },
@@ -222,6 +223,16 @@ describe('buildDiagnosticReport', () => {
   it('未启动过（字段缺席）时不产出空行/占位符', () => {
     const md = buildDiagnosticReport(base);
     expect(md).not.toContain('起核阶段耗时');
+  });
+
+  it('runtime 节点域名解析渲染当前多源字段（race / single）', () => {
+    const race = buildDiagnosticReport(base);
+    expect(race).toContain('节点域名解析：race:ali,dnspod');
+    const single = buildDiagnosticReport({
+      ...base,
+      runtime: { ...base.runtime, nodeResolverMode: 'single', nodeResolverSingle: 'dnspod' },
+    });
+    expect(single).toContain('节点域名解析：single:dnspod');
   });
 
   it('含核心区块与脱敏 JSON', () => {
@@ -732,7 +743,8 @@ describe('buildDiagnosticReport × P0.6：末尾统一打码节点标识符（�
       proxyMode: 'smart',
       proxyModeType: 'tun',
       proxyRunning: true,
-      nodeDomainResolver: 'auto',
+      nodeResolverMode: 'race',
+      nodeResolverPool: ['ali', 'dnspod'],
       logLevel: 'info',
       captureActive: false,
     },

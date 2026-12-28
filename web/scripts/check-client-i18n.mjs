@@ -47,7 +47,7 @@ function main() {
  const filenames=['zh-CN','en-US'];
  const catalogs=Object.fromEntries(filenames.map(locale=>[locale,flatten(JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales',locale+'.json'),'utf8')))]));
  const used=new Set();
- for(const file of [...sources(path.join(root,'src')),...sources(path.join(root,'update-popup'))]) {
+ for(const file of sources(path.join(root,'src'))) {
   const source=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
   function visit(node) {
    if(ts.isStringLiteralLike(node) && (Object.hasOwn(catalogs['zh-CN'],node.text) || Object.hasOwn(catalogs['en-US'],node.text))) used.add(node.text);

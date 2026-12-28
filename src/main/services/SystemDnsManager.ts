@@ -15,6 +15,7 @@
  */
 
 import { exec, execFile, execFileSync } from 'child_process';
+import { randomBytes } from 'crypto';
 import { networkInterfaces } from 'os';
 import { promisify } from 'util';
 import * as fs from 'fs';
@@ -54,6 +55,22 @@ const execFileAsync = promisify(execFile);
 // 单条系统 DNS 命令（networksetup/netsh）硬超时：防某条命令 hang 住无限阻断 TUN 启动（兑现 setDns
 // 「best-effort 不阻断 TUN 启动」承诺）。命中即子进程被 kill、调用 reject → 经 retry/try-catch 降级为 best-effort。
 const DNS_CMD_TIMEOUT_MS = 8000;
+
+/** 同步原子写（marker 极小且部分调用在同步退出路径）：唯一后缀 tmp → rename，失败清理 tmp。 */
+function writeFileAtomicSync(filePath: string, content: string): void {
+  const tmp = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tmp, content);
+    fs.renameSync(tmp, filePath);
+  } catch (error) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* ignore */
+    }
+    throw error;
+  }
+}
 
 /** setDns 的可选入参（平台按需取用；不认识的字段一律忽略）。 */
 export interface SetDnsOptions {
@@ -106,6 +123,32 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
   protected originalDns: Record<string, string[]> | null = null;
   protected readonly controlledIp = CONTROLLED_TUN_DNS_IP;
 
+  /**
+   * DNS 写操作串行链 + 会话世代。
+   * 所有 setDns / restoreDns / reconcileDns 经同一队列串行执行，杜绝 stop 的 restore 与在飞 reconcile
+   * 交错（restore 完成后又把 8.8.8.8 写回无核系统）；世代在每次 setDns/restoreDns 入口递增，
+   * 在飞操作在每个 await 检查点比对，一旦被更新的 stop/restore/setDns 接管立即放弃（不再写 marker/apply/清 marker）。
+   */
+  private dnsOpChain: Promise<void> = Promise.resolve();
+  private dnsEpoch = 0;
+
+  protected beginDnsEpoch(): number {
+    return ++this.dnsEpoch;
+  }
+
+  protected isDnsEpochCurrent(epoch: number): boolean {
+    return this.dnsEpoch === epoch;
+  }
+
+  private enqueueDnsOp<T>(op: () => Promise<T>): Promise<T> {
+    const run = this.dnsOpChain.then(op, op);
+    this.dnsOpChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
   private logManager?: LogManager;
   setLogManager(lm: LogManager): void {
     this.logManager = lm;
@@ -147,7 +190,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
         at: Date.now(),
         ...this.markerExtra(),
       };
-      fs.writeFileSync(SystemDnsBase.getMarkerPath(), JSON.stringify(marker));
+      writeFileAtomicSync(SystemDnsBase.getMarkerPath(), JSON.stringify(marker));
     } catch (error) {
       this.log('warn', `写入系统 DNS marker 失败: ${error}`);
     }
@@ -247,7 +290,12 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
   /**
    * TUN 启动接管系统 DNS。best-effort：失败仅告警 + 回滚还原，绝不抛（DNS 治理降级不应阻断 TUN 启动）。
    */
-  async setDns(_opts?: SetDnsOptions): Promise<void> {
+  async setDns(opts?: SetDnsOptions): Promise<void> {
+    const epoch = this.beginDnsEpoch();
+    return this.enqueueDnsOp(() => this.setDnsImpl(opts, epoch));
+  }
+
+  protected async setDnsImpl(_opts: SetDnsOptions | undefined, epoch: number): Promise<void> {
     // 守卫：受控 IP 绝不能在 bootstrap-direct 列表（否则 :53 被直连规则放行、逃逸 hijack → 接管失效）。
     // 命中=配置漂移，fail-closed 不接管（单测护栏断言 CONTROLLED_TUN_DNS_IP 不命中，运行期再纵深防御一次）。
     if (!isControlledDnsIpValid(this.controlledIp)) {
@@ -267,18 +315,40 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
       this.log('warn', `获取网络服务列表失败，跳过 DNS 接管: ${error}`);
       return;
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     if (targets.length === 0) {
       this.log('warn', '无可接管的网络服务，跳过 DNS 接管');
       return;
     }
 
-    // 读当前 DNS + 防自指计算原始值（再次接管时若当前已是受控 IP，回退既有 marker 的真实原始）
+    // 读当前 DNS + 防自指计算原始值（再次接管时若当前已是受控 IP，回退既有 marker 的真实原始）。
+    // 读失败 ≠ 空（空 = DHCP/自动）：读不出的服务绝不按 [] 保存（否则还原会写 Empty 抹掉用户静态 DNS），
+    // 跳过该服务的接管；已有 marker 里该服务的原始值保留。
     const current: Record<string, string[]> = {};
+    const unreadable: string[] = [];
     for (const t of targets) {
-      current[t] = await this.readDns(t).catch(() => []);
+      if (!this.isDnsEpochCurrent(epoch)) return;
+      try {
+        current[t] = await this.readDns(t);
+      } catch (error) {
+        unreadable.push(t);
+        this.log('warn', `读取网络服务 "${t}" 的 DNS 失败，跳过接管该服务: ${error}`);
+      }
+    }
+    if (!this.isDnsEpochCurrent(epoch)) return;
+    const readableTargets = targets.filter((t) => !unreadable.includes(t));
+    if (readableTargets.length === 0) {
+      this.log('warn', '所有目标网络服务的 DNS 均读取失败，跳过 DNS 接管');
+      return;
     }
     const existing = SystemDnsBase.readMarker();
-    const original = computeOriginalToSave(current, this.controlledIp, existing?.original);
+    const readableCurrent: Record<string, string[]> = {};
+    for (const t of readableTargets) readableCurrent[t] = current[t];
+    const original = computeOriginalToSave(readableCurrent, this.controlledIp, existing?.original);
+    for (const t of unreadable) {
+      const prev = existing?.original?.[t];
+      if (prev !== undefined) original[t] = prev;
+    }
 
     // marker 前置写入（intent）：set 期间崩溃也留 marker，下次启动据此还原。
     this.originalDns = original;
@@ -287,7 +357,8 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
     try {
       await retry(
         async () => {
-          for (const t of targets) {
+          for (const t of readableTargets) {
+            if (!this.isDnsEpochCurrent(epoch)) return;
             await this.applyDns(t, [this.controlledIp]);
           }
         },
@@ -303,15 +374,18 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
           },
         }
       );
+      if (!this.isDnsEpochCurrent(epoch)) return;
       this.log('info', `系统 DNS 已接管为 ${this.controlledIp}`);
     } catch (error) {
       this.log('error', `接管系统 DNS 失败: ${error}`);
+      if (!this.isDnsEpochCurrent(epoch)) return;
       // 失败兜底：还原（best-effort）以免半接管残留；还原失败则补清 marker。不抛——不阻断 TUN 启动。
+      // 直接走内部实现（当前已在队列内），避免公开 restoreDns 再入队造成死锁。
       try {
-        await this.restoreDns();
+        await this.restoreDnsImpl(epoch);
       } catch (rollbackError) {
         this.log('error', `失败兜底还原系统 DNS 失败: ${rollbackError}`);
-        this.clearMarker();
+        if (this.isDnsEpochCurrent(epoch)) this.clearMarker();
       }
     }
   }
@@ -323,6 +397,12 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
    * ⑤ 防自指 + 不覆盖已消失服务的 original（mergedOriginal 以既有 marker.original 为底，仅并入新捕获的真实原始）。
    */
   async reconcileDns(): Promise<void> {
+    const epoch = this.dnsEpoch;
+    return this.enqueueDnsOp(() => this.reconcileDnsImpl(epoch));
+  }
+
+  private async reconcileDnsImpl(epoch: number): Promise<void> {
+    if (!this.isDnsEpochCurrent(epoch)) return;
     // 守卫：受控 IP 在 bootstrap-direct → fail-closed 不接管（与 setDns 同口径，纵深防御一次）。
     if (!isControlledDnsIpValid(this.controlledIp)) return;
     // marker 不在 = 接管未激活（或 Win/Linux 永不写 marker）→ 绝不擅自接管，直接返回。
@@ -335,36 +415,53 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
     } catch {
       return;
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     if (targets.length === 0) return;
 
-    // 读各服务当前 DNS（best-effort，读失败按 [] 处理）。
+    // 读各服务当前 DNS。读失败 ≠ 空：读不出的服务不写 original、不 apply（保留既有 marker.original）。
     const current: Record<string, string[]> = {};
+    const unreadable = new Set<string>();
     for (const t of targets) {
-      current[t] = await this.readDns(t).catch(() => []);
+      if (!this.isDnsEpochCurrent(epoch)) return;
+      try {
+        current[t] = await this.readDns(t);
+      } catch (e) {
+        unreadable.add(t);
+        this.log('warn', `重灌读取服务 "${t}" 的 DNS 失败，跳过该服务: ${e}`);
+      }
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
+    const readableTargets = targets.filter((t) => !unreadable.has(t));
+    if (readableTargets.length === 0) return;
+    const readableCurrent: Record<string, string[]> = {};
+    for (const t of readableTargets) readableCurrent[t] = current[t];
 
     // 以既有 marker.original 为底，并入当前各服务的「应保存原始」（防自指：已受控的回退既有真实原始）。
-    // 展开顺序保证既有 original 里已消失服务的记录保留（computeOriginalToSave 只覆盖 current 里出现的服务）。
+    // 展开顺序保证既有 original 里已消失/读失败服务的记录保留（computeOriginalToSave 只覆盖 current 里出现的服务）。
     const mergedOriginal = {
       ...marker.original,
-      ...computeOriginalToSave(current, this.controlledIp, marker.original),
+      ...computeOriginalToSave(readableCurrent, this.controlledIp, marker.original),
     };
 
     const isControlled = (ips: string[]) => ips.length === 1 && ips[0] === this.controlledIp;
-    const toApply = targets.filter((t) => !isControlled(current[t]));
+    const toApply = readableTargets.filter((t) => !isControlled(current[t]));
     if (toApply.length === 0) return; // 全部已受控 → 幂等 no-op（不写 marker、不动系统）。
 
     // 先写 marker（含合并后的真实原始）再 apply：apply 期间崩溃也留 intent，下次启动据此精确还原。
+    // 写前再核一次 epoch 与 marker：在飞期间被 stop/restore/new setDns 接管或 marker 已清 → 放弃。
+    if (!this.isDnsEpochCurrent(epoch) || !SystemDnsBase.readMarker()) return;
     this.originalDns = mergedOriginal;
     this.writeMarker(mergedOriginal);
 
     for (const t of toApply) {
+      if (!this.isDnsEpochCurrent(epoch)) return;
       try {
         await this.applyDns(t, [this.controlledIp]);
       } catch (e) {
         this.log('warn', `重灌服务 "${t}" DNS 失败: ${e}`);
       }
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     this.log('info', `DNS 重灌：${toApply.length} 个未受控服务接管为 ${this.controlledIp}`);
   }
 
@@ -372,10 +469,16 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
    * 还原系统 DNS 为接管前原始值。无 marker/原始 → 仅清 marker。还原成功 → 清 marker + 清内存。
    */
   async restoreDns(): Promise<void> {
+    const epoch = this.beginDnsEpoch();
+    return this.enqueueDnsOp(() => this.restoreDnsImpl(epoch));
+  }
+
+  protected async restoreDnsImpl(epoch: number): Promise<void> {
+    if (!this.isDnsEpochCurrent(epoch)) return;
     const marker = SystemDnsBase.readMarker();
     const original = this.originalDns ?? marker?.original ?? null;
     if (!original) {
-      this.clearMarker();
+      if (this.isDnsEpochCurrent(epoch)) this.clearMarker();
       return;
     }
 
@@ -386,6 +489,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
     // 服务被用户彻底删除时单条失败仅告警，marker 保留交下次启动重试（best-effort 语义不变）。
     let allOk = true;
     for (const t of Object.keys(original)) {
+      if (!this.isDnsEpochCurrent(epoch)) return; // 被更新的 stop/restore/new setDns 接管 → 放弃（不清新会话 marker）
       try {
         await this.applyDns(t, original[t]);
       } catch (error) {
@@ -393,6 +497,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
         this.log('warn', `还原网络服务 "${t}" 的 DNS 失败: ${error}`);
       }
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     if (allOk) {
       this.originalDns = null;
       this.clearMarker();
@@ -407,6 +512,7 @@ export abstract class SystemDnsBase implements ISystemDnsManager {
    * 与异步版同口径：按 original 键全量还原，不按活跃集过滤（见 restoreDns 注释）。
    */
   restoreDnsSync(): void {
+    this.beginDnsEpoch(); // 使在飞的异步 restore/reconcile 立即失效（同步退出兜底拥有最终写权）
     const marker = SystemDnsBase.readMarker();
     const original = marker?.original ?? this.originalDns ?? null;
     if (!original) return;
@@ -634,17 +740,18 @@ export class WindowsSystemDns extends SystemDnsBase {
   //   不需要也不应再改系统 DNS 设置项；② `netsh set dnsservers` 需管理员，暗影VPN GUI 非提权 → 真机每次 ACCESS DENIED
   //   失败，且 set 前已写 marker → 失败后 marker 卡死 → 每次启动反复「还原 netsh 失败、保留 marker」刷错误日志。
   // 故 setDns/restoreDns/sync 收敛为 no-op（READ 机制保留供方案B）。
-  async setDns(): Promise<void> {
+  protected override async setDnsImpl(): Promise<void> {
     this.log(
       'info',
       'Windows 不接管系统 DNS（sing-box TUN strict_route/WFP 已在路由层劫持 :53；netsh set 需管理员、GUI 非提权必失败）'
     );
   }
-  async restoreDns(): Promise<void> {
+  protected override async restoreDnsImpl(epoch: number): Promise<void> {
     // 清历史（旧版 netsh 失败）残留的 stuck marker，否则 hasMarker 恒 true 致每个终态点/启动 recovery 反复空跑还原。
-    this.clearMarker();
+    if (this.isDnsEpochCurrent(epoch)) this.clearMarker();
   }
   restoreDnsSync(): void {
+    this.beginDnsEpoch();
     this.clearMarker();
   }
 }
@@ -883,7 +990,11 @@ export class LinuxSystemDns extends SystemDnsBase {
     }
   }
 
-  async setDns(opts?: SetDnsOptions): Promise<void> {
+  protected override async setDnsImpl(
+    opts: SetDnsOptions | undefined,
+    epoch: number
+  ): Promise<void> {
+    if (!this.isDnsEpochCurrent(epoch)) return;
     // 与基类同一守卫，但必须前置：probeWritable 是**写操作**，不能跑在「受控 IP 非法就不接管」的判定之前。
     // 日志与基类同文，否则前置之后基类那条 error 不再触发，配置漂移就静默了。
     if (!isControlledDnsIpValid(this.controlledIp)) {
@@ -903,7 +1014,9 @@ export class LinuxSystemDns extends SystemDnsBase {
       return;
     }
     if (!(await this.ensureResolvectl())) return;
+    if (!this.isDnsEpochCurrent(epoch)) return;
     this.tunInterface = await this.resolveTunInterface();
+    if (!this.isDnsEpochCurrent(epoch)) return;
     if (!this.tunInterface) {
       this.log('warn', `未找到地址为 ${this.tunInet4Address} 的 TUN 接口，跳过系统 DNS 接管`);
       return;
@@ -913,8 +1026,9 @@ export class LinuxSystemDns extends SystemDnsBase {
       this.tunInterface = null;
       return;
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     this.log('info', `Linux 系统 DNS 接管目标链路：${this.tunInterface}`);
-    await super.setDns(opts);
+    await super.setDnsImpl(opts, epoch);
   }
 
   /** marker 记下本次的 TUN 地址——跨会话还原靠它核验身份，没有它就只能按名字猜。 */
@@ -951,13 +1065,15 @@ export class LinuxSystemDns extends SystemDnsBase {
     }
   }
 
-  async restoreDns(): Promise<void> {
+  protected override async restoreDnsImpl(epoch: number): Promise<void> {
+    if (!this.isDnsEpochCurrent(epoch)) return;
     const marker = SystemDnsBase.readMarker();
     // marker 写入失败（磁盘满，writeMarker 只警不抛）时内存里仍有地址 → 仍按地址尝试还原，
     // 否则自家链路会残留受控 DNS 直到核死。marker 与内存都没有 → 无从核验身份，只清 marker。
     const address = marker?.tunInet4Address ?? this.tunInet4Address;
     const iface = address ? this.currentTunInterface(address) : null;
     if (!iface || !(await this.isOurTakeover(iface))) {
+      if (!this.isDnsEpochCurrent(epoch)) return;
       this.clearMarker();
       this.tunInterface = null;
       // 清掉地址：留着会让下一次 restoreDns 拿一个陈旧地址去匹配，万一同址外来链路上恰好也有受控 IP
@@ -965,8 +1081,10 @@ export class LinuxSystemDns extends SystemDnsBase {
       this.tunInet4Address = null;
       return;
     }
+    if (!this.isDnsEpochCurrent(epoch)) return;
     try {
       await this.run(resolvectlRevertArgs(iface));
+      if (!this.isDnsEpochCurrent(epoch)) return;
       this.originalDns = null;
       this.clearMarker();
       this.tunInterface = null;
@@ -979,6 +1097,7 @@ export class LinuxSystemDns extends SystemDnsBase {
 
   /** 同步还原（退出/关机）：与异步版同一判据——只认地址，接口不在即视作已还原。 */
   restoreDnsSync(): void {
+    this.beginDnsEpoch();
     const marker = SystemDnsBase.readMarker();
     const address = marker?.tunInet4Address ?? this.tunInet4Address;
     const iface = address ? this.currentTunInterface(address) : null;

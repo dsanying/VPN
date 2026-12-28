@@ -12,9 +12,7 @@
         "--project",
         ".",
         "--source",
-        "src",
-        "--source",
-        "update-popup"
+        "src"
       ],
       "cwd": "web"
     },
@@ -27,9 +25,7 @@
         "--project",
         ".",
         "--source",
-        "src",
-        "--source",
-        "update-popup"
+        "src"
       ],
       "cwd": "web"
     },
@@ -92,9 +88,7 @@
         "--project",
         ".",
         "--source",
-        "src",
-        "--source",
-        "update-popup"
+        "src"
       ],
       "cwd": "web"
     },
@@ -145,7 +139,6 @@
         "node",
         "node_modules/eslint/bin/eslint.js",
         "src",
-        "update-popup",
         "--max-warnings",
         "0"
       ],

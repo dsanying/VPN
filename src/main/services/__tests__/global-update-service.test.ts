@@ -80,6 +80,22 @@ it('apply waits for an in-flight check instead of rejecting, then applies the pr
     'applied'
   );
 });
+it('maintenance check waits for an in-flight apply instead of returning an empty snapshot', async () => {
+  const deps = fixture();
+  deps.prepare.core.mockResolvedValue({ kind: 'core', status: 'ready', restart: 'proxy' });
+  await deps.service.check();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  deps.apply.mockImplementation(() => gate);
+  const applying = deps.service.apply('core');
+  const maintenance = deps.service.check();
+  release();
+  await applying;
+  await maintenance;
+  expect(deps.prepare.subscriptions).toHaveBeenCalledTimes(2);
+});
 it('second apply while one is waiting/applying throws busy and never runs deps.apply twice', async () => {
   const deps = fixture();
   deps.prepare.core.mockResolvedValue({
@@ -146,6 +162,52 @@ it('failed apply keeps the update ready and snapshots cannot mutate service stat
   snapshot.items.length = 0;
   expect(service.getSnapshot().items.find((item) => item.kind === 'data')?.status).toBe('ready');
   await expect(service.apply('software')).rejects.toThrow('No prepared update');
+});
+
+it('partial apply marks applied kinds and clears stale or failed ones without touching pending subscriptions', async () => {
+  const { service, prepare } = fixture();
+  prepare.data.mockResolvedValue({ kind: 'data', status: 'ready', restart: 'proxy' });
+  prepare.core.mockResolvedValue({
+    kind: 'core',
+    status: 'ready',
+    version: '1.13.9',
+    restart: 'proxy',
+  });
+  prepare.subscriptions.mockResolvedValue({
+    kind: 'subscriptions',
+    status: 'ready',
+    restart: 'proxy',
+  });
+  await service.check();
+  service.markPartialApply({ applied: ['data'], stale: ['core'] });
+  expect(service.getSnapshot().items.find((item) => item.kind === 'data')?.status).toBe('applied');
+  expect(service.getSnapshot().items.find((item) => item.kind === 'core')).toEqual({
+    kind: 'core',
+    status: 'latest',
+  });
+  expect(service.getSnapshot().items.find((item) => item.kind === 'subscriptions')?.status).toBe(
+    'ready'
+  );
+});
+
+it('partial apply records a core failure as error rather than applied or latest', async () => {
+  const { service, prepare } = fixture();
+  prepare.data.mockResolvedValue({ kind: 'data', status: 'ready', restart: 'proxy' });
+  prepare.core.mockResolvedValue({
+    kind: 'core',
+    status: 'ready',
+    version: '1.13.9',
+    restart: 'proxy',
+  });
+  await service.check();
+  service.markPartialApply({ applied: ['data'], errors: { core: 'install failed' } });
+  expect(service.getSnapshot().items.find((item) => item.kind === 'data')?.status).toBe('applied');
+  expect(service.getSnapshot().items.find((item) => item.kind === 'core')).toEqual({
+    kind: 'core',
+    status: 'error',
+    version: '1.13.9',
+    error: 'install failed',
+  });
 });
 
 it('applying prepared proxy changes does not turn a failed check into an applied update', async () => {

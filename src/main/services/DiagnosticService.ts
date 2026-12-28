@@ -346,6 +346,14 @@ export class DiagnosticService {
       evidence = { status: 'unavailable', reason: 'Host evidence collection failed' };
     }
     const logArchive = await collectLogArchive(getLogsPath());
+    const dnsConfig = config.dnsConfig;
+    const nodeResolverMode = configFailure
+      ? undefined
+      : dnsConfig?.resolveNodeDomainsAhead === false
+        ? ('single' as const)
+        : ('race' as const);
+    const nodeResolverPool = dnsConfig?.nodeResolverPool ?? ['ali', 'dnspod'];
+    const nodeResolverSingle = dnsConfig?.nodeResolverSingle ?? 'ali';
     const input: DiagnosticReportInput = {
       evidence,
       logArchive,
@@ -394,7 +402,9 @@ export class DiagnosticService {
             sysProxy.socksProxy ||
             diagnosticText(67, [], getMainLanguage())
           : diagnosticText(68, [], getMainLanguage()),
-        nodeDomainResolver: config.dnsConfig?.nodeDomainResolver || 'auto',
+        nodeResolverMode,
+        nodeResolverPool: nodeResolverMode === 'race' ? nodeResolverPool : undefined,
+        nodeResolverSingle: nodeResolverMode === 'single' ? nodeResolverSingle : undefined,
         logLevel: logLevelField,
         captureActive: false,
         // libcronet 现状 + 本会话自愈计数：naive 缺/坏库根因 + 「库被反复删（疑杀软）」可观测（取数 best-effort，绝不阻断报告）。

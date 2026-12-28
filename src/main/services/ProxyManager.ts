@@ -38,7 +38,11 @@ import { HelperManager } from './HelperManager';
 import type { IPrivilegedHelper } from './IPrivilegedHelper';
 import { MeshExitRouteManager } from './mesh-exit-route-manager';
 import { PlatformPrivilegeService, windowsWatchdogScriptText } from './PlatformPrivilegeService';
-import { type ISystemProxyManager, SystemProxyBase } from './SystemProxyManager';
+import {
+  type ISystemProxyManager,
+  SystemProxyBase,
+  isSystemProxyOwnedByMarker,
+} from './SystemProxyManager';
 import { type ISystemDnsManager } from './SystemDnsManager';
 import {
   DnsInterfaceWatcher,
@@ -461,6 +465,8 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   private linkChangeRetryTimer: ReturnType<typeof setTimeout> | null = null;
   /** 当前 watcher 的触发入口（补刷复用同一条路径：重新取指纹 → 对差 → 刷）。watcher 停止时置空。 */
   private linkChangeHandler: (() => Promise<void>) | null = null;
+  /** watcher 世代：stop/restart 递增，令已触发但仍在 await 的链路处理回调失效（不再重灌代理/DNS/漂移重启）。 */
+  private dnsWatcherEpoch = 0;
   /**
    * 刷新连续失败次数（成功即清零）。**三个 context 都计数**——失败证据与 context 无关，start 那次失败
    * 同样证明这条路走不通，只加速收敛；而被抑制的只有 link-change 腿，start/stop 永不受抑制。
@@ -866,6 +872,11 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     this.startTimeline?.mark(label);
   }
 
+  /** 本腿已被更新的 start/stop 接管 → 抛 CoreStartSupersededError 让位（各 pre-spawn 检查点共用）。 */
+  private assertStartCurrent(startGen: number): void {
+    if (this.lifecycleGeneration !== startGen) throw new CoreStartSupersededError();
+  }
+
   /**
    * 腿内打点：仅当本腿仍是当前世代（未被更新的 start/stop 接管）时才记。
    *
@@ -903,8 +914,10 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     // issue #176：本次 start 让位标记从干净态开始（被接管时 start() 包装置 true）。
     this.lastStartSuperseded = false;
     // 生命周期世代 +1：标记一次新的 start 接管（供退避中的 attemptAutoRestart 比对让位，M-2′）。
-    this.lifecycleGeneration++;
-    if (legToken) legToken.gen = this.lifecycleGeneration; // per-leg 记录——catch 兜底判「本腿被接管」用
+    // 入口即捕获本腿世代（不再等到起核前才捕获）：早期长 await 期间 stop() 会递增世代，
+    // 若等到起核前才取基线，会误把被取消的启动当成新世代继续 spawn。
+    let startGen = ++this.lifecycleGeneration;
+    if (legToken) legToken.gen = startGen; // per-leg 记录——catch 兜底判「本腿被接管」用
     // 新启动接管 → 清掉任何陈旧的 supersede-崩溃补发标记（防上一会话遗留的标记误触发补发，M-2′-G1 防陈旧）。
     this.crashWhileSuperseded = false;
     // 新会话从干净状态开始：清 TS「选中节点已 Running」去重标记。stop() 断 tailscaleApiClient 后不再有 STATUS 帧
@@ -927,7 +940,14 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     }
     // 如果已经在运行，先停止
     if (this.singboxProcess || this.singboxPid) {
+      const genBeforeStop = this.lifecycleGeneration;
       await this.stop();
+      // 本次内部 stop 恰好递增 1 代；若期间有外部 start/stop 接管，世代会再变 → 让位。
+      if (this.lifecycleGeneration !== genBeforeStop + 1) {
+        throw new CoreStartSupersededError();
+      }
+      startGen = ++this.lifecycleGeneration;
+      if (legToken) legToken.gen = startGen;
     }
     this.markStart('stopOld'); // 未在跑时 ≈0，正在跑时 = 拆旧核耗时（重启路径的前半段）
 
@@ -958,6 +978,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       ]).finally(() => {
         if (timer) clearTimeout(timer);
       });
+      this.assertStartCurrent(startGen);
     }
     // §2 待应用差集基准：快照运行核实际起于的 servers 指纹。**仅此起核路径刷新**（switchMode 的 defer/no-op 分支不刷，
     //   见 :420 字段注释）→ 后续 config 编辑相对此快照算差集（added 待入池 / modified 待生效+dirty / removed 待移出）。
@@ -971,6 +992,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       } catch (err) {
         this.logToManager('error', `Linux 核心准备失败: ${(err as Error).message}`);
       }
+      this.assertStartCurrent(startGen);
     } else if (process.platform === 'darwin') {
       // B 块：受保护目录是 macOS 现役核单一真相，install-core 换核后路径不变、内容变；每次 start 重解析
       // this.singboxPath，消除「同会话换核/装 helper 后仍用构造时缓存的旧（bundle）路径」。
@@ -988,15 +1010,18 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
 
     // macOS 提权 helper 引导门控（收敛单点，先于一切重活；abort 直接抛出、不留半启动态）。
     await this.maybePromptHelperGate(config, isTunMode, options);
+    this.assertStartCurrent(startGen);
     this.markStart('helperGate'); // 含 win 的 sc query / mac 的 SMAppService 探测；弹窗等待也计在这里
 
     await this.killOrphanedSingBoxProcesses(isTunMode);
+    this.assertStartCurrent(startGen);
     this.markStart('killOrphans'); // win: helper 管道 cleanup + tasklist/taskkill（execSync，阻塞 event loop）
 
     // 管理面使用官方 gRPC 动态端口，旧 Clash 9090 不参与启动，也不清理其他客户端。
 
     // 0. 获取核心版本（用于后续生成兼容的配置文件）。force=true：内核可能已更新，启动时强制重检测刷新缓存。
     this.coreVersion = await this.getCoreVersion(true);
+    this.assertStartCurrent(startGen);
     // 每次 start 恒 force=true 重 spawn 45MB 内核（Windows 上还要过一遍 AV 扫描）——这一格就是量它值不值。
     this.markStart('coreVersion');
     this.logToManager('info', `检测到 sing-box 核心版本: ${this.coreVersion}`);
@@ -1007,6 +1032,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     // 配置已硬切 1.14，<1.14 核会 unknown-field FATAL，故覆盖决策后仍 <1.14 → 明确报错（含 fork 专属引导）。
     // §5 核覆盖 reconcile 抽为公共方法（供启动期 reseedBundledCoreOnStartup 复用，单一真值）：连接期发渲染端基线警告事件。
     await this.reconcileCoreWithBundledBaseline({ emitRendererEvents: true });
+    this.assertStartCurrent(startGen);
     this.markStart('coreReconcile'); // 常态 ≈0；命中重播种时含拷核 + 二次 version spawn
     // 覆盖决策后仍 <1.14（仅 fork/unknown 旧核会到此；官方旧核已重播种到 ≥内置≥1.14）→ 配置 FATAL 前明确报错。
     // 此版本闸 throw 只在连接路径（startInternal）——启动期 reconcile 绝不 throw（不阻断启动），故留在此处、不进抽取方法。
@@ -1021,10 +1047,12 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
 
     // 1.14 管理 API 端口：解析一个空闲本地端口（排除 clash/用户端口），避免硬编 clash+1 撞占致 services bind FATAL（A1）。
     this.tailscaleApiPort = await this.resolveTailscaleApiPort(config);
+    this.assertStartCurrent(startGen);
     this.markStart('apiPort');
 
     // 修复可能被 root 创建的文件权限（从 TUN 模式切换到系统代理模式时）
     await this.fixFilePermissions();
+    this.assertStartCurrent(startGen);
     this.markStart('filePerm');
 
     // 3.2 issue #324：TUN 地址冲突预检**在此发起**，与下面的节点域名预解析 / race server 启动并行跑，
@@ -1036,6 +1064,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
 
     // 检查是否选择了服务器
     await this.nodeAdapters?.prepare(config);
+    this.assertStartCurrent(startGen);
     if (!config.selectedServerId) {
       throw new Error('No server selected');
     }
@@ -1062,11 +1091,13 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
 
     // 3. 准备规则文件（必须在生成配置前完成）
     await this.copyRuleSetsToUserData();
+    this.assertStartCurrent(startGen);
     // 真机实测这两步合计 7.5s、占一次起核的 62%（2026-08-26 首条时间轴），而 28 个 .srs 总共只有 0.4MB
     // 且第二次起核不重写——耗时不在文件量上。合成一格看不出是谁，故拆开。
     this.markStart('seedRules');
     // 3.1 落盘外化自定义规则文件 + 孤儿对账清扫（必须在 generateSingBoxConfig 前——缺文件 sing-box 启动 FATAL）
     await this.writeCustomRuleFiles(config);
+    this.assertStartCurrent(startGen);
     this.markStart('customRules');
 
     // 3.5. 预解析所有节点的域名为 IP（仅针对 TUN 模式），防止 Windows 下回流死循环
@@ -1103,12 +1134,14 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
         }
       });
       await Promise.all(resolvePromises);
+      this.assertStartCurrent(startGen);
     }
     // 仅 win32+TUN 非零：全节点域名并行 dns.lookup。系统 DNS 此刻可能仍是上一会话 TUN 拆完的残态，慢在意料内 → 必须量。
     this.markStart('winDnsPreresolve');
 
     // 3.6. 为出口 IP 探针分配端口（失败不阻断启动，仅探针不可用）
     await this.allocateProbePorts(config);
+    this.assertStartCurrent(startGen);
     this.markStart('probePorts');
 
     // 3.7. 复位启动前配置校验 gate 状态（必须在 generateSingBoxConfig→generateOutbounds 消费 gateInvalidNodes
@@ -1133,6 +1166,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     if (config.proxyModeType === 'tun') {
       this.lanResolverForDns =
         (await this.systemDnsManager?.getLanResolverForDns().catch(() => null)) ?? null;
+      this.assertStartCurrent(startGen);
       if (this.lanResolverForDns) {
         this.logToManager(
           'info',
@@ -1146,24 +1180,24 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     //     DialSerial 逐 IP 重试（取代旧 resolve-ahead 烧单 IP，那会关闭内核多 IP 容错，见设计 §1.1）。多上游 race
     //     的本地 server 起停 + effective config 降级见下（startNodeDnsRaceServer）。
     await this.startNodeDnsRaceServer(config);
+    this.assertStartCurrent(startGen);
     this.markStart('dnsRace');
 
     // 3.9.5 issue #324：收 3.2 发起的地址冲突预检结果（此刻必须落定：地址要随本次配置下发给核）。
     // 这一格量的是**并行是否真的把它藏住了**：预检 3.2 就发起，若这里仍为正数，说明前面的准备步骤不够长
     // （或候选连撞导致多次 PowerShell 串行），并行化的收益名存实亡。
     await this.applyTunAddressPreflight(tunAddressPick);
+    this.assertStartCurrent(startGen);
     this.markStart('tunAddrPreflightWait');
 
     if (config.servers.some((server) => compatibilityEngine(server))) {
-      const compatibilityStartGen = this.lifecycleGeneration;
       try {
         await this.compatibilityCores.prepare(config.servers, this.probeDirectPort || 0);
       } catch (error) {
-        if (compatibilityStartGen !== this.lifecycleGeneration)
-          throw new CoreStartSupersededError();
+        this.assertStartCurrent(startGen);
         throw error;
       }
-      if (compatibilityStartGen !== this.lifecycleGeneration) throw new CoreStartSupersededError();
+      this.assertStartCurrent(startGen);
       for (const [id, reason] of this.compatibilityCores.failures) {
         this.logToManager('warn', `Compatibility node unavailable: ${id}: ${reason}`);
       }
@@ -1176,28 +1210,29 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
 
     // 写入配置文件
     await this.writeSingBoxConfig(singboxConfig);
+    this.assertStartCurrent(startGen);
     this.markStart('configGen'); // 生成 + 写盘
     this.logToManager('info', 'sing-box 配置文件已生成');
 
     // 4.5 启动前配置校验 gate：剔除会致整体启动 FATAL 的坏节点后重写盘（插在写盘后、retry 前 →
     //     gate 抛错由 start() catch 收口，不进 retry；选中节点被剔/全部剔光/降级 → throw 不启动）。
     await this.checkAndPruneConfig(singboxConfig, config);
+    this.assertStartCurrent(startGen);
     this.markStart('configCheck'); // `sing-box check`：本次 start 对 45MB 内核的第 2 次 spawn
 
     // TUN 模式下，删除旧的 PID 文件，确保不会读到旧的 PID
     if (this.needsOsascript() || this.needsWindowsUAC()) {
       await this.deletePidFile();
+      this.assertStartCurrent(startGen);
     }
 
     // 4.9 libcronet 启动前自愈（对称化）：linux/win 起内核前确保 cronet 在核心同目录、且与内置 bundle 大小一致
     //     （缺失/0 字节/截断/版本错位 → 从内置重拷）。覆盖 Windows 常规启动不补的盲区（Linux 既有 ensureWritableCore
     //     内的 beside 保留，此处对其幂等）；mac 静态编入 cronet，ensureCronetReadyForLaunch 内部跳过。热路径仅 stat。
     await this.ensureCronetReadyForLaunch();
+    this.assertStartCurrent(startGen);
     this.markStart('cronetCheck'); // 含上面的 deletePidFile；热路径应仅 stat
 
-    // issue #176 L1.2：快照本次起核世代——就绪/重试腿据此判 supersede 让位。捕获点在本方法上方内部 stop()
-    //   （它会 lifecycleGeneration++）之后，故此值即本次 start 的稳定基线；之后任一外部 start/stop 接管即令其变化。
-    const startGen = this.lifecycleGeneration;
     let readyRetries = 0; // 本次启动累计的就绪重试次数（onRetry 自增），成功后落 lastStartReadyRetries 供诊断。
     this.lastStartReadyRetries = 0;
     // issue #324：仅 win32+TUN 开正向适配器观测 tracker（否则 null → 全链路 no-op，macOS/Linux/非 TUN 零改动）。
@@ -1288,9 +1323,11 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     // 出口路由托管（macOS）：起核前快照 utun 基线 → 起核后用时序 diff 精确定位 sing-box 的 TS 内核接口
     // （比纯地址反推稳，不误命中 Tailscale.app utun，用户实证建议）。非 macOS no-op。
     await this.meshExitRoute.snapshotBaseline();
+    this.assertStartCurrent(startGen);
     // macOS 停核断网安全网：与上面同属「起核前快照」——记录系统全局默认路由网关，供停核后检测被 sing-tun
     // setRoutes EEXIST 善后误删的 default 并补回（system WG 全隧道场景）。必须在 sing-box 起核前跑。非 macOS no-op。
     await this.captureDefaultRoute();
+    this.assertStartCurrent(startGen);
     this.markStart('routeSnapshot'); // 非 macOS 恒 ≈0（两个 no-op）
 
     // T2 libcronet 启动失败冷路径闭环：起核失败且命中 cronet 缺库 FATAL（linux/win）→ strong（hash 强校验）
@@ -1385,6 +1422,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       }
     }
 
+    this.assertStartCurrent(startGen);
     this.markStart('systemProxySync'); // systemProxy 模式=置代理（mac 上的 networksetup 风暴在这一格）；TUN=反向清
 
     // 系统 DNS 接管收口（macOS scoped resolver 治本）：仅 TUN 模式接管——on-link 的 LAN/ISP DNS 不进
@@ -1409,6 +1447,7 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
         `系统 DNS 接管状态同步失败: ${e instanceof Error ? e.message : String(e)}`
       );
     }
+    this.assertStartCurrent(startGen);
     this.markStart('dnsTakeover');
 
     // 核已成功起动、DNS 接管状态已收口 → best-effort 刷 OS DNS 缓存（fire-and-forget，不阻塞启动；让位
@@ -1860,6 +1899,14 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   }
 
   async restart(config: UserConfig, options: { interactive?: boolean } = {}): Promise<void> {
+    // 已有 start/stop/restart 在飞 → 不并发第二条（旧 start 可能正在 await 早段，直接 stop/start 会互踩 refs）；
+    // 排入 pending，由 endLifecycleOp 在回到 idle 时排空一次（stop 终态仍优先丢弃）。
+    if (this.lifecycleDepth > 0) {
+      this.pendingForceRestartConfig = config;
+      this.restartPending = true;
+      this.logToManager('info', '重启请求在飞操作结束后排空（避免与在飞启动重叠）');
+      return;
+    }
     this.logToManager('info', '正在重启代理核心...');
     this.beginLifecycleOp();
     try {
@@ -2141,6 +2188,15 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
         return;
       }
     } catch (error) {
+      // await 期间若有 start/stop/restart 接管，本对账必须让位，不得停掉新会话。
+      if (this.lifecycleDepth > 0) {
+        this.pendingSwitchConfig = newConfig;
+        this.logToManager(
+          'warn',
+          `企业 VPN 会话准备期间生命周期已变更，暂存配置待重放: ${error instanceof Error ? error.message : String(error)}`
+        );
+        return;
+      }
       // prepare 抛错兜底停核会被上游静默吞掉（configApplyQueue/调用方 catch）——必须在此留证，
       // 否则表现为「代理无故自动关闭」且零诊断。
       this.logToManager(
@@ -2150,6 +2206,11 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
       await this.ensureSystemProxyCleared();
       await this.stop();
       throw error;
+    }
+    // await 期间有 start/stop/restart 接管 → 暂存本次配置，由 endLifecycleOp 回到 idle 后重放，不并发热切/重启。
+    if (this.lifecycleDepth > 0) {
+      this.pendingSwitchConfig = newConfig;
+      return;
     }
 
     // bug#5：newConfig 与 currentConfig **逐字节全等**（无任何变化）→ 仅更新引用即返回，不进 planHotSwitch /
@@ -4587,6 +4648,12 @@ rm -f "$STOPFLAG"
       'sing-box',
       this.systemDnsManager?.getMarkerPath() ?? ''
     );
+    // helper 已收到启动请求但本腿在 RPC 期间被 stop/新 start 接管：立即停掉刚起的核（stop() 当时还没看到 pid），
+    // 不写共享 refs、不让位后遗留孤儿。
+    if (this.lifecycleGeneration !== startGen) {
+      await helper.stopCore().catch(() => {});
+      throw new CoreStartSupersededError();
+    }
     this.markStartLeg(startGen, 'spawn'); // 管道 RPC 往返 + helper 侧 CreateProcess 返回，**不含**核自身初始化
     if (!res.ok || !res.pid) {
       throw new Error(res.error || 'helper 启动 sing-box 失败');
@@ -4641,12 +4708,13 @@ rm -f "$STOPFLAG"
    *   静默让位，**不调 stopCore()**（接管方已/正在拆核，本腿再 stopCore 会与之抢放 wintun 适配器、加剧风暴）。
    */
   private async waitForCoreReadyOrThrow(pid: number, startGen: number): Promise<void> {
+    this.assertStartCurrent(startGen);
     const port = this.tailscaleApiPort;
     if (!port) {
       try {
         await this.helperManager?.stopCore();
       } finally {
-        this.cleanup();
+        if (this.lifecycleGeneration === startGen) this.cleanup();
       }
       throw new Error('内核管理接口未配置，无法确认启动成功');
     }
@@ -5135,6 +5203,8 @@ rm -f "$STOPFLAG"
   }
 
   private async startSingBoxProcess(startGen: number): Promise<void> {
+    // 本腿已被更新的 start/stop 接管 → 立即让位，绝不 spawn（早期启动取消的最后一道闸）。
+    this.assertStartCurrent(startGen);
     // B0：进入一条起核腿。产出的 `L<n>.begin` 格 = 上一个标记到本腿开始之间的耗时（第 1 腿≈0，第 2 腿起 = retry 退避）。
     //   放在方法最顶端 → helper / UAC / osascript 三条支路与每次重试腿都被同一条时间轴覆盖。
     this.beginStartLeg(startGen);
@@ -5170,6 +5240,7 @@ rm -f "$STOPFLAG"
       const pending = this.pendingAdapterReleaseGate;
       this.pendingAdapterReleaseGate = null;
       await (pending ?? this.waitForOwnTunAdapterReleased(launchCfg));
+      this.assertStartCurrent(startGen);
       // 首腿 ≈0 说明并行真藏住了；重试腿这一格才是一次 Get-NetAdapter 的净开销（有残留则最坏 8s）。
       this.markStartLeg(startGen, 'adapterRelease');
     }
@@ -5182,6 +5253,7 @@ rm -f "$STOPFLAG"
       // 收割这个 disallowed daemon → sing-box 被收割、自动重启 F10 失败（真机实测）。故**跳过 helper 路径**（不论
       // ready），走 osascript root 看护脚本（不受 BTM 管、会话稳定）。getStatus 经 SMAppService 判 backgroundDisabled，~30ms。
       const st = await this.helperManager.getStatus().catch(() => null);
+      this.assertStartCurrent(startGen);
       if (st?.backgroundDisabled) {
         this.logToManager(
           'warn',
@@ -5195,6 +5267,7 @@ rm -f "$STOPFLAG"
           'helper 配置目录与当前数据目录不符（启动必被 config-path-denied 拒绝）：本次走 osascript 授权路径；修复提权助手后恢复免授权启停'
         );
       } else if (await this.helperManager.isReady()) {
+        this.assertStartCurrent(startGen);
         try {
           return await this.startViaHelper(startGen);
         } catch (e) {
@@ -5214,6 +5287,7 @@ rm -f "$STOPFLAG"
     // 启动失败 → 回退 buildWindowsUacLaunchCommand（每次 UAC）兜底，不在 helper 路径死循环。Windows 无「允许在
     // 后台」概念（backgroundDisabled 恒 false），无需该前置判定；未装 helper → isReady=false → 落下方 UAC 路径。
     if (this.needsWindowsUAC() && this.helperManager && (await this.helperManager.isReady())) {
+      this.assertStartCurrent(startGen);
       try {
         return await this.startViaHelper(startGen);
       } catch (e) {
@@ -5241,6 +5315,7 @@ rm -f "$STOPFLAG"
     // 启动失败 → 回退下方 ensureLinuxTunCapabilities（setcap+pkexec）兜底，不在 helper 路径死循环。未装 helper →
     // isReady=false → 直接落 fallback，零回归（镜像上方 macOS/Windows helper 分支）。
     if (this.needsLinuxTun() && this.helperManager && (await this.helperManager.isReady())) {
+      this.assertStartCurrent(startGen);
       try {
         return await this.startViaHelper(startGen);
       } catch (e) {
@@ -5255,6 +5330,7 @@ rm -f "$STOPFLAG"
     // Linux TUN：在 spawn 前确保核心具备 capabilities + 安装 polkit 规则（首次弹 1 次密码，之后启停零
     // 弹窗）。非 Linux / 非 TUN 为 no-op。授权取消 → 抛含「权限」的非重试性错误（见 nonRetryableErrors）。
     await this.ensureLinuxTunCapabilities();
+    this.assertStartCurrent(startGen);
 
     return new Promise((resolve, reject) => {
       // 启动是否已判定成功（resolve）：分离「启动期退出=启动失败，只 reject 交外层 retry」与「成功后退出=
@@ -6171,6 +6247,11 @@ rm -f "$STOPFLAG"
     });
   }
 
+  private cleanupIfOwned(generation: number): void {
+    if (this.lifecycleGeneration !== generation) return;
+    this.cleanup();
+  }
+
   private cleanup(): void {
     this.compatibilityCores.stop();
     this.stopLogFileWatcher();
@@ -6576,8 +6657,8 @@ rm -f "$STOPFLAG"
         });
         this.emit('stopped');
         this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_STOPPED, {});
-        void this.ensureSystemProxyCleared();
-        this.cleanup();
+        void this.ensureSystemProxyCleared(healthGen);
+        this.cleanupIfOwned(healthGen);
         return;
       }
 
@@ -6603,10 +6684,10 @@ rm -f "$STOPFLAG"
         this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_STOPPED, {});
 
         // 终态：清掉曾指向我们的系统代理，避免进程已死但系统代理仍指向死端口致全网断（marker 门控、单飞）。
-        void this.ensureSystemProxyCleared();
+        void this.ensureSystemProxyCleared(healthGen);
 
         // 完全清理
-        this.cleanup();
+        this.cleanupIfOwned(healthGen);
       }
       return; // 进程已死：不再对账让位（cleanup 已复位或即将重启由 reassert 重建）
     }
@@ -6681,8 +6762,8 @@ rm -f "$STOPFLAG"
     this.emit('stopped');
     this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_STOPPED, {});
     // 终态：与意外退出同一条收口——还原系统代理 + 系统 DNS（marker 门控、单飞），绝不留下 8.8.8.8 残留。
-    void this.ensureSystemProxyCleared();
-    this.cleanup();
+    void this.ensureSystemProxyCleared(gen);
+    this.cleanupIfOwned(gen);
   }
 
   private shouldAutoRestart(): boolean {
@@ -6865,14 +6946,15 @@ rm -f "$STOPFLAG"
    * → 会真清，覆盖「racy start 已重设 systemProxy」的情形）+ cleanup。修 M-1′ 静默 limbo/断网。
    */
   private finalizeUserAbortedRestart(): void {
+    const gen = this.lifecycleGeneration;
     this.crashWhileSuperseded = false; // 用户已停止 → 不需补发，清陈旧标记（M-2′-G1 防陈旧）
     // 注：重复 emit stopped 幂等无害（渲染端 stopProxy 还有 IPC resolve 兜底），不加「已干净则跳过」守卫——
     // 否则 M3「退避期停止、marker 已被前置清理、refs 已 null」会被守卫吞掉这次必要的 stopped 事件。
     this.logToManager('info', '自动重启已取消（用户主动停止）');
     this.emit('stopped');
     this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_STOPPED, {});
-    void this.ensureSystemProxyCleared();
-    this.cleanup();
+    void this.ensureSystemProxyCleared(gen);
+    this.cleanupIfOwned(gen);
   }
 
   /**
@@ -6880,6 +6962,7 @@ rm -f "$STOPFLAG"
    * 系统代理失败回滚由 ensureSystemProxyCleared 在此统一收口（T3 注入 systemProxyManager 后挂入）。
    */
   private async giveUpAutoRestart(errorMessage: string): Promise<void> {
+    const gen = this.lifecycleGeneration;
     this.crashWhileSuperseded = false; // 已终态放弃 → 清陈旧补发标记（M-2′-G1 防陈旧）
     this.emit('error', { message: `自动重启失败: ${errorMessage}`, code: -1 });
     this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_ERROR, {
@@ -6889,11 +6972,11 @@ rm -f "$STOPFLAG"
     });
     this.emit('stopped');
     this.sendEventToRenderer(IPC_CHANNELS.EVENT_PROXY_STOPPED, {});
-    await this.ensureSystemProxyCleared();
+    await this.ensureSystemProxyCleared(gen);
     // 场景 B：TUN 自动重启（非交互、无法弹引导框）因提权助手被系统「后台活动」关闭而终态失败 →
     // 桌面通知引导用户恢复（native Notification 无窗口依赖，托盘态/窗口关闭也能送达）。
     await this.maybeNotifyHelperBackgroundDisabled();
-    this.cleanup();
+    this.cleanupIfOwned(gen);
   }
 
   /**
@@ -6940,13 +7023,17 @@ rm -f "$STOPFLAG"
    * （用户主动停止，stop() 前置调用）。统一经此 → 不再有「无门控直 disableProxy」的 Writer C（修 C1 竞态 + M4 stomp）。
    * 门控：stopping（主动停止/重启中跳过，由 start reconcile 或前置清理负责，免与 enable 并发打架）+ 单飞 + marker。
    */
-  async ensureSystemProxyCleared(): Promise<void> {
-    if (this.stopping) return; // 主动停止/重启中 → 跳过，避免清了又被 start() reconcile 设回的竞态
+  async ensureSystemProxyCleared(expectedGeneration?: number): Promise<void> {
+    const owned = (): boolean =>
+      expectedGeneration === undefined || this.lifecycleGeneration === expectedGeneration;
+    if (!owned()) return; // 已被新会话接管 → 不碰新会话的系统代理/系统 DNS
     // 系统 DNS 还原与系统代理清理同终态点收口（各自 marker + 单飞门控，互不影响）：让每条「核已死」路径
     // （giveUp/健康检查/信号死·崩溃/重启 catch/外部死亡/用户停止前置）都顺带还原可能残留的受控 DNS，
     // 无需在 7 处终态点各加一行。重启 stop 腿的系统 DNS 还原另由 stopInner 入口无条件执行（拆 TUN 前必须
     // 先还原，不能等 start reconcile）；本方法的 stopping 守卫只影响系统代理部分。
-    await this.ensureSystemDnsRestored();
+    await this.ensureSystemDnsRestored(expectedGeneration);
+    if (!owned()) return;
+    if (this.stopping) return; // 主动停止/重启中 → 跳过系统代理清理，避免清了又被 start() reconcile 设回的竞态
     if (this.clearingSystemProxy) return; // 单飞：多路终态并发只清一次
     const mgr = this.systemProxyManager;
     if (!mgr) return;
@@ -6957,21 +7044,18 @@ rm -f "$STOPFLAG"
     this.clearingSystemProxy = true;
     try {
       const status = await mgr.getProxyStatus().catch(() => null);
-      // 与启动期 marker 恢复同口径：精确 host:port 或 host 匹配（兜 mac socks 端口与 http 端口不同的情形）
-      const markerHost = marker.ourHostPort.split(':')[0];
-      const pointsToUs = (p?: string): boolean =>
-        !!p && (p === marker.ourHostPort || p.split(':')[0] === markerHost);
-      const stillOurs =
-        !!status?.enabled &&
-        (pointsToUs(status.httpProxy) ||
-          pointsToUs(status.httpsProxy) ||
-          pointsToUs(status.socksProxy));
+      if (!owned()) return;
+      // 精确 host:port 匹配（http/https 对 ourHostPort，socks 对 marker 的 socks 端口）：
+      // 同在本机但不同端口的用户代理（Clash/Stash 等）绝不能被当成我们的而强关。
+      const stillOurs = isSystemProxyOwnedByMarker(status, marker);
 
       if (stillOurs) {
+        if (!owned()) return;
         // 系统代理仍指向我们的（已死的）端口 → disable：内部 restore 原始（已被 stripSelf 置 null → 简单关）+ 删 marker
         await mgr.disableProxy();
         this.logToManager('info', '终态已清除系统代理（曾指向 暗影VPN，避免死端口致全网断）');
       } else {
+        if (!owned()) return;
         // 已关 / 用户手改指向别处 → 仅清失真 marker；但若期间已被新一轮 enable 写了新 marker（host:port 变了）
         // 则保留，防误删新会话 marker 致其兜底全瞎（C1 的 marker 删除竞态防护）。
         const cur = SystemProxyBase.readMarker();
@@ -7038,7 +7122,10 @@ rm -f "$STOPFLAG"
    * start reconcile 仅在非重启路径调用）；此处仅做 单飞 + marker 门控，避免与 ensureSystemProxyCleared 的
    * stopping 早返回语义打架。
    */
-  async ensureSystemDnsRestored(): Promise<void> {
+  async ensureSystemDnsRestored(expectedGeneration?: number): Promise<void> {
+    if (expectedGeneration !== undefined && this.lifecycleGeneration !== expectedGeneration) {
+      return; // 已被新会话接管 → 不还原新会话的接管 DNS
+    }
     // 单飞：多路并发共享同一个在飞 promise（调用方 await 到的都是还原完成，而非早退看到半完成态）。
     if (this.systemDnsRestorePromise) return this.systemDnsRestorePromise;
     // 本方法覆盖全部「核已死」终态点（崩溃/外部死亡/giveUp 这些不经 stop()，经 ensureSystemProxyCleared 收口），
@@ -7052,6 +7139,9 @@ rm -f "$STOPFLAG"
     if (!mgr.hasMarker()) return;
 
     const restore = (async () => {
+      if (expectedGeneration !== undefined && this.lifecycleGeneration !== expectedGeneration) {
+        return;
+      }
       try {
         await mgr.restoreDns();
       } catch (e) {
@@ -7205,12 +7295,14 @@ rm -f "$STOPFLAG"
     if (!monitorSpec) return;
     try {
       const cmd = monitorSpec.command;
+      const watcherEpoch = ++this.dnsWatcherEpoch;
       // 组合语义（reconcile 异常隔离 / 先重灌后取指纹 / 指纹相同不刷）抽到 createLinkChangeHandler 单测。
       // 留一份引用给补刷定时器——补刷走的必须是同一条路径（重新取指纹 → 对差 → 刷），而不是无条件再刷一次。
       const handler = createLinkChangeHandler({
         // 门控与 systemDnsManager **都必须在每次触发时**求值：currentConfig / marker 会随模式切换与接管
         // 状态变化；manager 若在某次核 start 之后才注入，构造时捕获会让这一代 watcher 的 reconcile 腿永久为 null。
         reconcile: async () => {
+          if (watcherEpoch !== this.dnsWatcherEpoch) return;
           const mgr = this.systemDnsManager;
           if (!mgr) return;
           // 引擎存活是重灌的前提：核已死时接管早已失效，重灌只会把 8.8.8.8 灌回更多服务
@@ -7235,9 +7327,11 @@ rm -f "$STOPFLAG"
                 `链路变化重灌系统代理失败: ${e instanceof Error ? e.message : String(e)}`
               );
             }
+            if (watcherEpoch !== this.dnsWatcherEpoch) return;
           }
           if (!shouldReconcileDns(this.currentConfig, mgr.hasMarker(), engineAlive)) return;
           await mgr.reconcileDns();
+          if (watcherEpoch !== this.dnsWatcherEpoch) return;
           // LAN 解析器漂移检测（dns-lan 弃 type:dhcp 后的换网跟随）：核配置里的 dns-lan 是启动时实测的
           // 解析器 IP（udp 直指），换网后旧 IP 失效 → 内网域名全灭。此处免劫持重探，解析器变了就重生成
           // 配置 + 去抖重启核（与自动地区策略变化同一重启通道）。同网噪音事件（RA/DHCP renew）解析器
@@ -7301,6 +7395,7 @@ rm -f "$STOPFLAG"
 
   /** 停 DNS 接口 watcher（杀 route monitor 子进程 + 反注册 resume + 取消在飞去抖）。幂等、best-effort 不抛。 */
   private stopDnsInterfaceWatcher(): void {
+    this.dnsWatcherEpoch++; // 令已触发但仍在 await 的链路处理回调立即失效
     // 补刷定时器与 handler 先收：即便 watcher 不在（未起过），残留的在飞补刷也不该留到下一代。
     if (this.linkChangeRetryTimer !== null) {
       clearTimeout(this.linkChangeRetryTimer);
@@ -8622,6 +8717,7 @@ rm -f "$STOPFLAG"
   }
 
   private handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void {
+    const gen = this.lifecycleGeneration;
     // 解析退出原因
     const exitReason = this.parseExitReason(code, signal);
 
@@ -8679,8 +8775,8 @@ rm -f "$STOPFLAG"
 
     // 终态收口（自动重启分支已在上方 return，到此即进程不再拉起）：清掉曾指向我们的系统代理。
     // 覆盖「外部 SIGKILL / OOM / 达上限异常退出」——主动停止已由 IPC/托盘前置 disable（marker 门控下此处幂等 no-op）。
-    void this.ensureSystemProxyCleared();
-    this.cleanup();
+    void this.ensureSystemProxyCleared(gen);
+    this.cleanupIfOwned(gen);
   }
 
   private parseExitReason(code: number | null, signal: NodeJS.Signals | null): string {

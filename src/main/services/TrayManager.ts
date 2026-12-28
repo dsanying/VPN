@@ -3,13 +3,7 @@ import { BRAND_TRAY_PNG, BRAND_TRAY_TEMPLATE_PNG } from '../../shared/brand-icon
 import { Tray, Menu, nativeImage, BrowserWindow, app, MenuItemConstructorOptions } from 'electron';
 import { LogManager } from './LogManager';
 import { releaseWindowMemory } from './window-memory';
-import {
-  ServerConfig,
-  ProxyMode,
-  ProxyModeType,
-  SubscriptionConfig,
-  NodeGroupConfig,
-} from '../../shared/types';
+import { ServerConfig, ProxyMode, SubscriptionConfig, NodeGroupConfig } from '../../shared/types';
 import { groupServersBySubscription } from '../../shared/server-grouping';
 import { isEndpointProtocol, meshNodeCarriesFullTunnel } from '../../shared/endpoint-routes';
 import { sortServersByLatency } from '../../shared/server-latency-sort';
@@ -64,7 +58,6 @@ export interface TrayMenuData {
   nodeGroups?: NodeGroupConfig[];
   selectedServerId: string | null;
   proxyMode: ProxyMode;
-  proxyModeType: ProxyModeType;
 }
 
 export interface ITrayManager {
@@ -96,7 +89,6 @@ export class TrayManager implements ITrayManager {
   private nodeGroups: NodeGroupConfig[] = [];
   private selectedServerId: string | null = null;
   private proxyMode: ProxyMode = 'smart';
-  private proxyModeType: ProxyModeType = 'tun';
   // 语言：托盘文案经 mt() 走主进程 i18n 中央语言持有点（据 config.language 单一真值源，启动 + config-change
   // 由 index.ts 重设并重渲染菜单），故本类不自持语言、也不再暴露 setLanguage。
 
@@ -245,7 +237,6 @@ export class TrayManager implements ITrayManager {
       nodeGroups: this.nodeGroups,
       selectedServerId: this.selectedServerId,
       proxyMode: this.proxyMode,
-      proxyModeType: this.proxyModeType,
     });
   }
 
@@ -264,7 +255,6 @@ export class TrayManager implements ITrayManager {
     this.nodeGroups = data.nodeGroups || [];
     this.selectedServerId = data.selectedServerId;
     this.proxyMode = data.proxyMode;
-    this.proxyModeType = data.proxyModeType;
 
     let statusLabel: string;
     let statusState: 'connected' | 'disconnected' | 'error';
@@ -311,7 +301,7 @@ export class TrayManager implements ITrayManager {
         )
       )}${suffix}`;
       // 不承载全隧道的组网节点不是出口代理（选中即黑洞回退直连，D4/D7）——禁用选择并标注；
-      // 其内网段流量本就走 force-route 自动进入，无需也不能「选为出口」。与首页下拉/节点页同一口径。
+      // 其内网段流量本就走 force-route 自动进入，无需也不能「选为出口」。与节点页下拉同一口径。
       const meshNotExit = isEndpointProtocol(server.protocol) && !meshNodeCarriesFullTunnel(server);
       return {
         label: meshNotExit ? `${label}（${mt('trayMeshSubnetsOnly')}）` : label,
@@ -591,7 +581,7 @@ export class TrayManager implements ITrayManager {
   }
 
   /**
-   * 置「测速中」态（供非托盘入口——如服务器页/首页测速——也让托盘菜单显示 testing）。幂等：同态 no-op 不重建菜单。
+   * 置「测速中」态（供非托盘入口——如节点页测速——也让托盘菜单显示 testing）。幂等：同态 no-op 不重建菜单。
    */
   setSpeedTesting(testing: boolean): void {
     if (this.isSpeedTesting === testing) return;
@@ -613,7 +603,7 @@ export class TrayManager implements ITrayManager {
    * 更新测速结果（合并入托盘延迟显示）。
    * @param results 本次测速逐节点结果（可能是子集，如单节点 ⚡）。
    * @param opts.toast 是否广播完成汇总 toast（EVENT_SPEED_TEST_RESULT_LIST）；仅托盘入口触发的测速传 true——
-   *   渲染入口（服务器页/首页）测速由 use-speed-test 自弹 toast，此处再弹会双 toast。
+   *   渲染入口（节点页）测速由 use-speed-test 自弹 toast，此处再弹会双 toast。
    *
    * **合并而非替换**：results 可能是子集（单节点测速 / 单飞 join 拿到的他人子集结果）；若整表替换会塌缩托盘
    * 已有的其余节点延迟。合并保留旧值、只更新本次测到的节点（与渲染层 applyLatencyResults 同语义）。

@@ -3,8 +3,7 @@
  * 负责检查 Sing-box 核心更新、下载并替换
  */
 
-import { app, dialog } from 'electron';
-import { createHash } from 'crypto';
+import { app } from 'electron';
 import fs = require('fs');
 import * as path from 'path';
 
@@ -19,8 +18,6 @@ import { encodeMajorMinor, sameMajorMinor, compareSemver } from '../../shared/ve
 import {
   classifyCoreBuild,
   classifyReseedResult,
-  comparableCoreVersion,
-  decideCoreOverride,
   parseUploadedCoreVersion,
   type CoreBuildKind,
 } from '../../shared/core-build';
@@ -57,7 +54,7 @@ export interface CoreVersionInfo {
 export type { StagedCoreInfo, CoreAutoUpdateState };
 
 /**
- * tryApplyStaged 落位结果枚举（供 applyStagedNow / UI 区分反馈）：
+ * tryApplyStaged 落位结果枚举（供 UI / 调用方区分反馈）：
  * - applied:   已换核落位成功（installCoreFromDir 完成、staged 已清）
  * - discarded: staged 已不适用被作废（不再领先 / known-bad / 缺文件 / 重预检失败），未换核
  * - deferred:  代理运行中暂不落位，保持 staged（待安全窗口生效）
@@ -91,7 +88,7 @@ export class CoreUpdateService {
   private privilegeService: PlatformPrivilegeService | null = null; // T16：copyFileElevatedWindows delegate
   private isUpdating: boolean = false;
   /**
-   * 最近一次 checkUpdate 解析出的「下载 URL → sha256」映射。updateCore 只认这里（或现取），
+   * 最近一次 checkUpdate 解析出的「下载 URL → sha256」映射。resolveAssetSha256 只认这里（或现取），
    * **不接受调用方传入摘要**——否则渲染层/IPC 侧一个疏忽就能把校验降级成不校验，而这正是要防的。
    */
   private assetDigestByUrl = new Map<string, string>();
@@ -297,127 +294,10 @@ export class CoreUpdateService {
     return this.assetDigestByUrl.get(downloadUrl) ?? null;
   }
 
-  async updateCore(downloadUrl: string): Promise<boolean> {
-    if (this.isUpdating) {
-      throw new Error('更新正在进行中');
-    }
-
-    // 第三方（非官方）内核：拒绝在线更新，避免覆盖用户刻意安装的 fork。force 刷新版本行（本方法守卫前无 getCurrentVersion）。
-    if ((await this.getCoreBuild(true)) === 'fork') {
-      throw new Error(
-        '当前为第三方（非官方）内核，已禁用在线更新；请先回滚或重置到出厂内核后再更新'
-      );
-    }
-
-    this.isUpdating = true;
-    let backupMade = false;
-
-    try {
-      // 1. 下载文件（先取摘要：拿不到就不装——运行期换核会回落第三方镜像，无摘要即无从判断拿到的是什么）
-      const sha256 = await this.resolveAssetSha256(downloadUrl);
-      if (!sha256) {
-        throw new Error(
-          '无法获取该内核资产的官方 sha256 摘要，已中止更新（拒绝安装未经校验的内核）。请稍后重试或检查网络。'
-        );
-      }
-      this.logManager.addLog('info', '开始下载核心文件...', 'CoreUpdateService');
-      const tempPath = await this.coreDownloader.downloadFile(downloadUrl, false, sha256);
-
-      // 2. 解压文件 (如果需要)
-      // Sing-box release 通常是 .tar.gz 或 .zip
-      this.logManager.addLog('info', '正在解压核心文件...', 'CoreUpdateService');
-      const { corePath, extractDir: tempExtractDir } =
-        await this.coreDownloader.extractCore(tempPath);
-
-      // 2.5 预检：新核心可执行 + 可解析当前配置。不通过则不动现役核心（代理继续运行，永不 brick）。
-      const preflight = await this.preflightValidate(corePath);
-      if (!preflight.ok) {
-        if (preflight.version) this.markKnownBad(preflight.version);
-        try {
-          fs.unlinkSync(tempPath);
-          if (tempExtractDir && fs.existsSync(tempExtractDir)) {
-            fs.rmSync(tempExtractDir, { recursive: true, force: true });
-          }
-        } catch {
-          /* ignore */
-        }
-        throw new Error(`核心更新预检失败，已放弃（现役核心继续运行）：${preflight.reason}`);
-      }
-
-      // 3. 停止代理
-      let wasRunning = false;
-      if (this.proxyManager) {
-        const status = this.proxyManager.getStatus();
-        if (status.running) {
-          this.logManager.addLog('info', '正在停止代理服务...', 'CoreUpdateService');
-          await this.proxyManager.stop();
-          wasRunning = true;
-          // 等待进程完全退出
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-        }
-      }
-
-      // 4-5. 备份→替换核心→签名→待验证闩（抽到 installCoreFromDir，手动/自动落位共用，行为零变）。
-      // onBackupDone 在 backupCurrentCore() 成功后同点回调，保持原 backupMade 语义（预检前失败不误恢复陈旧 .bak）。
-      // core-swap 手动轴门控：标记「二进制替换窗口」开启——installCoreFromDir 执行期间拒绝手动 start/restart/switchMode
-      // （防撞半替换核 FATAL）。try/finally 精确覆盖 installCoreFromDir；清位后下方 proxyManager.start 放行。
-      this.proxyManager?.setCoreSwapInProgress(true);
-      try {
-        await this.installCoreFromDir(path.dirname(corePath), preflight.version, () => {
-          backupMade = true;
-        });
-      } finally {
-        this.proxyManager?.setCoreSwapInProgress(false);
-      }
-
-      // 6. 清理临时文件
-      try {
-        fs.unlinkSync(tempPath);
-        // 清理整个临时解压目录
-        if (tempExtractDir && fs.existsSync(tempExtractDir)) {
-          fs.rmSync(tempExtractDir, { recursive: true, force: true });
-          this.logManager.addLog('info', '已清理临时解压目录', 'CoreUpdateService');
-        }
-      } catch (err) {
-        // 忽略清理错误
-        this.logManager.addLog('warn', `清理临时解压目录失败: ${err}`, 'CoreUpdateService');
-      }
-
-      // 7. 重启代理（之前在运行才重启）。照 applyStagedNow：configProvider() 拿当前 config → proxyManager.start。
-      //    早期此处是空壳占位（只打日志不启动），导致手动「检查更新→更新」换核后代理永不自动拉起 → 断网（P0-1）。
-      if (wasRunning && this.proxyManager) {
-        this.logManager.addLog('info', '正在重启代理服务...', 'CoreUpdateService');
-        const cfg = this.configProvider ? await this.configProvider() : null;
-        if (cfg) {
-          await this.proxyManager.start(cfg);
-        } else {
-          this.logManager.addLog(
-            'warn',
-            '无法获取配置，代理未自动重启，请在主界面手动连接',
-            'CoreUpdateService'
-          );
-        }
-      }
-
-      return true;
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.logManager.addLog('error', `更新核心失败: ${msg}`, 'CoreUpdateService');
-
-      // 尝试恢复备份（仅当本次确已备份；预检阶段失败时尚无新备份，避免误恢复陈旧 .bak 致降级）
-      if (backupMade) await this.restoreBackup();
-
-      throw error;
-    } finally {
-      this.isUpdating = false;
-    }
-  }
-
   /**
    * 落位：备份旧核心 → 把 sourceDir 下的核心+配套文件复制到目标位置 → chmod → ensureCronetBeside →
    * macOS 签名 → naive 警告 → 置「待首启验证」闩+抑制自动重启+兜底解除 timer。
-   * 从 updateCore 抽出（手动更新与自动 staged 落位共用），行为逐字节零变。
-   * 不变量：**调用方须保证此刻代理进程不存在**（updateCore 已停代理、tryApplyStaged 仅在 !running 时进入）。
+   * 不变量：**调用方须保证此刻代理进程不存在**（tryApplyStaged 仅在 !running 时进入）。
    * @param onBackupDone backupCurrentCore() 成功后立即回调（让调用方在同一时点置 backupMade，保留原失败恢复语义）。
    */
   /** 根据标准 RPC 返回的功能列表判断受管内核更新能力，不猜私有协议版本。 */
@@ -565,18 +445,8 @@ export class CoreUpdateService {
     }, CoreUpdateService.PENDING_MAX_AGE_MS);
   }
 
-  /** 撤销待首启验证闩（arm 后 start 同步失败 / 改以原核重启前调，避免原核首启被当作新版本观察/记录）。 */
-  private disarmPendingValidation(): void {
-    this.pendingUpdateVersion = null;
-    this.proxyManager?.setAutoRestartSuppressed(false);
-    if (this.pendingFallbackTimer) {
-      clearTimeout(this.pendingFallbackTimer);
-      this.pendingFallbackTimer = null;
-    }
-  }
-
   /** B 块 macOS：把单个 sing-box 二进制 src 经 helper install-core 持久化写入受保护目录（连带打包的 libcronet）。
-   *  调用方须先经 helperSupportsInstallCore(st) 确认 helper 支持 install-core。replaceManualCore / rollbackCore / restoreBackup 共用。 */
+   *  调用方须先经 helperSupportsInstallCore(st) 确认 helper 支持 install-core。rollbackCore / restoreBackup 共用。 */
   private async installSingleCoreViaHelper(src: string): Promise<void> {
     if (!this.helperManager) throw new Error('helper 不可用');
     const tmpDir = fs.mkdtempSync(path.join(app.getPath('temp'), 'shadowvpn-core-'));
@@ -733,7 +603,7 @@ export class CoreUpdateService {
   async runAutoUpdateCycle(): Promise<void> {
     if (this.isUpdating) return;
     // H1：入口同步持闸（与 isUpdating 检查间无 await，原子），覆盖 check→下载→解压→预检→暂存→落位全程，
-    // 防与手动 updateCore 并发双换核（原仅末尾 tryApplyStaged 持闸，数十秒下载/暂存段 isUpdating=false 留并发
+    // 防与手动落位并发双换核（原仅末尾 tryApplyStaged 持闸，数十秒下载/暂存段 isUpdating=false 留并发
     // 窗口，两条链同写 core-staged/目标目录/*.bak 互相覆盖、备份取自半替换核心、回滚失真）。内部 tryApplyStaged
     // 传 lockHeld=true 复用本闸、不二次检查/置/复位。统一入口持闸，finally 复位。
     this.isUpdating = true;
@@ -850,7 +720,7 @@ export class CoreUpdateService {
    * 尝试落位 staged 内核：**仅在代理进程不存在时真正换核**（不断流硬不变量）。
    * 运行中 → 保持 staged、发「待生效」事件、不动现役核心。无 staged / isUpdating → 直接返回 noop。
    *
-   * 返回 StagedApplyResult，供 applyStagedNow / UI 区分反馈（修 M1：原 void 返回让调用方只能靠
+   * 返回 StagedApplyResult，供调用方区分反馈（修 M1：原 void 返回让调用方只能靠
    * 「staged 是否还在」二值推断，把 discarded/deferred/failed 一律误判，UI 误报「已应用」）。
    *
    * @param trigger 触发来源；所有入口共用运行状态、完整性与兼容性保护。
@@ -948,11 +818,11 @@ export class CoreUpdateService {
         this.clearStaged();
         return 'discarded';
       }
-      // M2：跟踪本次是否已备份；installCoreFromDir 中途失败（复制半截/磁盘满）时回滚半替换核心，
-      // 对齐 updateCore 的 catch restoreBackup（否则留半替换核心，下次启动失败也不 autoRollback）。
+      // M2：跟踪本次是否已备份；installCoreFromDir 中途失败（复制半截/磁盘满）时回滚半替换核心
+      // （否则留半替换核心，下次启动失败也不 autoRollback）。
       let backupMade = false;
       // core-swap 手动轴门控：标记「二进制替换窗口」开启——installCoreFromDir 执行期间拒绝手动 start/restart/switchMode
-      // （防撞半替换核 FATAL）。finally 清位；applyStagedNow 在 tryApplyStaged 返回后的 start（coreSwapInProgress 已清）放行。
+      // （防撞半替换核 FATAL）。finally 清位；后续恢复代理 start（coreSwapInProgress 已清）放行。
       this.proxyManager?.setCoreSwapInProgress(true);
       try {
         await this.installCoreFromDir(staged.dir, preflight.version ?? staged.version, () => {
@@ -960,7 +830,7 @@ export class CoreUpdateService {
         });
       } catch (installErr) {
         // N-1：restoreBackup 在 finally 清位前执行（此刻 coreSwapInProgress 仍 true）——但 restoreBackup 仅写核文件、
-        // 不调 start/switchMode（不触门控），故无害。与 updateCore/replaceManualCore（restoreBackup 在清位后）略不一致，
+        // 不调 start/switchMode（不触门控），故无害。与其它写核路径（restoreBackup 在清位后）略不一致，
         // 系 try/catch/finally 语义所致；后人若给 restoreBackup 加重启逻辑须先清位。
         if (backupMade) await this.restoreBackup();
         throw installErr;
@@ -983,47 +853,6 @@ export class CoreUpdateService {
     } finally {
       if (!lockHeld) this.isUpdating = false;
     }
-  }
-
-  /**
-   * 用户点「立即应用」：唯一允许主动断流的路径。运行中则停代理→等2s→落位→重启代理（首启走稳定观察/自动回滚）。
-   * 返回 tryApplyStaged 的枚举结果，供 UI 区分反馈（applied→成功 / failed→失败 / discarded→已作废 /
-   * deferred→仍待生效）。修 M1：原 boolean「staged 是否清空」会把 discarded（已换过/known-bad）当成功、
-   * 把 failed（install 失败、staged 保留）当成功（UI 误报「已应用」），且 wasRunning 在非 applied 分支不恢复
-   * 代理，留停止态无反馈。
-   */
-  async applyStagedNow(): Promise<StagedApplyResult> {
-    const staged = this.loadAutoState().staged;
-    if (!staged) return 'noop';
-
-    const wasRunning = this.proxyManager?.getStatus().running === true;
-    if (wasRunning && this.proxyManager) {
-      this.logManager.addLog(
-        'info',
-        '用户点「立即应用」，停止代理以落位新内核...',
-        'CoreUpdateService'
-      );
-      await this.proxyManager.stop();
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-
-    const result = await this.tryApplyStaged('manual-apply');
-
-    // 不变量：wasRunning 时无论落位结果都恢复代理，绝不留停止态（修 M1：install 失败/作废/重预检失败
-    // 等非 applied 分支此前不恢复，代理被静默留停）。applied 走稳定观察/自动回滚链路（首启成功→
-    // recordSuccessfulVersion+稳定观察；失败→'error'→autoRollbackIfPendingUpdate），其余分支以旧核心重启。
-    if (wasRunning && this.proxyManager) {
-      this.logManager.addLog(
-        'info',
-        result === 'applied' ? '新内核已落位，正在重启代理...' : '落位未生效，以原内核重启代理...',
-        'CoreUpdateService'
-      );
-      const cfg = this.configProvider ? await this.configProvider() : null;
-      if (cfg) {
-        await this.proxyManager.start(cfg);
-      }
-    }
-    return result;
   }
 
   /*
@@ -1079,7 +908,7 @@ export class CoreUpdateService {
   }
 
   /**
-   * 判定当前内核来源（official/fork/unknown）。fork=第三方内核 → 禁在线/自动更新（见 checkUpdate/updateCore/
+   * 判定当前内核来源（official/fork/unknown）。fork=第三方内核 → 禁在线/自动更新（见 checkUpdate/
    * tryApplyStaged 闸门）。读 `sing-box version` 原始行 → classifyCoreBuild（单一真值 shared/core-build）。
    * 不单独缓存 kind：版本行由 getCoreVersion 缓存/换核后 force 刷新，判定恒跟随当前实跑内核。
    */
@@ -1087,8 +916,8 @@ export class CoreUpdateService {
     try {
       if (!this.proxyManager) return 'unknown';
       // force=true：自行刷新版本行（不依赖调用方先 getCurrentVersion(force)），使守卫恒跟随当前实跑内核——
-      // 否则会话内换核（官方→fork）后读到陈旧 official 行 → 守卫失效覆盖用户 fork。updateCore/tryApplyStaged
-      // 传 true（它们守卫前无强制刷新）；checkUpdate/getVersionInfo 已先 getCurrentVersion(force) 刷新，传 false 复用。
+      // 否则会话内换核（官方→fork）后读到陈旧 official 行 → 守卫失效覆盖用户 fork。tryApplyStaged
+      // 传 true（它守卫前无强制刷新）；checkUpdate/getVersionInfo 已先 getCurrentVersion(force) 刷新，传 false 复用。
       const line = await this.proxyManager.getCoreVersionLine(force);
       return classifyCoreBuild(line);
     } catch {
@@ -1237,265 +1066,6 @@ export class CoreUpdateService {
     } finally {
       this.proxyManager?.setCoreSwapInProgress(false);
     }
-  }
-
-  /**
-   * 用户手动选择本地 sing-box 二进制并替换当前核心（也供 resetCoreToFactory 复用）。
-   * @param opts.filePath 源文件路径（省略则弹系统文件选择器）
-   * @param opts.force 跳过同版本短路（reset 到出厂常与现役同版本，仍要覆盖）
-   * @param opts.skipBackup reset 到出厂时=true：跳过备份/验证闩/回退（现役核是用户要丢弃的，出厂核已知稳定）
-   */
-  async replaceManualCore(opts?: {
-    filePath?: string;
-    force?: boolean;
-    skipBackup?: boolean; // reset 到出厂时跳过备份/验证闩（现役核是用户要丢弃的，出厂核已知稳定）
-  }): Promise<{
-    ok: boolean;
-    needConfirm?: boolean;
-    sameVersion?: string;
-    baselineOverride?: boolean;
-    uploadVersion?: string;
-    bundledVersion?: string;
-    build?: CoreBuildKind;
-    filePath?: string;
-    error?: string;
-  }> {
-    // 源文件：确认流程二次调用显式传入 filePath，否则弹系统文件选择器
-    let sourcePath = opts?.filePath;
-    if (!sourcePath) {
-      const result = await dialog.showOpenDialog({
-        title: '选择 sing-box 可执行文件',
-        filters:
-          process.platform === 'win32'
-            ? [{ name: 'Executable', extensions: ['exe'] }]
-            : [{ name: 'All Files', extensions: ['*'] }],
-        properties: ['openFile'],
-      });
-      if (result.canceled || result.filePaths.length === 0) {
-        return { ok: false }; // 用户取消
-      }
-      sourcePath = result.filePaths[0];
-    }
-
-    // 预检源文件（可执行 + 解析当前配置）——在停代理前，预检失败时现役核心继续运行、不动。
-    const preSrc = await this.preflightValidate(sourcePath);
-    if (!preSrc.ok) {
-      return {
-        ok: false,
-        error: `所选文件未通过核心预检（${preSrc.reason}）。\nMac 用户请注意：\n1. 请先双击解压下载的 .tar.gz，选择解压出的名为 sing-box 的 UNIX 可执行文件。\n2. 请确保架构 (arm64/amd64) 与当前 Mac 匹配。`,
-      };
-    }
-
-    // 内核来源 + 可比较版本：uploadBuild 判官方/fork/unknown；uploadComparable 截断 fork/dev 尾段，与启动时
-    // startInternal 的 reseed 决策（this.coreVersion 经 getCoreVersion 同款截断）喂进 compareSemver 的 token **同形**。
-    // 否则官方 dev（X.Y.Z-alpha.N-hex）/ fork 的完整后缀会污染 prerelease 段比较，令预判与实际 reseed 分歧（B-2 空头支票复发）。
-    const uploadBuild = classifyCoreBuild(preSrc.versionLine);
-    const uploadComparable = comparableCoreVersion(preSrc.version ?? '');
-
-    // B-2 基线预判（诚实告知，**先于同版本短路**：官方旧核即便与现役同版也应告知「会被刷回」，而非只弹同版本框）：
-    // 上传的官方核旧于随包种子基线 → 下次连接 startInternal 必 reseed 打回随包核，「替换成功」将是空头支票。
-    // 预判 decideCoreOverride（与 startInternal 同函数、同基线 coreManifest.bundledCoreVersion、同形 token），
-    // 若会被 reseed 则返回 needConfirm+baselineOverride，前端弹框告知；用户确认（force）后照常替换，临时用到下次连接为止。
-    // fork/unknown 不会被 reseed（decideCoreOverride 恒 keep）→ 不触发此闸，走后续短路/替换 + B-3 来源提示。
-    const { reseed: willReseed } = decideCoreOverride(
-      uploadBuild,
-      uploadComparable,
-      coreManifest.bundledCoreVersion
-    );
-    if (willReseed && !opts?.force) {
-      return {
-        ok: false,
-        needConfirm: true,
-        baselineOverride: true,
-        uploadVersion: preSrc.version ?? undefined, // 展示用完整 token
-        bundledVersion: coreManifest.bundledCoreVersion,
-        filePath: sourcePath,
-      };
-    }
-
-    // 同版本短路（提示确认）：可比较版本与当前一致且未 force → needConfirm 由前端弹确认框，保留「换不同 build /
-    // 重签修损坏核」的能力。用 comparable 形两侧比较（current 侧 getCoreVersion 本就是截断形），使 fork / 官方 dev
-    // 上传同一核也能正确短路（B-1 完整覆盖，不再只兑现 prerelease 半边）。
-    const currentVersion = await this.getCurrentVersion();
-    if (!opts?.force && preSrc.version && uploadComparable === currentVersion) {
-      return { ok: false, needConfirm: true, sameVersion: preSrc.version, filePath: sourcePath };
-    }
-
-    // 停止代理（记录 wasRunning 供落位后重启——统一不变量：停了就在落位后恢复，不留停止态致断网）
-    let wasRunning = false;
-    if (this.proxyManager) {
-      const status = this.proxyManager.getStatus();
-      if (status.running) {
-        this.logManager.addLog('info', '手动替换核心：停止代理服务...', 'CoreUpdateService');
-        await this.proxyManager.stop();
-        wasRunning = true;
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      }
-    }
-
-    let backupMade = false;
-    try {
-      // core-swap 手动轴门控：标记「二进制替换窗口」开启——手动替换核心写入期间拒绝手动 start/restart/switchMode
-      // （防撞半替换核 FATAL）。补 T1 覆盖缺口：replaceManualCore 走 installSingleCoreViaHelper/writeManualCoreToBundle，
-      // 不经 installCoreFromDir，需独立置位。内层 try/finally 精确覆盖置位+backup+写核；清位后下方恢复性 start 放行（同 updateCore）。
-      try {
-        this.proxyManager?.setCoreSwapInProgress(true);
-        // skipBackup（reset 到出厂）：不备份现役核（用户要丢弃的），写入失败直接抛错让用户重试
-        if (!opts?.skipBackup) {
-          await this.backupCurrentCore();
-          backupMade = true;
-        }
-
-        // 写入新核心：macOS + helper v5 → install-core 进受保护目录；否则 → bundle 写入腿（含签名 + 落位后预检）。
-        // 源已 preSrc 预检过；install-core 内 sha256 校验保证落位字节 == 预检源，无需二次预检。
-        if ((process.platform === 'darwin' || process.platform === 'linux') && this.helperManager) {
-          const st = await this.helperManager.getStatus();
-          if (this.helperSupportsInstallCore(st)) {
-            await this.installSingleCoreViaHelper(sourcePath);
-            this.logManager.addLog(
-              'info',
-              '手动替换核心已写入受保护/受管核目录',
-              'CoreUpdateService'
-            );
-          } else {
-            await this.writeManualCoreToBundle(sourcePath);
-          }
-        } else {
-          await this.writeManualCoreToBundle(sourcePath);
-        }
-      } finally {
-        this.proxyManager?.setCoreSwapInProgress(false);
-      }
-
-      // 待验证闩 + 重启：之前运行 → arm（新版本），重启后由首启 'started' 记录版本+稳定观察、'error'（运行时首启崩溃）
-      // → autoRollbackIfPendingUpdate 自动回滚（对齐 updateCore，手动换坏核运行时崩溃也有回滚网，修 M-1）；之前未运行
-      // → 无首启可验证，直接 record。
-      if (wasRunning && this.proxyManager) {
-        // skipBackup（出厂核）：不 arm 验证闩（无备份可 autoRollback），直接 record + 重启
-        if (!opts?.skipBackup) {
-          this.armPendingValidation(preSrc.version);
-        } else {
-          await this.recordSuccessfulVersion();
-        }
-        this.logManager.addLog('info', '手动替换完成，正在重启代理服务...', 'CoreUpdateService');
-        const cfg = this.configProvider ? await this.configProvider() : null;
-        if (cfg) await this.proxyManager.start(cfg);
-      } else {
-        await this.recordSuccessfulVersion();
-      }
-      // B-3：回传内核来源（预检 versionLine 判定），前端替换成功后据此对 fork/unknown 追加来源提示。
-      return { ok: true, build: uploadBuild };
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.logManager.addLog('error', `手动替换核心失败: ${msg}`, 'CoreUpdateService');
-      // 撤销可能已 arm 的待验证闩（防下面以原核重启被首启钩子当新核记录/观察）
-      this.disarmPendingValidation();
-      // 失败回滚：恢复备份的原核心；之前在运行则尽力以原核心重启代理恢复网络
-      if (backupMade) await this.restoreBackup();
-      if (wasRunning && this.proxyManager) {
-        try {
-          const cfg = this.configProvider ? await this.configProvider() : null;
-          if (cfg) await this.proxyManager.start(cfg);
-        } catch {
-          /* 尽力恢复，不掩盖原错误 */
-        }
-      }
-      return { ok: false, error: msg };
-    }
-  }
-
-  /** 手动换核的 bundle 写入腿（非 macOS-v5）：copy → 签名 → 落位后预检。失败抛出由 replaceManualCore 外层 catch 回滚。 */
-  private async writeManualCoreToBundle(sourcePath: string): Promise<void> {
-    const targetPath = resourceManager.getSingBoxUpdateTargetPath();
-    const targetDir = path.dirname(targetPath);
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
-    this.logManager.addLog(
-      'info',
-      `手动替换核心: ${sourcePath} → ${targetPath}`,
-      'CoreUpdateService'
-    );
-    if (process.platform === 'win32') {
-      await this.copyFileElevatedWindows(sourcePath, targetPath);
-    } else {
-      fs.copyFileSync(sourcePath, targetPath);
-      fs.chmodSync(targetPath, 0o755);
-    }
-    // naive 依赖：libcronet 与新核心同目录（linux/win dlopen；macOS 静态编入为 no-op）
-    await resourceManager.ensureCronetBeside(targetDir);
-    if (process.platform === 'darwin') {
-      try {
-        const { execSync } = require('child_process');
-        execSync(`xattr -cr "${targetPath}"`, { stdio: 'pipe' });
-        execSync(`codesign --force --deep -s - "${targetPath}"`, { stdio: 'pipe' });
-      } catch (signError: any) {
-        this.logManager.addLog(
-          'warn',
-          `手动替换签名处理失败: ${signError.message}`,
-          'CoreUpdateService'
-        );
-      }
-    }
-    // 落位 + 签名后预检（确认落位核能跑）；失败抛出 → 外层 catch restoreBackup。
-    const preflight = await this.preflightValidate(targetPath);
-    if (!preflight.ok) {
-      throw new Error(`落位后核心预检失败（${preflight.reason}）`);
-    }
-    // record 不在此做——由 replaceManualCore 统一处理（wasRunning ? 待验证闩+首启钩子 : 直接 record）
-  }
-
-  /** 重置内核到出厂版本：把随 App 出厂的 bundled 核 force 落位回受保护目录（macOS-v5）/bundle。
-   *  skipBackup=true：出厂核是用户要的终态，现役核是用户要丢弃的——不备份/不验证闩/不回退（去冗余）。
-   *  force 跳过同版本短路（出厂核常与现役同版本，重置仍要覆盖回去）。 */
-
-  /**
-   * 校验随包出厂核是否仍是 manifest 里 pin 的那一份（`coreBinarySha256`）。
-   *
-   * 存在的理由：`resetCoreToFactory` 的语义是「回到已知良好的出厂状态」。若 app 安装目录里的出厂核已被
-   * 替换（portable 安装目录用户可写，普通权限的恶意程序即可改），reset 就会把恶意核**当作干净核装回去**，
-   * 而且这是用户主动求助时最信任的一步。
-   *
-   * **仅 win/linux 校验，macOS 跳过**——不是偷懒，是 pin 在 mac 上本就对不上：release 流程对 .app 做
-   * `codesign --force --deep --sign -`，深签会重写嵌套二进制（真机实测：同一文件签名前后 sha 不同），
-   * 而 pin 取自上游 release 原件。硬校验会对每个 mac 用户误报。mac 侧的等价保护由 .app 自身的代码签名
-   * （Gatekeeper 校验嵌套内容）承担。
-   *
-   * @returns null=通过或不适用；字符串=拒绝理由
-   */
-  private verifyFactoryCore(bundlePath: string): string | null {
-    if (process.platform === 'darwin') return null; // 见上：深签重写字节，pin 不适用
-    const key =
-      process.platform === 'win32' ? 'win' : process.platform === 'linux' ? 'linux' : null;
-    if (!key) return null;
-    const pin = (coreManifest as { coreBinarySha256?: Record<string, string> }).coreBinarySha256?.[
-      key
-    ];
-    if (!pin) return null; // 无 pin 不阻断（与 fetch-core 同口径：pin 是自证锚，缺它退回原行为）
-    try {
-      const actual = createHash('sha256').update(fs.readFileSync(bundlePath)).digest('hex');
-      if (actual === pin) return null;
-      return `随包出厂内核与官方指纹不符（期望 ${pin.slice(0, 12)}…，实得 ${actual.slice(0, 12)}…）。安装目录内的内核可能已被替换，已拒绝重置；请重新安装 暗影VPN。`;
-    } catch (e) {
-      return `无法读取随包出厂内核以校验完整性：${e}`;
-    }
-  }
-
-  async resetCoreToFactory(): Promise<{ ok: boolean; error?: string }> {
-    this.logManager.addLog('info', '重置内核到出厂版本...', 'CoreUpdateService');
-    const bundlePath = resourceManager.getBundledSingBoxPath();
-    // 出厂核完整性：reset 是「回到已知良好」的动作，装回一个已被替换的二进制比不 reset 更糟。
-    const bad = this.verifyFactoryCore(bundlePath);
-    if (bad) {
-      this.logManager.addLog('error', `重置内核被拒绝：${bad}`, 'CoreUpdateService');
-      return { ok: false, error: bad };
-    }
-    const r = await this.replaceManualCore({ filePath: bundlePath, force: true, skipBackup: true });
-    if (r.ok) {
-      this.pruneBackup(); // 清理旧备份（reset 到出厂 = 干净状态，残留 .bak 无意义）
-      this.logManager.addLog('info', '内核已重置到出厂版本', 'CoreUpdateService');
-    }
-    return { ok: r.ok, error: r.error };
   }
 
   // === 核心更新健壮性：预检 / 问题版本跳过 / 备份生命周期 / 自动回滚 ===

@@ -4,8 +4,7 @@
  "sources": [
   "src/pages",
   "src/components/vpn",
-  "src/layouts",
-  "update-popup"
+  "src/layouts"
  ],
  "collections": {
   "node": {

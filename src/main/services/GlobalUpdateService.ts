@@ -13,6 +13,7 @@ export class GlobalUpdateService {
   private flight: Promise<GlobalUpdateSnapshot> | null = null;
   private versionFlight: Promise<GlobalUpdateSnapshot> | null = null;
   private artifactFlight: Promise<void> | null = null;
+  private applyPromise: Promise<GlobalUpdateSnapshot> | null = null;
   private startup: ReturnType<typeof setTimeout> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
@@ -128,9 +129,19 @@ export class GlobalUpdateService {
     return this.versionFlight;
   }
   /** Startup and six-hour maintenance include data, subscriptions and measurements. */
-  check(): Promise<GlobalUpdateSnapshot> {
+  async check(): Promise<GlobalUpdateSnapshot> {
     if (this.flight) return this.flight;
-    if (this.applying) return Promise.resolve(this.getSnapshot());
+    // 维护周期在调用 action 前已落 attemptedAt 收据：apply 在飞时不能直接返回空快照，否则本轮检查被吞掉
+    // 却仍被记录为已完成。等 apply 结束再执行本轮实际检查。
+    while (this.applyPromise) {
+      try {
+        await this.applyPromise;
+      } catch {
+        /* apply 失败同样不阻止随后执行维护检查 */
+      }
+    }
+    if (this.flight) return this.flight;
+    if (this.applying) return this.getSnapshot();
     this.snapshot.checking = true;
     this.publish();
     this.flight = (async () => {
@@ -160,28 +171,56 @@ export class GlobalUpdateService {
     );
     this.publish();
   }
+  /** Reconcile a partially completed apply before its error propagates. */
+  markPartialApply(progress: {
+    applied?: UpdateKind[];
+    stale?: UpdateKind[];
+    errors?: Partial<Record<UpdateKind, string>>;
+  }): void {
+    const applied = new Set(progress.applied ?? []);
+    const stale = new Set(progress.stale ?? []);
+    const errors = progress.errors ?? {};
+    this.snapshot.items = this.snapshot.items.map((item) => {
+      if (item.status !== 'ready') return item;
+      if (applied.has(item.kind))
+        return { kind: item.kind, status: 'applied', version: item.version };
+      const error = errors[item.kind];
+      if (error) return { kind: item.kind, status: 'error', version: item.version, error };
+      if (stale.has(item.kind)) return { kind: item.kind, status: 'latest' };
+      return item;
+    });
+    this.publish();
+  }
   async apply(kind: UpdateKind): Promise<GlobalUpdateSnapshot> {
     if (this.applying) throw new Error('Update preparation is busy');
     // 入口同步置闸：下方等待在途检查的 await 期间也必须挡住第二个 apply（否则两个调用都越过 busy 检查、
     // 先后执行 deps.apply，停/启代理与换核窗口互相踩踏）。
     this.applying = true;
-    try {
-      // 已预备的更新独立于在途检查：等待检查结束而非拒绝，避免「待重启」按钮在慢速检查期间不可点或点击报错。
-      while (this.flight || this.versionFlight) {
-        try {
-          await (this.flight ?? this.versionFlight);
-        } catch {
-          /* A failed check must not block applying an already-prepared update. */
+    const work = (async () => {
+      try {
+        // 已预备的更新独立于在途检查：等待检查结束而非拒绝，避免「待重启」按钮在慢速检查期间不可点或点击报错。
+        while (this.flight || this.versionFlight) {
+          try {
+            await (this.flight ?? this.versionFlight);
+          } catch {
+            /* A failed check must not block applying an already-prepared update. */
+          }
         }
+        if (!this.snapshot.items.some((item) => item.kind === kind && item.status === 'ready'))
+          throw new Error('No prepared update');
+        const appliedKinds = (await this.deps.apply(kind)) ?? [kind];
+        this.markApplied(appliedKinds);
+      } finally {
+        this.applying = false;
+        this.publish();
       }
-      if (!this.snapshot.items.some((item) => item.kind === kind && item.status === 'ready'))
-        throw new Error('No prepared update');
-      const appliedKinds = (await this.deps.apply(kind)) ?? [kind];
-      this.markApplied(appliedKinds);
+      return this.getSnapshot();
+    })();
+    this.applyPromise = work;
+    try {
+      return await work;
     } finally {
-      this.applying = false;
-      this.publish();
+      if (this.applyPromise === work) this.applyPromise = null;
     }
-    return this.getSnapshot();
   }
 }

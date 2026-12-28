@@ -432,12 +432,6 @@
     "en": "[BackupHandlers] Export failed:"
   },
   {
-    "id": "log.cc0c8ce4e411",
-    "parts": ["[BackupHandlers] 恢复补缺规则资源失败（下次自动更新兜底）:"],
-    "zh": "[BackupHandlers] 恢复补缺规则资源失败（下次自动更新兜底）:",
-    "en": "[BackupHandlers] Failed to restore missing rule resources; retrying on the next automatic update:"
-  },
-  {
     "id": "log.2ee5927d920d",
     "parts": ["[BackupHandlers] Import apply failed:"],
     "zh": "[BackupHandlers] 应用导入配置失败：",
@@ -2487,36 +2481,6 @@
     "en": "libcronet repair failed; naive unavailable: {0} → {1}: {2}"
   },
   {
-    "id": "log.98e06394ca7e",
-    "parts": ["规则资源启动补更异常: ", ""],
-    "zh": "规则资源启动补更异常: {0}",
-    "en": "Startup rule resource refresh failed: {0}"
-  },
-  {
-    "id": "log.ec7c6f8072dc",
-    "parts": ["规则资源周期更新异常: ", ""],
-    "zh": "规则资源周期更新异常: {0}",
-    "en": "Periodic rule resource update failed: {0}"
-  },
-  {
-    "id": "log.a22b33a9bcb5",
-    "parts": ["[", "] 资源库目录已刷新"],
-    "zh": "[{0}] 资源库目录已刷新",
-    "en": "[{0}] Resource catalog refreshed"
-  },
-  {
-    "id": "log.d7ce730f2939",
-    "parts": ["资源库目录刷新跳过: ", ""],
-    "zh": "资源库目录刷新跳过: {0}",
-    "en": "Resource catalog refresh skipped: {0}"
-  },
-  {
-    "id": "log.019f3d0e1c6f",
-    "parts": ["[", "] 规则资源自动更新：成功 ", "，失败 ", "", ""],
-    "zh": "[{0}] 规则资源自动更新：成功 {1}，失败 {2}{3}",
-    "en": "[{0}] Rule resource automatic update: {1} succeeded, {2} failed{3}"
-  },
-  {
     "id": "log.9ba21f2fe530",
     "parts": ["开始测速: ", " 个节点（经主核探测池，", " 槽）"],
     "zh": "开始测速: {0} 个节点（经主核探测池，{1} 槽）",
@@ -3282,12 +3246,7 @@
     "zh": "未找到适合当前平台的安装包",
     "en": "No installer available for this platform"
   },
-  {
-    "id": "log.bbaf688915a6",
-    "parts": ["版本 ", " 已被用户跳过"],
-    "zh": "版本 {0} 已被用户跳过",
-    "en": "Version {0} skipped by user"
-  },
+
   {
     "id": "log.6e15e4491d99",
     "parts": ["发现新版本: ", ""],
@@ -3384,24 +3343,7 @@
     "zh": "安装更新失败: {0}",
     "en": "Update installation failed: {0}"
   },
-  {
-    "id": "log.22086aae9900",
-    "parts": ["已跳过版本: ", ""],
-    "zh": "已跳过版本: {0}",
-    "en": "Version skipped: {0}"
-  },
-  {
-    "id": "log.77b2483fb315",
-    "parts": ["更新弹窗加载失败: ", ""],
-    "zh": "更新弹窗加载失败: {0}",
-    "en": "Update popup failed to load: {0}"
-  },
-  {
-    "id": "log.2a65960cebc5",
-    "parts": ["用户取消更新下载", ""],
-    "zh": "用户取消更新下载{0}",
-    "en": "Update download cancelled by user{0}"
-  },
+
   {
     "id": "log.78a96bfff3ae",
     "parts": ["下载出错，尝试使用加速镜像: ", ""],
@@ -3643,36 +3585,6 @@
     "parts": ["刷新系统 DNS 缓存失败（", "）: ", ""],
     "zh": "刷新系统 DNS 缓存失败（{0}）: {1}",
     "en": "Failed to flush system DNS cache ({0}): {1}"
-  },
-  {
-    "id": "log.e7f33209d201",
-    "parts": ["ruleSet 规则引用的内置资源文件缺失/损坏，已跳过: ", ""],
-    "zh": "ruleSet 规则引用的内置资源文件缺失/损坏，已跳过: {0}",
-    "en": "Built-in resource file referenced by ruleSet missing/corrupted; skipped: {0}"
-  },
-  {
-    "id": "log.907e1928670e",
-    "parts": ["ruleSet 规则引用的资源不存在，已跳过: ", ""],
-    "zh": "ruleSet 规则引用的资源不存在，已跳过: {0}",
-    "en": "Resource referenced by ruleSet not found; skipped: {0}"
-  },
-  {
-    "id": "log.310d56ad0959",
-    "parts": ["ruleSet 规则引用的资源文件缺失/损坏，已跳过: ", ""],
-    "zh": "ruleSet 规则引用的资源文件缺失/损坏，已跳过: {0}",
-    "en": "Resource file referenced by ruleSet missing/corrupted; skipped: {0}"
-  },
-  {
-    "id": "log.05efcf27a93e",
-    "parts": ["ruleSet 规则的远程 URL 已不再支持，请改用「规则资源」下载后引用，已跳过: ", ""],
-    "zh": "ruleSet 规则的远程 URL 已不再支持，请改用「规则资源」下载后引用，已跳过: {0}",
-    "en": "Remote ruleSet URLs no longer supported; download through Rule Resources and reference locally, skipped: {0}"
-  },
-  {
-    "id": "log.1ad175667dc7",
-    "parts": ["legacy 远程规则集已不再支持（请用「规则资源」），已跳过: ", ""],
-    "zh": "legacy 远程规则集已不再支持（请用「规则资源」），已跳过: {0}",
-    "en": "Legacy remote rule sets no longer supported; use Rule Resources, skipped: {0}"
   },
   {
     "id": "log.3d454cdd5b56",

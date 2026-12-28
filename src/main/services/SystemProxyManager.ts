@@ -4,6 +4,7 @@
  */
 
 import { exec, execFile } from 'child_process';
+import { randomBytes } from 'crypto';
 import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -33,6 +34,33 @@ export interface SystemProxyStatus {
    * 快照永不跨平台迁移,保留原生形式即可原样写回。缺省 = 快照来自旧版/读取失败,恢复时不触碰 bypass。
    */
   bypass?: string;
+}
+
+export interface SystemProxyMarker {
+  /** 本次设置的系统代理 http/https 地址（host:port）。 */
+  ourHostPort: string;
+  /** 本次设置的系统代理 socks 地址（host:port）；旧 marker 缺省时按 ourHostPort 处理。 */
+  ourSocksHostPort?: string;
+  originalSettings?: SystemProxyStatus;
+}
+
+/**
+ * 系统代理是否确实由本次/本应用设置（marker 归属判定）。
+ * 必须精确 host:port 匹配（http/https 对 ourHostPort，socks 对 ourSocksHostPort ?? ourHostPort）：
+ * 仅按 host 匹配会把同在本机 127.0.0.1 但不同端口的用户代理（Clash/Stash 等）误判成我们的并强关。
+ */
+export function isSystemProxyOwnedByMarker(
+  status: SystemProxyStatus | null | undefined,
+  marker: Pick<SystemProxyMarker, 'ourHostPort' | 'ourSocksHostPort'>
+): boolean {
+  if (!status?.enabled) return false;
+  const httpTarget = marker.ourHostPort;
+  const socksTarget = marker.ourSocksHostPort ?? marker.ourHostPort;
+  return (
+    status.httpProxy === httpTarget ||
+    status.httpsProxy === httpTarget ||
+    status.socksProxy === socksTarget
+  );
 }
 
 export interface ISystemProxyManager {
@@ -89,15 +117,29 @@ export abstract class SystemProxyBase implements ISystemProxyManager {
    * 写入持久化 marker（enableProxy 成功后调用）
    * 记录"系统代理由 暗影VPN 设置"，供崩溃/强杀后下次启动恢复与退出兜底门控使用。
    * 同步 fs API（文件极小）；失败仅告警，绝不抛出影响代理设置结果。
+   * 采用唯一后缀 tmp + rename 原子替换，避免崩溃/断电留下半写 JSON 让 marker 失效。
    * originalSettings 可选：保存 enable 前的原始代理快照，供 disableProxySync（关机新建实例路径，
    * 跨平台）读回恢复——否则关机时实例 originalSettings 为 null，恢复分支不可达。
    */
-  protected writeMarker(ourHostPort: string, originalSettings?: SystemProxyStatus | null): void {
+  protected writeMarker(
+    ourHostPort: string,
+    originalSettings?: SystemProxyStatus | null,
+    ourSocksHostPort?: string
+  ): void {
+    const filePath = SystemProxyBase.getMarkerPath();
+    const tmp = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     try {
       const data: Record<string, unknown> = { ourHostPort, at: Date.now() };
+      if (ourSocksHostPort) data.ourSocksHostPort = ourSocksHostPort;
       if (originalSettings) data.originalSettings = originalSettings;
-      fs.writeFileSync(SystemProxyBase.getMarkerPath(), JSON.stringify(data));
+      fs.writeFileSync(tmp, JSON.stringify(data));
+      fs.renameSync(tmp, filePath);
     } catch (error) {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch {
+        /* ignore */
+      }
       this.log('warn', `写入系统代理 marker 失败: ${error}`);
     }
   }
@@ -120,13 +162,16 @@ export abstract class SystemProxyBase implements ISystemProxyManager {
   }
 
   /** 读取持久化 marker；文件不存在或内容损坏一律返回 null（启动恢复/退出门控用） */
-  static readMarker(): { ourHostPort: string; originalSettings?: SystemProxyStatus } | null {
+  static readMarker(): SystemProxyMarker | null {
     try {
       const raw = fs.readFileSync(SystemProxyBase.getMarkerPath(), 'utf-8');
       const data = JSON.parse(raw);
       if (data && typeof data.ourHostPort === 'string' && data.ourHostPort) {
         return {
           ourHostPort: data.ourHostPort,
+          ...(typeof data.ourSocksHostPort === 'string' && data.ourSocksHostPort
+            ? { ourSocksHostPort: data.ourSocksHostPort }
+            : {}),
           ...(data.originalSettings ? { originalSettings: data.originalSettings } : {}),
         };
       }
@@ -148,9 +193,11 @@ export abstract class SystemProxyBase implements ISystemProxyManager {
   ): SystemProxyStatus | null {
     if (!status?.enabled) return status;
     const ours = `${address}:${httpPort}`;
-    const markerHostPort = SystemProxyBase.readMarker()?.ourHostPort;
+    const marker = SystemProxyBase.readMarker();
+    const markerHostPort = marker?.ourHostPort;
+    const markerSocksHostPort = marker?.ourSocksHostPort;
     const pointsToUs = (p?: string): boolean =>
-      !!p && (p === ours || (!!markerHostPort && p === markerHostPort));
+      !!p && (p === ours || p === markerHostPort || p === markerSocksHostPort);
     if (
       pointsToUs(status.httpProxy) ||
       pointsToUs(status.httpsProxy) ||
@@ -190,7 +237,7 @@ export class WindowsSystemProxy extends SystemProxyBase {
   async enableProxy(
     address: string,
     httpPort: number,
-    _socksPort: number,
+    socksPort: number,
     bypassList?: string[]
   ): Promise<void> {
     this.log('info', '正在设置 Windows 系统代理');
@@ -210,7 +257,7 @@ export class WindowsSystemProxy extends SystemProxyBase {
     }
 
     // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复。
-    this.writeMarker(`${address}:${httpPort}`, this.originalSettings);
+    this.writeMarker(`${address}:${httpPort}`, this.originalSettings, `${address}:${socksPort}`);
 
     try {
       // 使用重试机制设置代理
@@ -554,7 +601,7 @@ export class MacOSSystemProxy extends SystemProxyBase {
     }
 
     // marker 提前写（intent）：enable 期间崩溃也留 marker，供下次启动恢复（disable 成功/失败回滚才会删）。
-    this.writeMarker(`${address}:${httpPort}`, this.originalSettings);
+    this.writeMarker(`${address}:${httpPort}`, this.originalSettings, `${address}:${socksPort}`);
 
     try {
       await retry(
@@ -908,7 +955,7 @@ export class LinuxSystemProxy extends SystemProxyBase {
       );
       // 持久化 marker：标记系统代理由 暗影VPN 设置（崩溃/强杀后下次启动据此恢复）+ 携带 originalSettings
       // 快照（跨平台：disableProxySync 关机时新建实例 originalSettings=null，需从 marker 读回恢复）。
-      this.writeMarker(`${address}:${httpPort}`, this.originalSettings);
+      this.writeMarker(`${address}:${httpPort}`, this.originalSettings, `${address}:${socksPort}`);
       this.log('info', 'Linux 系统代理设置成功');
     } catch (error) {
       this.log('error', `设置 Linux 系统代理失败: ${error}`);

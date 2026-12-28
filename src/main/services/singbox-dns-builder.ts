@@ -6,7 +6,7 @@
  */
 
 import * as path from 'path';
-import type { UserConfig } from '../../shared/types';
+import type { UserConfig, Rule } from '../../shared/types';
 import { parseDnsServerSpec, type ParsedDnsServer } from '../../shared/dns';
 import { dedupe } from '../../shared/collections';
 import { ruleConditions } from '../../shared/rules';
@@ -372,6 +372,32 @@ export function buildDnsConfig(
     ];
   };
 
+  // 企业节点专属 DNS 解析器（loopback UDP dnsPort）：同一节点复用同一 tag，避免重复 server / tag 冲突。
+  const enterpriseDnsTags = new Map<string, string>();
+  const ensureEnterpriseDnsServer = (serverId?: string | null): string | undefined => {
+    if (!serverId || proxyMode === 'direct') return undefined;
+    const cached = enterpriseDnsTags.get(serverId);
+    if (cached) return cached;
+    const port = config.servers.find((node) => node.id === serverId)?.enterpriseSettings?.dnsPort;
+    if (!port || !Number.isInteger(port) || port < 1 || port > 65535) return undefined;
+    const tag = `dns-enterprise-${serverId}`;
+    if (!dnsServers.some((server) => server.tag === tag)) {
+      dnsServers.push({ tag, type: 'udp', server: '127.0.0.1', server_port: port });
+    }
+    enterpriseDnsTags.set(serverId, tag);
+    return tag;
+  };
+  // 自定义 proxy 规则 DNS 解析器：企业目标走节点专属 loopback 解析器，其余走 rule-sel-<id> 隧道解析器。
+  const ensureCustomRuleProxyDnsServer = (rule: Rule): string => {
+    const enterpriseTag = ensureEnterpriseDnsServer(rule.targetServerId ?? config.selectedServerId);
+    if (enterpriseTag) return enterpriseTag;
+    const server = `dns-rule-${rule.id}`;
+    if (!dnsServers.some((item) => item.tag === server)) {
+      dnsServers.push(buildUserDns(server, foreign, `rule-sel-${rule.id}`));
+    }
+    return server;
+  };
+
   const dnsConfig: SingBoxDnsConfig = {
     servers: dnsServers,
     rules: [],
@@ -556,6 +582,40 @@ export function buildDnsConfig(
     }
   }
 
+  // DNS follows the same installed-application policy, even when resolve-ahead is disabled.
+  // A fixed app node also resolves through its own selector, never through the unrelated global exit.
+  // Route 侧 appRules 先于自定义规则（终止规则），DNS 侧同序发射，避免同 matcher 冲突时 precedence 漂移。
+  for (const rule of effectiveAppRules(config)) {
+    if (!rule.enabled) continue;
+    const preset = getAppPreset(rule.appId, config.customAppPresets);
+    if (!preset) continue;
+    const matchers = applicationProcessMatchers({
+      processPaths: preset.processPaths,
+      processPathRegex: preset.processPathRegex,
+    });
+    if (!matchers.length) continue;
+    if (rule.action === 'direct') {
+      // 直连去向：同用户域名规则，走 dns-lan 条件采纳三元组（split-horizon 修复，见 directExitDnsRules 注释）。
+      for (const matcher of matchers) {
+        dnsRules.push(...directExitDnsRules(matcher as Record<string, unknown>, false));
+      }
+      continue;
+    }
+    const server = `dns-app-${rule.appId}`;
+    if (rule.action === 'proxy' && !dnsServers.some((s) => s.tag === server)) {
+      dnsServers.push(
+        enterpriseResolver(server, rule.targetServerId ?? config.selectedServerId) ??
+          buildUserDns(server, foreign, `rule-sel-app-${rule.appId}`)
+      );
+    }
+    for (const matcher of matchers) {
+      dnsRules.push({
+        ...matcher,
+        ...(rule.action === 'block' ? { action: 'reject' } : { server }),
+      });
+    }
+  }
+
   // 处理自定义规则中的 bypassFakeIP（仅 domain / domainSuffix / domainKeyword 三类域名规则有效）。
   // 可外化规则（smart/global + 已落盘 <base>.dns.json）→ 引用其 <base>-dns rule_set，值不进 DNS 配置
   // （改值原子替换文件 → fswatch 热重载、零重启）；inline / direct 模式 / 文件缺失降级 → 仍按值提取合并（现状）。
@@ -565,64 +625,99 @@ export function buildDnsConfig(
     // #347：按**规则自身的去向**分桶，而非合并成一条恒 dns-bootstrap。bypassFakeIP 的语义是「不要假 IP、
     // 给我真实 IP」，而「真实 IP」是否可用取决于用谁解析：去向=代理的域名被境内递归解析（且这批域名恰恰
     // 是最容易被投毒的）→ 拿到 decoy 再送进隧道，正是本 issue 的同类错配。
-    const mkBucket = (): {
+    // proxy 桶按规则自身解析器分组（rule-sel-<id> / 企业 loopback），固定目标不再经全局 dns-remote。
+    type BypassBucket = {
       domains: string[];
       suffixes: string[];
       keywords: string[];
       dnsTags: string[];
-    } => ({ domains: [], suffixes: [], keywords: [], dnsTags: [] });
-    const viaProxy = mkBucket();
+    };
+    const mkBucket = (): BypassBucket => ({
+      domains: [],
+      suffixes: [],
+      keywords: [],
+      dnsTags: [],
+    });
+    const proxyBuckets = new Map<string, BypassBucket>();
+    const proxyBucket = (server: string): BypassBucket => {
+      let bucket = proxyBuckets.get(server);
+      if (!bucket) {
+        bucket = mkBucket();
+        proxyBuckets.set(server, bucket);
+      }
+      return bucket;
+    };
     const viaDirect = mkBucket();
     const externalize = proxyMode !== 'direct'; // direct 不外化（route 侧 generateCustomRules 不执行）；此处 dnsCustomRules 已 smart-only
     for (const rule of dnsCustomRules) {
       if (!rule.enabled || !rule.bypassFakeIP) continue;
-      // 去向由规则自身 action 决定：proxy → 经隧道解析；direct/block → 境内解析（block 解不解析都无所谓，
-      // 归直连桶只为不引入第三种形态）。
-      const bucket = rule.action === 'proxy' ? viaProxy : viaDirect;
+      const isProxy = rule.action === 'proxy';
       if (externalize) {
         const plan = planCustomRule(rule);
         if (plan.kind !== 'inline' && plan.dnsRules) {
           const base = customRuleFileBase(rule.id);
           const dnsPath = path.join(getCustomRulesDir(), `${base}.dns.json`);
           if (require('fs').existsSync(dnsPath)) {
+            const bucket = isProxy ? proxyBucket(ensureCustomRuleProxyDnsServer(rule)) : viaDirect;
             if (!bucket.dnsTags.includes(`${base}-dns`)) bucket.dnsTags.push(`${base}-dns`);
             continue; // 已外化：域名值走文件，不在此提取
           }
         }
       }
       // inline / direct / 文件缺失降级：取所有 domain/domainSuffix/domainKeyword 条件的值并集
+      const domains: string[] = [];
+      const suffixes: string[] = [];
+      const keywords: string[] = [];
       for (const cond of ruleConditions(rule)) {
         const vals = (cond.values || []).map((v) => v.trim()).filter(Boolean);
         if (vals.length === 0) continue;
         if (cond.type === 'domain') {
-          bucket.domains.push(...vals);
+          domains.push(...vals);
         } else if (cond.type === 'domainSuffix') {
-          bucket.suffixes.push(...vals.map((d) => (d.startsWith('*.') ? d.slice(2) : d)));
+          suffixes.push(...vals.map((d) => (d.startsWith('*.') ? d.slice(2) : d)));
         } else if (cond.type === 'domainKeyword') {
-          bucket.keywords.push(...vals);
+          keywords.push(...vals);
         }
       }
+      if (!domains.length && !suffixes.length && !keywords.length) continue;
+      const bucket = isProxy ? proxyBucket(ensureCustomRuleProxyDnsServer(rule)) : viaDirect;
+      bucket.domains.push(...domains);
+      bucket.suffixes.push(...suffixes);
+      bucket.keywords.push(...keywords);
     }
 
+    const bypassMatcher = (b: BypassBucket): Record<string, unknown> | null => {
+      if (!b.domains.length && !b.suffixes.length && !b.keywords.length) return null;
+      const matcher: Record<string, unknown> = {};
+      if (b.domains.length) matcher.domain = b.domains;
+      if (b.suffixes.length) matcher.domain_suffix = b.suffixes.flatMap(withDotPrefix);
+      if (b.keywords.length) matcher.domain_keyword = b.keywords;
+      return matcher;
+    };
     // 桶空则一条都不出 —— 保证「没有该去向的 bypass 规则」时产物逐字节不变。
-    const pushBypassBucket = (b: ReturnType<typeof mkBucket>, server: string): void => {
-      if (b.domains.length || b.suffixes.length || b.keywords.length) {
-        const bypassRule: Record<string, unknown> = { server };
-        if (b.domains.length) bypassRule.domain = b.domains;
-        if (b.suffixes.length) {
-          bypassRule.domain_suffix = b.suffixes.flatMap(withDotPrefix);
-        }
-        if (b.keywords.length) bypassRule.domain_keyword = b.keywords;
-        dnsRules.push(bypassRule as unknown as SingBoxDnsRule);
+    const pushProxyBucket = (b: BypassBucket, server: string): void => {
+      const matcher = bypassMatcher(b);
+      if (matcher) {
+        dnsRules.push({ ...matcher, server } as unknown as SingBoxDnsRule);
       }
       // 外化规则的域名匹配走 rule_set 引用（与上面 inline 合并规则相邻，OR 语义等价）
       if (b.dnsTags.length) {
         dnsRules.push({ rule_set: b.dnsTags, server } as unknown as SingBoxDnsRule);
       }
     };
+    const pushDirectBucket = (b: BypassBucket): void => {
+      const matcher = bypassMatcher(b);
+      if (matcher) {
+        // 直连去向沿用 dns-lan 条件采纳三元组（split-horizon 修复，见 directExitDnsRules 注释）。
+        dnsRules.push(...directExitDnsRules(matcher, false));
+      }
+      if (b.dnsTags.length) {
+        dnsRules.push(...directExitDnsRules({ rule_set: b.dnsTags }, false));
+      }
+    };
     // 同一域名被两向同时 bypass 时代理桶先命中（DNS 规则首命中即停）：宁可拿到境外可用的解析结果。
-    pushBypassBucket(viaProxy, 'dns-remote');
-    pushBypassBucket(viaDirect, 'dns-bootstrap');
+    for (const [server, bucket] of proxyBuckets) pushProxyBucket(bucket, server);
+    pushDirectBucket(viaDirect);
   }
 
   // #347 出口影子规则：为「去向=直连」的用户自定义规则 / 应用分流补回境内解析器。
@@ -688,9 +783,8 @@ export function buildDnsConfig(
   //     匹配），解析器按规则去向分桶（direct→境内、proxy→随规则 selector），与 #347 出口影子规则同语义。
   //   · 非 FakeIP 路径（系统代理等）无 catch-all，维持原位全量发射：客户端拿按去向解析的真实 IP 正是正确语义。
   // 顺序不变量：用户规则在 route 侧是终止规则且排在 geo 之前，DNS 侧首命中即停，投影必须先于出口影子/geo 二分。
-  const hasUserRuleDnsProjection = dnsCustomRules.some(
-    (rule) => rule.applications?.length || rule.type === 'processPathRegex'
-  );
+  // 只要存在启用的自定义规则就投影（不依赖 app/process 规则是否存在）；企业目标的 proxy 规则走节点专属解析器。
+  const hasEnabledCustomRules = dnsCustomRules.some((rule) => rule.enabled);
   // 已被投影完整发射的规则 id：direct 规则经投影后，#347 出口影子规则对其是逐字段重复
   // （同 matcher + 同 server = getDomesticResolverTag），再发一条恒为死规则 → 影子收集时跳过。
   // 混合条件（含 port 等非域名条件）的规则投影会整体跳过，影子照旧收集其域名部分，不受影响。
@@ -724,7 +818,7 @@ export function buildDnsConfig(
         matchers.length === 1
           ? matchers[0]!
           : { type: 'logical', mode: rule.combineMode ?? 'or', rules: matchers };
-      if (part === 'block') {
+      if (rule.action === 'block') {
         dnsRules.push({ ...matcher, action: 'reject' } as unknown as SingBoxDnsRule);
         continue;
       }
@@ -735,10 +829,7 @@ export function buildDnsConfig(
         projectedRuleIds.add(rule.id);
         continue;
       }
-      const server = `dns-rule-${rule.id}`;
-      if (rule.action === 'proxy' && !dnsServers.some((item) => item.tag === server)) {
-        dnsServers.push(buildUserDns(server, foreign, `rule-sel-${rule.id}`));
-      }
+      const server = ensureCustomRuleProxyDnsServer(rule);
       dnsRules.push({
         ...matcher,
         ...(withQueryType ? { query_type: ['A', 'AAAA'] } : {}),
@@ -747,74 +838,8 @@ export function buildDnsConfig(
       projectedRuleIds.add(rule.id);
     }
   };
-  if (hasUserRuleDnsProjection) {
+  if (hasEnabledCustomRules) {
     emitCustomRuleDnsRules(enableFakeIp ? 'block' : 'all', false);
-  }
-
-  // DNS follows the same installed-application policy, even when resolve-ahead is disabled.
-  // A fixed app node also resolves through its own selector, never through the unrelated global exit.
-  for (const rule of effectiveAppRules(config)) {
-    if (!rule.enabled) continue;
-    const preset = getAppPreset(rule.appId, config.customAppPresets);
-    if (!preset) continue;
-    const matchers = applicationProcessMatchers({
-      processPaths: preset.processPaths,
-      processPathRegex: preset.processPathRegex,
-    });
-    if (!matchers.length) continue;
-    if (rule.action === 'direct') {
-      // 直连去向：同用户域名规则，走 dns-lan 条件采纳三元组（split-horizon 修复，见 directExitDnsRules 注释）。
-      for (const matcher of matchers) {
-        dnsRules.push(...directExitDnsRules(matcher as Record<string, unknown>, false));
-      }
-      continue;
-    }
-    const server = `dns-app-${rule.appId}`;
-    if (rule.action === 'proxy' && !dnsServers.some((s) => s.tag === server)) {
-      dnsServers.push(
-        enterpriseResolver(server, rule.targetServerId ?? config.selectedServerId) ??
-          buildUserDns(server, foreign, `rule-sel-app-${rule.appId}`)
-      );
-    }
-    for (const matcher of matchers) {
-      dnsRules.push({
-        ...matcher,
-        ...(rule.action === 'block' ? { action: 'reject' } : { server }),
-      });
-    }
-  }
-
-  // Enterprise resource names must resolve through the same authenticated adapter, including
-  // gateway static resource maps. These runtime-only loopback resolvers never leak internal names
-  // to public DNS. Mirror simple explicit domain overrides before generated resource rules.
-  if (proxyMode === 'smart') {
-    const resolvers = new Map<string, string>();
-    for (const node of config.servers) {
-      const port = node.enterpriseSettings?.dnsPort;
-      if (!port || !Number.isInteger(port) || port < 1 || port > 65535) continue;
-      const tag = `dns-enterprise-${node.id}`;
-      dnsServers.push({ tag, type: 'udp', server: '127.0.0.1', server_port: port });
-      resolvers.set(node.id, tag);
-    }
-    if (resolvers.size)
-      for (const rule of effectiveCustomRules(config)) {
-        if (!rule.enabled || (rule.conditions?.length ?? 0) > 1) continue;
-        const key =
-          rule.type === 'domain'
-            ? 'domain'
-            : rule.type === 'domainSuffix'
-              ? 'domain_suffix'
-              : undefined;
-        if (!key || !rule.values.length) continue;
-        const resolver =
-          rule.action === 'direct'
-            ? 'dns-domestic'
-            : (resolvers.get(rule.targetServerId ?? config.selectedServerId ?? '') ?? 'dns-remote');
-        dnsRules.push({
-          [key]: rule.values,
-          ...(rule.action === 'block' ? { action: 'reject' } : { server: resolver }),
-        } as SingBoxDnsRule);
-      }
   }
 
   // 智能分流/全局代理模式下的 DNS 规则
@@ -844,7 +869,7 @@ export function buildDnsConfig(
       // 拿假 IP（域名上下文保留，route 侧按域名命中用户规则，SSH 等无 SNI 协议也生效）；内核 dial-time lookup
       // （allowFakeIP=false）跳过 fakeip 继续匹配到这里，按规则去向拿真实 IP。先于出口影子规则/geo 二分
       // （用户去向优先）。query_type A/AAAA 防止 HTTPS(TYPE65) 等非地址查询被拐去真实解析、与 A 记录的假 IP 不一致。
-      if (hasUserRuleDnsProjection) emitCustomRuleDnsRules('routed', true);
+      if (hasEnabledCustomRules) emitCustomRuleDnsRules('routed', true);
       // 位置：fakeip catch-all 之后（app 侧查询命中 fakeip 即停、走不到这里）、S0/S1 之前（用户去向优先于 geo 二分）。
       if (resolveAhead) pushDirectExitShadowRules();
       pushAutomaticCountryDns();

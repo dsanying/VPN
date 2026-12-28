@@ -39,7 +39,8 @@ function geoipRuleSetUrl(code: string): string {
 }
 
 export class RoutingDataService {
-  private running = false;
+  /** 刷新串行化：备份初始化/周期维护/手动入口并发时排队执行，不再丢弃后来调用或漏发 prepared 状态。 */
+  private refreshChain: Promise<void> = Promise.resolve();
   private failures = new Set<string>();
   private prepared = new Map<string, Buffer>();
   private retiredFilesRemoved = false;
@@ -135,8 +136,12 @@ export class RoutingDataService {
 
   /** Prepare and refresh only the active country and LAN data. */
   async refreshRequired(force = false): Promise<void> {
-    if (this.running) return;
-    this.running = true;
+    const run = this.refreshChain.then(() => this.refreshRequiredInner(force));
+    this.refreshChain = run.catch(() => {});
+    return run;
+  }
+
+  private async refreshRequiredInner(force: boolean): Promise<void> {
     if (force) this.failures.clear();
     try {
       const stored = await this.deps.configManager.loadConfig();
@@ -205,8 +210,6 @@ export class RoutingDataService {
     } catch (error) {
       this.deps.log('warn', 'Routing data maintenance failed');
       if (force) throw error;
-    } finally {
-      this.running = false;
     }
   }
 

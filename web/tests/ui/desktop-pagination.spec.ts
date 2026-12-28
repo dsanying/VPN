@@ -2,11 +2,10 @@ import { expect, test } from './console-guard';
 import { installDesktopMock } from './desktop-mock';
 
 for (const route of ['rules', 'apps', 'connections']) {
-  test(`客户端 ${route || 'home'} 默认十条、分页候选及完整记录访问`, async ({ page }) => {
+  test(`客户端 ${route} 默认十条、分页候选及完整记录访问`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('shadowvpn-lang', 'zh-CN'));
     const mock = await installDesktopMock(page, { running: true, fixtures: {
       logs: Array.from({ length: 21 }, (_, index) => ({ timestamp: 1791374400000 + index, level: 'info', source: 'Example', message: `Log ${index}` })),
-      resources: Array.from({ length: 21 }, (_, index) => ({ id: `resource-${index}`, name: `Resource ${index}`, category: 'geoip', sourceUrl: 'https://example.com/rules.srs', fileName: `resource-${index}.srs`, format: 'binary', size: 1, downloadedAt: '', fileExists: true, referencedBy: 0 })),
     } });
     await page.goto('/#/');
     await expect(page.getByRole('heading', { level: 1, name: '节点', exact: true })).toBeVisible();
@@ -20,7 +19,7 @@ for (const route of ['rules', 'apps', 'connections']) {
       harness.emit('event:configChanged', { newValue: config });
     },route);
     if (route) {
-      const names: Record<string, string> = { logs: '日志', nodes: '节点', rules: '规则', apps: '规则', resources: '规则资源', connections: '连接' };
+      const names: Record<string, string> = { logs: '日志', nodes: '节点', rules: '规则', apps: '规则', connections: '连接' };
       await page.getByRole('link', { name: names[route], exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: names[route], exact: true })).toBeVisible();
     }

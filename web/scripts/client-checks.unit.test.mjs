@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {checks,runChecks,selectChecks,verifyManifest} from './client-checks.mjs';
-test('manifest must include every executable check and the updater UI source',()=>{
+test('manifest must include every executable check',()=>{
  const manifest={schemaVersion:2,checks:checks.map(check=>({...check,command:['node',...check.command],cwd:'web'}))};
  verifyManifest(manifest);
- assert.ok(checks.find(check=>check.id==='client-ui').command.includes('update-popup'));
+ assert.ok(!checks.find(check=>check.id==='client-ui').command.includes('update-popup'));
  assert.throws(()=>verifyManifest({...manifest,checks:manifest.checks.slice(1)}),/differs/);
 });
 test('default gate covers static, build and actual browser contracts; partial mode remains explicit',()=>{

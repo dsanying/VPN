@@ -311,7 +311,9 @@ export interface DiagnosticReportInput {
     helperStatus?: string;
     systemProxy?: string; // 实际生效的系统代理（脱敏无关，IP:port）
     effectiveDns?: string; // 生效系统解析器
-    nodeDomainResolver?: string; // #57 节点域名解析档位
+    nodeResolverMode?: 'race' | 'single'; // 当前节点域名解析模式：race=多上游并发 / single=单上游
+    nodeResolverPool?: string[]; // race 模式生效上游池
+    nodeResolverSingle?: string; // single 模式生效上游 id
     logLevel: string;
     captureActive: boolean;
     cronetLibStatus?: string; // libcronet 可用性：available / copy-failed（损坏/拷贝失败）/ no-lib（无内置库）
@@ -508,8 +510,13 @@ export function buildDiagnosticReport(input: DiagnosticReportInput): string {
     lines.push(diagnosticText(14, [runtime.systemProxy], input.language ?? 'zh-CN'));
   if (runtime.effectiveDns)
     lines.push(diagnosticText(15, [runtime.effectiveDns], input.language ?? 'zh-CN'));
-  if (runtime.nodeDomainResolver)
-    lines.push(diagnosticText(16, [runtime.nodeDomainResolver], input.language ?? 'zh-CN'));
+  if (runtime.nodeResolverMode) {
+    const resolver =
+      runtime.nodeResolverMode === 'single'
+        ? `single:${runtime.nodeResolverSingle ?? 'ali'}`
+        : `race:${(runtime.nodeResolverPool ?? []).join(',')}`;
+    lines.push(diagnosticText(16, [resolver], input.language ?? 'zh-CN'));
+  }
   lines.push(diagnosticText(17, [runtime.logLevel], input.language ?? 'zh-CN'));
   lines.push(diagnosticText(18, [runtime.captureActive ? '是' : '否'], input.language ?? 'zh-CN'));
   if (runtime.cronetLibStatus)

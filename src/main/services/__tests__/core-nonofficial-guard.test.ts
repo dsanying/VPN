@@ -2,12 +2,11 @@
  * 非官方（第三方 fork）内核 → 禁在线/自动更新 闸门单测。
  * 检测口径纯函数在 shared/__tests__/core-build.test.ts；本测验 CoreUpdateService 三处闸：
  *  - checkUpdate：fork → {hasUpdate:false,+禁用提示}，**不打网络**（fetchReleases 不被调用）。
- *  - updateCore：fork → throw（拒绝在线更新）。
  *  - tryApplyStaged：fork → 作废暂存官方核 + 'discarded'（不覆盖用户 fork）；fork+无 staged → 'noop'。
  *  - official → 不被 fork 闸拦（放行到 fetchReleases）。
  * 「换核检测」无需运行内核：注入假 proxyManager（仅给 getCoreVersionLine 返回不同版本行）即可直接测
- *  「官方→会话内换 fork」全链路（getCoreVersionLine→classifyCoreBuild→守卫），并验 updateCore/tryApplyStaged
- *  force 刷新（自包含、不吃陈旧缓存）。自动调度经 runAutoUpdateCycle→checkUpdate 同被 checkUpdate 闸覆盖。
+ *  「官方→会话内换 fork」全链路（getCoreVersionLine→classifyCoreBuild→守卫）。
+ *  自动调度经 runAutoUpdateCycle→checkUpdate 同被 checkUpdate 闸覆盖。
  */
 
 import * as os from 'os';
@@ -75,12 +74,6 @@ describe('非官方内核更新闸门（给定 verdict）', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('fork → updateCore 抛错（拒绝在线更新）', async () => {
-    const svc = mkSvc();
-    jest.spyOn(svc, 'getCoreBuild').mockResolvedValue('fork');
-    await expect(svc.updateCore('https://example.com/x.tar.gz')).rejects.toThrow(/第三方|非官方/);
-  });
-
   it('fork + 有 staged → tryApplyStaged 作废暂存官方核并返回 discarded', async () => {
     const svc = mkSvc();
     jest.spyOn(svc, 'getCoreBuild').mockResolvedValue('fork');
@@ -135,11 +128,6 @@ describe('换核检测全链路（注入版本行，无需运行内核）', () =
     const r = await svc.checkUpdate();
     expect(r.hasUpdate).toBe(false);
     expect(r.error).toMatch(/第三方|非官方/);
-
-    // updateCore 守卫 force 刷新版本行（自包含，不依赖调用方先刷新）
-    const lineSpy = jest.spyOn(pm, 'getCoreVersionLine');
-    await expect(svc.updateCore('https://x/y.tar.gz')).rejects.toThrow(/第三方|非官方/);
-    expect(lineSpy).toHaveBeenCalledWith(true);
   });
 
   it('官方 dev 构建（base-短commit hex）不误判为 fork', async () => {

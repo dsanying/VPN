@@ -8,7 +8,7 @@ export interface StagedCoreInfo {
   dir: string; // userData/core-staged，含解压后的 sing-box + 配套文件
   stagedAt: string; // ISO
   /** staged 主二进制 sing-box 的 sha256（stageCore 对暂存后的二进制重算；下载链路已校验压缩包官方摘要）。
-   *  落位前与 helper install-core 复验同一对象；旧 state 无此字段 → applyStagedNow 判「无凭证 staged」拒装
+   *  落位前与 helper install-core 复验同一对象；旧 state 无此字段 → tryApplyStaged 判「无凭证 staged」拒装
    *  （防 state 被篡改指向任意目录）。 */
   coreSha256?: string;
 }

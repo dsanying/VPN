@@ -16,9 +16,8 @@ export default defineConfig((): UserConfig => ({
     rolldownOptions: {
       input: isUITestBuild ? {
         app: path.resolve(import.meta.dirname, "index.html"),
-        "update-popup": path.resolve(import.meta.dirname, "update-popup.html"),
         "tests/ui/client-contract-fixture": path.resolve(import.meta.dirname, "tests/ui/client-contract-fixture.html"),
-      } : {app:path.resolve(import.meta.dirname,"index.html"),"update-popup":path.resolve(import.meta.dirname,"update-popup.html")},
+      } : {app:path.resolve(import.meta.dirname,"index.html")},
       output: {
         minify: { compress: { dropConsole: !isUITestBuild, dropDebugger: true } },
       },
