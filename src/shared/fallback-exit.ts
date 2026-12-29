@@ -8,6 +8,7 @@
 import type { ServerConfig } from './types';
 import { isServerComplete } from './server-completeness';
 import { meshNodeCarriesFullTunnel } from './endpoint-routes';
+import { isSubscriptionNotice } from './subscription-notice';
 import { rankExitCandidates, type ExitRankingContext } from './exit-selection';
 
 /**
@@ -15,7 +16,12 @@ import { rankExitCandidates, type ExitRankingContext } from './exit-selection';
  * （meshNodeCarriesFullTunnel：非组网节点恒真；WG allowInternet / TS exitNode 才真）。
  */
 export function isViableFallbackExit(server: ServerConfig): boolean {
-  return isServerComplete(server) && meshNodeCarriesFullTunnel(server);
+  // 机场把「剩余流量/到期时间」等账户通知伪装成节点；它们不是真实出口，不能进入任何兜底候选。
+  return (
+    !isSubscriptionNotice(server.name) &&
+    isServerComplete(server) &&
+    meshNodeCarriesFullTunnel(server)
+  );
 }
 
 /**

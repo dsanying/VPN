@@ -19,7 +19,10 @@ export default defineConfig((): UserConfig => ({
         "tests/ui/client-contract-fixture": path.resolve(import.meta.dirname, "tests/ui/client-contract-fixture.html"),
       } : {app:path.resolve(import.meta.dirname,"index.html")},
       output: {
-        minify: { compress: { dropConsole: !isUITestBuild, dropDebugger: true } },
+        // Renderer error reporting goes through console.error -> Electron console-message -> app.log.
+        // Dropping console.* in production made renderer crashes (e.g. a bad selected node) a silent
+        // black screen with only RENDERER_READY in the log, so keep console calls in release builds.
+        minify: { compress: { dropConsole: false, dropDebugger: true } },
       },
     },
     chunkSizeWarningLimit: 3000,

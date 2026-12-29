@@ -23,8 +23,7 @@ import {
 import { isDirectSelection } from '@shared/direct-selection';
 import { rankExitCandidates } from '@shared/exit-selection';
 import { nodeRegionCode } from '@shared/node-identity';
-import { isServerComplete } from '@shared/server-completeness';
-import { meshNodeCarriesFullTunnel } from '@shared/endpoint-routes';
+import { isViableFallbackExit } from '@shared/fallback-exit';
 import {
   SERVICE_IDS,
   type UnlockResult,
@@ -104,13 +103,7 @@ function fallbackExitCandidateIds(
 ): string[] {
   const added = new Set(pendingAdded);
   return servers
-    .filter(
-      (s) =>
-        !excludeIds.has(s.id) &&
-        !added.has(s.id) &&
-        isServerComplete(s) &&
-        meshNodeCarriesFullTunnel(s)
-    )
+    .filter((s) => !excludeIds.has(s.id) && !added.has(s.id) && isViableFallbackExit(s))
     .map((s) => s.id);
 }
 

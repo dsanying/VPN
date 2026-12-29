@@ -20,7 +20,9 @@ import {
   protocolRequirementError,
 } from './server-completeness';
 import { isAccountBasedProtocol } from './endpoint-routes';
-import { isDirectSelection } from './direct-selection';
+import { isDirectSelection, DIRECT_SERVER_ID } from './direct-selection';
+import { isSubscriptionNotice } from './subscription-notice';
+import { pickViableFallbackExit } from './fallback-exit';
 import { TUN_STACK_VALUES, TUN_MTU_MIN, TUN_MTU_MAX } from './tun-defaults';
 import { dedupe } from './collections';
 import { normalizeTunExcludeCidr } from './tun-route-exclude';
@@ -329,6 +331,16 @@ export function validateUserConfig(
         '[ConfigManager] selectedServerId 指向已不存在的节点（坏节点已剔除 / Tailscale 去重），归零为未选节点'
       );
       config.selectedServerId = null;
+    } else {
+      const selected = config.servers.find((s) => s.id === config.selectedServerId);
+      if (selected && isSubscriptionNotice(selected.name)) {
+        const repaired = pickViableFallbackExit(config.servers) ?? DIRECT_SERVER_ID;
+        log(
+          'warn',
+          `[ConfigManager] selectedServerId 指向订阅通知伪节点（${selected.name}），已重选为 ${repaired}`
+        );
+        config.selectedServerId = repaired;
+      }
     }
   }
 

@@ -46,6 +46,8 @@ export function nodeGroupName(
   nodeGroups?: NodeGroupConfig[]
 ): string {
   const group = groupServersBySubscription([node], subscriptions, { nodeGroups })[0];
+  // Subscription notice pseudo-nodes are filtered out of every group; they have no group prefix.
+  if (!group) return '';
   return group.isManual ? labels.manual : group.isMesh ? labels.mesh : group.name;
 }
 /** Routing labels may contain IDs or names. Ambiguous names must not borrow another node's region. */

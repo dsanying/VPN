@@ -1,5 +1,6 @@
 import { commitSubscriptionResult } from '../subscription-commit';
 import { createDefaultConfig } from '../config-defaults';
+import { DIRECT_SERVER_ID } from '../direct-selection';
 import type { ServerConfig, UserConfig } from '../types';
 const source = { id: 'group', url: 'https://example.com/subscription' };
 const node = (id: string, providerName?: string): ServerConfig => ({
@@ -66,6 +67,13 @@ describe('shared subscription commit semantics', () => {
     expect(config.selectedServerId).toBe('new');
     expect(result.result.deletedServers).toBe(1);
     expect(result.restartRequired).toBe(false);
+  });
+  it('never reselects a subscription notice pseudo-node as the fallback exit', () => {
+    const config = fixture();
+    const notice = { ...node('notice'), name: '剩余流量：20 GB' };
+    config.servers = [node('old'), notice];
+    commitSubscriptionResult(config, source, { servers: [notice] }, 'now');
+    expect(config.selectedServerId).toBe(DIRECT_SERVER_ID);
   });
   it('prefers same-subscription candidates over unrelated manual nodes when reselecting', () => {
     const config = fixture();

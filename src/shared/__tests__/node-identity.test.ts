@@ -43,6 +43,7 @@ it('resolves duplicate names by node membership and follows orphan and mesh grou
   expect(nodeGroupName(b, subscriptions, labels)).toBe('订阅二');
   expect(nodeGroupName(a, [], labels)).toBe('自建节点');
   expect(nodeGroupName({ ...a, protocol: 'wireguard' }, [], labels)).toBe('组网');
+  expect(nodeGroupName({ ...a, name: '剩余流量：10 GB' }, subscriptions, labels)).toBe('');
   expect(nodeDisplayIdentity(a.name, 'JP', nodeGroupName(a, subscriptions, labels))).toEqual({
     name: '同名',
     region: '🇯🇵',
