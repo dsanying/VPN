@@ -15,3 +15,5 @@ overrides:
 
 patchedDependencies:
   '@melloware/react-logviewer@6.6.0': patches/@melloware__react-logviewer@6.6.0.patch
+  '@rc-component/picker@1.17.0': patches/@rc-component__picker@1.17.0.patch
+  '@rc-component/util@1.14.1': patches/@rc-component__util@1.14.1.patch

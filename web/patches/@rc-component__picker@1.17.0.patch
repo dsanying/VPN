@@ -1,0 +1,110 @@
+diff --git a/es/PickerTrigger/index.mjs b/es/PickerTrigger/index.mjs
+index 2a664ab227b32d6eb53ebfba8854da21324e0dc0..6557efa28b7bbc843bc36d479abe5caeba8e8370 100644
+--- a/es/PickerTrigger/index.mjs
++++ b/es/PickerTrigger/index.mjs
+@@ -13,34 +13,42 @@ import PickerContext from "../PickerInput/context.mjs";
+ var BUILT_IN_PLACEMENTS = {
+   bottomLeft: {
+     points: ["tl", "bl"],
+-    offset: [0, 4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 1,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   bottomRight: {
+     points: ["tr", "br"],
+-    offset: [0, 4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 1,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   topLeft: {
+     points: ["bl", "tl"],
+-    offset: [0, -4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 0,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   topRight: {
+     points: ["br", "tr"],
+-    offset: [0, -4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 0,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   }
+ };
+diff --git a/lib/PickerTrigger/index.js b/lib/PickerTrigger/index.js
+index b4f479012dbc7824807b48735ce74436fef4f625..7af4bc5f0d2f0228d69af76f145fe6939ee5a5bc 100644
+--- a/lib/PickerTrigger/index.js
++++ b/lib/PickerTrigger/index.js
+@@ -15,34 +15,42 @@ function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { de
+ const BUILT_IN_PLACEMENTS = {
+   bottomLeft: {
+     points: ['tl', 'bl'],
+-    offset: [0, 4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 1,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   bottomRight: {
+     points: ['tr', 'br'],
+-    offset: [0, 4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 1,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   topLeft: {
+     points: ['bl', 'tl'],
+-    offset: [0, -4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 0,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   },
+   topRight: {
+     points: ['br', 'tr'],
+-    offset: [0, -4],
++    offset: [0, 0],
+     overflow: {
+       adjustX: 0,
+-      adjustY: 1
++      adjustY: 1,
++      shiftX: true,
++      shiftY: true
+     }
+   }
+ };
