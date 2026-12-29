@@ -21,6 +21,10 @@ function harness() {
     saveConfig: jest.fn(async (next) => {
       config = next;
     }),
+    mutateConfig: jest.fn(async (mutation) => {
+      await mutation(config);
+      return config;
+    }),
   };
   const proxy = {
     getStatus: jest.fn(() => ({ running: true })),

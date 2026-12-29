@@ -7,17 +7,17 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const verifiedPackages = {
-  util: { version: "1.13.0", files: {
+  util: { version: "1.14.1", files: {
     "es/Dom/focus.js": "63c438f791345214668fc7ef7721ec4ea6fdb2eb29c807783ccc1de13714db32",
     "lib/Dom/focus.js": "4a064b0d1d4711425691ede255f1342fa0786ebba9903c866d57077b64517e0d"
   } },
-  drawer: { version: "1.4.2", files: {
-    "es/Drawer.js": "e2bebce8a7a90519ad163260ba1c64392133fd117e982c3a91f12ef6689e3211",
-    "lib/Drawer.js": "c394471ab1c64fbdfa236cc023e6486cf21971192efa09333e85d58f1770c12b"
+  drawer: { version: "1.4.4", files: {
+    "es/Drawer.js": "c612a7c896cfd500ea81b573d06cc87ecbcff85d0fbe6ed6b02bcc5c5ad412c0",
+    "lib/Drawer.js": "704f87790544328073354a5675cb441e6d063bcd7b9d0c141beb525807354377"
   } },
-  picker: { version: "1.12.2", files: {
-    "es/PickerTrigger/index.js": "285ff306858c3aec50081898d2504a14c88acb172d9726e2b1a3dc7bacdba664",
-    "lib/PickerTrigger/index.js": "cacdc0548edfaa73ce9cd4e08be3997c5aaca7541ef8731f305d27e31cb450e8"
+  picker: { version: "1.17.0", files: {
+    "es/PickerTrigger/index.mjs": "a1e9e6d6662fc53645156cab0ff73f2a1dfcfadb62923d7caa60e7c7c0c0182d",
+    "lib/PickerTrigger/index.js": "c4ec93101ac9b0bcdbd516ff7c8e2b8be7a35caeed912a29aa97af2c3dfeb03e"
   } }
 };
 

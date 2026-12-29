@@ -199,4 +199,21 @@ describe('probeCache LRU 上限（性能 review M1）', () => {
     expect(r.ok).toBe(true);
     expect(mockExecFile).not.toHaveBeenCalled();
   });
+
+  it('内核二进制身份变化（换核/升级）立即清空旧 probeCache', async () => {
+    mockExecFile.mockReset();
+    mockExecFile.mockImplementation((...args: any[]) => cbOf(args)(null, '', ''));
+    const pm = freshPm();
+    const first = path.join(TMP, 'core-a');
+    const second = path.join(TMP, 'core-b');
+    fsSync.writeFileSync(first, 'a');
+    fsSync.writeFileSync(second, 'bb');
+    pm.singboxPath = first;
+    await pm.probeOutbound(SNELL, false);
+    expect(pm.probeCache.size).toBe(1);
+    pm.singboxPath = second;
+    await pm.probeOutbound(SNELL, false);
+    expect(pm.probeCache.size).toBe(1);
+    expect(mockExecFile).toHaveBeenCalledTimes(2);
+  });
 });

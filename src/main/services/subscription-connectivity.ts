@@ -66,7 +66,8 @@ export async function checkSubscriptionConnectivity(
   await current.setProxy({ mode: 'system' });
   let directFetch: Parameters<typeof safeRedirectFetch>[0]['fetchImpl'] = physicalSubscriptionFetch;
   if (directPort) {
-    const direct = session.fromPartition(`shadowvpn-link-direct-${suffix}-${directPort}`);
+    // Partition 名不含临时端口：每次检测只重新绑定代理，避免换核/重启端口变化持续创建新 Session。
+    const direct = session.fromPartition(`shadowvpn-link-direct-${suffix}`);
     await direct.setProxy({
       proxyRules: `http://127.0.0.1:${directPort}`,
       proxyBypassRules: '<-loopback>',

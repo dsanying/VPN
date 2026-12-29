@@ -31,6 +31,7 @@ import type { IPrivilegedHelper, HelperStartResult } from './IPrivilegedHelper';
 import { resourceManager } from './ResourceManager';
 import { getUserDataPath } from '../utils/paths';
 import { corePinsJson } from '../../shared/core-pins';
+import { sha256File } from '../../shared/file-hash';
 
 /** SCM 服务名。 */
 const SERVICE_NAME = 'ShadowVPNHelper';
@@ -365,7 +366,14 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
         mode: 0o600,
         flag: 'wx',
       });
-      const script = this.buildInstallScript(exe, singboxPath, confDir, token, pinsTmp);
+      const script = this.buildInstallScript(
+        exe,
+        singboxPath,
+        confDir,
+        token,
+        pinsTmp,
+        sha256File(pinsTmp)
+      );
       const result = await this.runElevatedPowerShell(script);
       if (!result.success) {
         return { success: false, error: result.error, status: await this.computeStatus() };
@@ -479,7 +487,8 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
     singboxPath: string,
     confDir: string,
     token: string,
-    pinsSource: string
+    pinsSource: string,
+    pinsSha256: string
   ): string {
     // 外置 helper.exe 到 ProgramData（根因修复）：旧实现把服务 binPath 指向 **app 目录内**的 helper.exe，致
     //   ① app 更新：NSIS 覆盖被「正在运行的服务锁定」的 helper.exe → 占用失败/残留；
@@ -504,6 +513,7 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       `$helperDst = '${this.psq(helperDst)}'`,
       `$pinsSrc = '${this.psq(pinsSource)}'`,
       `$pinsDst = '${this.psq(PINS_FILE)}'`,
+      `$pinsSha256 = '${this.psq(pinsSha256)}'`,
       `$bp = '${this.psq(binPath)}'`,
       'New-Item -ItemType Directory -Force -Path $support | Out-Null',
       // 先锁**目录**ACL（防本地提权 + 闭 token TOCTOU）：ProgramData 默认 ACL 经继承给 Users「创建文件」+ 父级
@@ -523,7 +533,8 @@ export class WindowsServiceHelper implements IPrivilegedHelper {
       // ACL——只读对机密性零增益（Users 已被目录挡死），却会令重装时 Set-Content 覆盖被拒（即上面那个真机根因）。
       `Set-Content -Path $tokenFile -Value '${this.psq(token)}' -NoNewline -Encoding ascii`,
       // pins 白名单（SecAudit H1）：install-mihomo 的写入授权锚点，落已锁 ACL 的 $support → 出生即 SYSTEM/Admin 私有。
-      // 装/修时用当前 app manifest 刷新（让新版 app 能带新核 pin）。
+      // 装/修时用当前 app manifest 刷新（让新版 app 能带新核 pin）；复制前复验字节摘要，防暂存文件在 UAC 窗口被替换。
+      "if ((Get-FileHash -Algorithm SHA256 -LiteralPath $pinsSrc).Hash.ToLower() -ne $pinsSha256) { throw 'core-pins integrity mismatch' }",
       'Copy-Item -LiteralPath $pinsSrc -Destination $pinsDst -Force',
       // 幂等重装：停 + 删旧服务（按名）
       `& '${system32('sc.exe')}' stop ${SERVICE_NAME} 2>$null | Out-Null`,

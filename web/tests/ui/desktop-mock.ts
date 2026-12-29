@@ -54,7 +54,13 @@ export async function installDesktopMock(
       proxyModeType: 'tun',
       proxyMode: 'smart',
       logLevel: 'info',
-      language: 'zh-CN',
+      language: (() => {
+        try {
+          return localStorage.getItem('shadowvpn-lang') ?? 'zh-CN';
+        } catch {
+          return 'zh-CN';
+        }
+      })(),
       dnsConfig: {
         domesticDns: 'https://doh.pub/dns-query',
         foreignDns: 'https://dns.google/dns-query',

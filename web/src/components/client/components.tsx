@@ -537,7 +537,9 @@ export function Table<T extends object>({
       changes.disconnect();
       cancelAnimationFrame(scheduled);
     };
-  }, [columns, props.dataSource]);
+    // DOM 变化由 Resize/MutationObserver 捕获；仅列定义变化需要主动重建观察器，
+    // 不应因 dataSource 新数组（实时字节/倒计时刷新）反复全量测宽。
+  }, [columns]);
   const move = async (from: number, to: number) => {
     if (!sortable || moving.current || from === to || to < 0 || to >= rows.length) return;
     moving.current = true;

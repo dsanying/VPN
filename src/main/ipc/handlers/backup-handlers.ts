@@ -175,35 +175,33 @@ export function registerBackupHandlers(
         return { success: false, error: parsed.error };
       }
 
-      const current = await configManager.loadConfig();
-      const { config: merged, skipped } = mergeCategories(
-        current,
-        parsed.config,
-        selectedCategories
-      );
-
-      // 仅当导入了自定义规则才需 sanitize（其余类无进程规则）。
+      let skipped: BackupCategory[] = [];
+      let merged!: Awaited<ReturnType<typeof configManager.loadConfig>>;
       let crossPlatformDisabledRules = 0;
-      if (selectedCategories.includes('customRules')) {
-        crossPlatformDisabledRules = sanitizeCrossPlatformRules(
-          merged,
-          parsed.platform,
-          process.platform
-        );
-        if (crossPlatformDisabledRules > 0) {
-          console.log(
-            `[BackupHandlers] 跨平台导入（${parsed.platform}→${process.platform}）：禁用 ${crossPlatformDisabledRules} 条进程规则（保留供重映射）`
+      // 整个合并/清洗/落盘在 mutateConfig 临界区内，避免用读取时的旧快照覆盖并发写入。
+      const fresh = await configManager.mutateConfig((current) => {
+        const result = mergeCategories(current, parsed.config, selectedCategories);
+        skipped = result.skipped;
+        const next = result.config;
+        // 仅当导入了自定义规则才需 sanitize（其余类无进程规则）。
+        if (selectedCategories.includes('customRules')) {
+          crossPlatformDisabledRules = sanitizeCrossPlatformRules(
+            next,
+            parsed.platform,
+            process.platform
           );
+          if (crossPlatformDisabledRules > 0) {
+            console.log(
+              `[BackupHandlers] 跨平台导入（${parsed.platform}→${process.platform}）：禁用 ${crossPlatformDisabledRules} 条进程规则（保留供重映射）`
+            );
+          }
         }
-      }
-
-      // 通过 ConfigManager 保存（内部 validateConfig 校验）。失效 selectedServerId 已在 mergeCategories
-      // 末尾归零（validateConfig 对失效引用是 throw、非归零，否则整份导入失败）。
-      await configManager.saveConfig(merged);
-
-      // 重新 loadConfig 让迁移（含 FakeIP-TUN 待纠正评估）对导入配置即时生效，再广播 fresh——否则导入的 systemProxy
-      // 冻结态直接广播 merged（flag 未评估）会漏掉 FakeIP-TUN 纠正窗口、被同会话切 TUN 永久消费。
-      const fresh = await configManager.loadConfig();
+        // mergeCategories 已处理失效 selectedServerId；将结果替换进当前 draft，由 ConfigManager 统一校验/迁移/落盘。
+        for (const key of Object.keys(current))
+          delete (current as unknown as Record<string, unknown>)[key];
+        Object.assign(current, next);
+      });
+      merged = fresh;
       ipcEventEmitter.sendToAll('event:configChanged', { newValue: fresh });
       mainEventEmitter.emit(MAIN_EVENTS.CONFIG_CHANGED, fresh);
       const importedGroups = selectedCategories.includes('subscriptions')

@@ -1296,9 +1296,10 @@ rm -f "$STOPFLAG"
       return;
     }
     return new Promise((resolve) => {
-      // 仅匹配真正的 sing-box 运行进程（'sing-box run'）：避免误杀 argv 含 '--singbox <…/sing-box>'
-      // 的常驻 helper daemon（其命令行含 'sing-box' 但不含 'sing-box run'）。
-      const pgrep = spawn('/usr/bin/pgrep', ['-f', 'sing-box run']);
+      // 按本应用核心完整路径 + ' run' 匹配：避免误杀其他客户端的 sing-box run，也排除仅含
+      // '--singbox <…/sing-box>' 参数的常驻 helper daemon（其命令行不含 '<path> run'）。
+      const escaped = this.ctx.singboxPath().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pgrep = spawn('/usr/bin/pgrep', ['-f', `${escaped} run`]);
       let pids = '';
 
       pgrep.stdout.on('data', (data: Buffer) => {

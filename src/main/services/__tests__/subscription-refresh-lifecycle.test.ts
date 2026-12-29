@@ -80,7 +80,7 @@ it('an in-flight response cannot restore a deleted or edited subscription; unrel
   const synchronize = getSubscriptionSynchronizer(manager as never)!;
   for (const change of ['delete', 'url', 'preference'] as const) {
     config = initial();
-    manager.saveConfig.mockClear();
+    manager.mutateConfig.mockClear();
     const pending = synchronize('s1');
     await new Promise((resolve) => setImmediate(resolve));
     if (change === 'delete') config = { ...config, subscriptions: [] };
@@ -89,7 +89,7 @@ it('an in-flight response cannot restore a deleted or edited subscription; unrel
     finish({ notModified: true });
     const result = await pending;
     expect(result.success).toBe(change === 'preference');
-    expect(manager.saveConfig).toHaveBeenCalledTimes(change === 'preference' ? 1 : 0);
+    expect(manager.mutateConfig).toHaveBeenCalledTimes(1);
     if (change === 'preference') expect(config.uiTheme).toBe('dark');
   }
 });
@@ -106,6 +106,11 @@ it('parallel group fetches serialize commits and preserve both refreshed groups'
     saveConfig: async (next: UserConfig) => {
       await new Promise((resolve) => setImmediate(resolve));
       config = next;
+    },
+    mutateConfig: async (mutation: (draft: UserConfig) => void | Promise<void>) => {
+      await mutation(config);
+      await new Promise((resolve) => setImmediate(resolve));
+      return config;
     },
   };
   registerSubscriptionHandlers(
@@ -140,6 +145,10 @@ it('the unified update can prepare a changed group without restarting the active
     saveConfig: async (next: UserConfig) => {
       config = next;
     },
+    mutateConfig: async (mutation: (draft: UserConfig) => void | Promise<void>) => {
+      await mutation(config);
+      return config;
+    },
   };
   const apply = jest.fn();
   registerSubscriptionHandlers(
@@ -160,6 +169,10 @@ describe('subscription reorder persistence', () => {
       loadConfig: async () => config,
       saveConfig: jest.fn(async (next: UserConfig) => {
         config = next;
+      }),
+      mutateConfig: jest.fn(async (mutation: (draft: UserConfig) => void | Promise<void>) => {
+        await mutation(config);
+        return config;
       }),
     };
     registerSubscriptionHandlers(

@@ -12,8 +12,15 @@ export function SubscriptionEditor({ subscription, onClose, save }: { subscripti
   const [form] = Form.useForm();
   const preview = useRef<SourcePreview | undefined>(undefined);
   const ensurePreview = (source: string) => {
-    if (preview.current?.url !== source) preview.current = { url: source, result: api.subscription.preview(source) };
-    return preview.current;
+    if (preview.current?.url !== source) {
+      const entry = { url: source, result: api.subscription.preview(source) };
+      preview.current = entry;
+      // 失败结果不能永久缓存：网络恢复后同 URL 的保存/重试必须重新发起预检。
+      void entry.result.catch(() => {
+        if (preview.current === entry) preview.current = undefined;
+      });
+    }
+    return preview.current!;
   };
   const url = Form.useWatch('url', form);
   const [detection, setDetection] = useState<{ loading: boolean; key?: string; result?: SubscriptionPreviewResult }>({ loading: false });

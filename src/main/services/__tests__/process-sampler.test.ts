@@ -13,6 +13,7 @@ import {
   cpuPercentFromDelta,
   sampleCoreProcess,
   sampleProcessRssMb,
+  parseWindowsProcessSample,
   MemoryTimelineRing,
   serializeMemoryTimelineCsv,
   mapRendererHeapSample,
@@ -91,6 +92,19 @@ describe('cpuPercentFromDelta', () => {
   });
 });
 
+describe('parseWindowsProcessSample', () => {
+  it('Windows 输出解析：bytes + CPU ms；非法字段 → null', () => {
+    expect(parseWindowsProcessSample('268435456 1250\n')).toEqual({
+      rssBytes: 268435456,
+      cpuMs: 1250,
+    });
+    expect(parseWindowsProcessSample('')).toBeNull();
+    expect(parseWindowsProcessSample('0 10')).toBeNull();
+    expect(parseWindowsProcessSample('100 -5')).toBeNull();
+    expect(parseWindowsProcessSample('abc 5')).toBeNull();
+  });
+});
+
 describe('sampleCoreProcess', () => {
   it('Linux：RSS(MB) + 两次差分 CPU%', async () => {
     // t0=500+200=700, t1=505+205=710, Δ=10 节拍/100Hz=0.1s, 墙钟 200ms=0.2s → 50%
@@ -119,8 +133,35 @@ describe('sampleCoreProcess', () => {
     await expect(sampleCoreProcess(1234, io)).resolves.toBeNull();
   });
 
-  it('Windows：本批不采 → null', async () => {
-    await expect(sampleCoreProcess(1234, { platform: 'win32' })).resolves.toBeNull();
+  it('Windows：PowerShell 两次采样 → RSS(MB) + CPU%', async () => {
+    let runCall = 0;
+    let nowCall = 0;
+    const io: Partial<ProcessSamplerIo> = {
+      platform: 'win32',
+      run: () => {
+        runCall++;
+        return Promise.resolve(runCall === 1 ? '268435456 1000' : '268435456 1100');
+      },
+      delay: () => Promise.resolve(),
+      now: () => (nowCall++ === 0 ? 1000 : 1200),
+    };
+    await expect(sampleCoreProcess(1234, io)).resolves.toEqual({
+      pid: 1234,
+      rssMb: 256,
+      cpuPercent: 50,
+    });
+  });
+
+  it('Windows：进程消失或输出非法 → null', async () => {
+    await expect(
+      sampleCoreProcess(1234, {
+        platform: 'win32',
+        run: () => Promise.reject(new Error('Get-Process: Cannot find a process')),
+      })
+    ).resolves.toBeNull();
+    await expect(
+      sampleCoreProcess(1234, { platform: 'win32', run: () => Promise.resolve('bad output') })
+    ).resolves.toBeNull();
   });
 });
 
@@ -146,8 +187,21 @@ describe('sampleProcessRssMb（ring 用单读）', () => {
     };
     expect(await sampleProcessRssMb(1234, io)).toBe(256);
   });
-  it('Windows → null', async () => {
-    expect(await sampleProcessRssMb(1234, { platform: 'win32' })).toBeNull();
+  it('Windows WorkingSet64 → MB', async () => {
+    expect(
+      await sampleProcessRssMb(1234, {
+        platform: 'win32',
+        run: () => Promise.resolve('268435456 1000\n'),
+      })
+    ).toBe(256);
+  });
+  it('Windows 进程消失 → null', async () => {
+    expect(
+      await sampleProcessRssMb(1234, {
+        platform: 'win32',
+        run: () => Promise.reject(new Error('ENOENT')),
+      })
+    ).toBeNull();
   });
 });
 

@@ -18,14 +18,14 @@ function execute(relative, imports, context = {}) {
   runInNewContext(javascript, {exports, require: imports, ...context}, {filename: file.pathname});
   return exports;
 }
-function languageRuntime({preference, browser = 'en-GB', dom = '', denied = false, server = false} = {}) {
+function languageRuntime({preference, browser = 'en-GB', dom = '', denied = false, server = false, electron} = {}) {
   const storage = new Map();
   if (preference !== undefined) storage.set('shadowvpn-lang', preference);
   const document = {documentElement: {lang: dom}};
   const window = {navigator: {languages: [browser], language: browser}, localStorage: {
     getItem: name => { if (denied) throw new Error('storage unavailable'); return storage.get(name) ?? null; },
     setItem: (name, value) => { if (denied) throw new Error('storage unavailable'); storage.set(name, value); },
-  }};
+  }, ...(electron ? {electron} : {})};
   const translation = createInstance();
   const imports = name => {
     if (name === 'i18next') return translation;
@@ -49,6 +49,16 @@ test('language precedence uses stored preference, device language, document meta
     assert.equal(runtime.translation.resolvedLanguage, expected);
     if (!options.server) assert.equal(runtime.document.documentElement.lang, expected);
   }
+});
+
+test('preload language choice is the source of truth and auto follows system languages', () => {
+  const explicit = languageRuntime({ preference: 'en-US', electron: { languageChoice: 'zh-CN', systemLanguages: ['en-US'] } });
+  assert.equal(explicit.translation.resolvedLanguage, 'zh-CN');
+  const auto = languageRuntime({ preference: 'zh-CN', electron: { languageChoice: 'auto', systemLanguages: ['en-GB', 'zh-CN'] } });
+  assert.equal(auto.translation.resolvedLanguage, 'en-US');
+  assert.equal(explicit.implementation.resolveRendererLanguage('zh-CN', ['en-US']), 'zh-CN');
+  assert.equal(explicit.implementation.resolveRendererLanguage('auto', ['zh-HK']), 'zh-CN');
+  assert.equal(explicit.implementation.resolveRendererLanguage('auto', ['ru-RU']), undefined);
 });
 
 test('switching languages updates metadata and persists the same canonical language', async () => {

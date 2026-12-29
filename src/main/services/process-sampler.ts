@@ -4,7 +4,7 @@
  * 三件事，均为「随包观测」的取数/纯逻辑，与业务行为无关：
  *  1) sing-box 核进程 RSS/CPU 采样：核不在 Electron 进程树（getAppMetrics 覆盖不到），#242 的 53% CPU 全靠
  *     reporter 截图偶然带出。Linux 读 /proc/<pid>/status(VmRSS) + /proc/<pid>/stat(utime/stime) 两次差分算 CPU%；
- *     macOS 用 `ps -o rss=,pcpu=`；Windows 本批不做（见 sampleCoreProcess 的 TODO）。
+ *     macOS 用 `ps -o rss=,pcpu=`；Windows 用 PowerShell 读 Get-Process 的 WorkingSet64/TotalProcessorTime。
  *  2) 内存时间线 ring：每 5min 一帧（Electron 全进程 + 核的 RSS），环形上限 288 帧（24h）——斜率比单点更能区分
  *     泄漏/高水位。序列化成紧凑 CSV 供诊断导出。
  *  3) 渲染进程堆内省收集：main 经注入的 introspect 回调向 renderer 取一次堆分层，**带超时兜底**（renderer 卡死
@@ -100,6 +100,29 @@ export interface CoreProcessSample {
   cpuPercent: number;
 }
 
+/** PowerShell 单次输出：`<WorkingSet64 bytes> <TotalProcessorTime ms>`（invariant 整数）。 */
+export function parseWindowsProcessSample(
+  stdout: string
+): { rssBytes: number; cpuMs: number } | null {
+  const [rssPart, cpuPart] = stdout.trim().split(/\s+/);
+  const rssBytes = Number.parseInt(rssPart ?? '', 10);
+  const cpuMs = Number.parseInt(cpuPart ?? '', 10);
+  if (!Number.isFinite(rssBytes) || rssBytes <= 0) return null;
+  if (!Number.isFinite(cpuMs) || cpuMs < 0) return null;
+  return { rssBytes, cpuMs };
+}
+
+async function readWindowsProcessSample(
+  h: ProcessSamplerIo,
+  pid: number
+): Promise<{ rssBytes: number; cpuMs: number } | null> {
+  const command =
+    `$ErrorActionPreference='Stop'; $p=Get-Process -Id ${pid}; ` +
+    `[Console]::WriteLine(('{0} {1}' -f $p.WorkingSet64, [int64]$p.TotalProcessorTime.TotalMilliseconds))`;
+  const out = await h.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command]);
+  return parseWindowsProcessSample(out);
+}
+
 /** 单次 RSS（MB）：内存时间线 ring 用（无需 CPU，单读即可）。进程消失/平台不支持 → null，绝不抛。 */
 export async function sampleProcessRssMb(
   pid: number,
@@ -116,7 +139,11 @@ export async function sampleProcessRssMb(
       const kb = Number.parseInt(out.trim(), 10);
       return Number.isFinite(kb) && kb > 0 ? Math.round(kb / 1024) : null;
     }
-    return null; // Windows 本批不做
+    if (h.platform === 'win32') {
+      const sample = await readWindowsProcessSample(h, pid);
+      return sample ? Math.round(sample.rssBytes / 1024 / 1024) : null;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -124,8 +151,8 @@ export async function sampleProcessRssMb(
 
 /**
  * 核进程 RSS + CPU%。Linux：VmRSS(单读) + stat 两次差分算 CPU%；macOS：ps -o rss=,pcpu=（pcpu 已是 %）；
- * Windows 本批不做（TODO：后续可用 typeperf / Get-Process 或原生 API 采 WorkingSet + CPU）。任何异常
- * （进程消失 ENOENT / 命令失败）→ null，绝不抛（best-effort 观测，不阻断诊断导出）。
+ * Windows：PowerShell Get-Process 两次差分算 CPU%。任何异常（进程消失 ENOENT / 命令失败）→ null，
+ * 绝不抛（best-effort 观测，不阻断诊断导出）。
  */
 export async function sampleCoreProcess(
   pid: number,
@@ -164,7 +191,23 @@ export async function sampleCoreProcess(
         cpuPercent: Number.isFinite(pcpu) ? Math.round(pcpu) : 0,
       };
     }
-    return null; // Windows 本批不做（TODO）
+    if (h.platform === 'win32') {
+      const s0 = await readWindowsProcessSample(h, pid);
+      if (!s0) return null;
+      const w0 = h.now();
+      await h.delay(200);
+      const s1 = await readWindowsProcessSample(h, pid);
+      if (!s1) return null;
+      const wallMs = h.now() - w0;
+      const cpuPercent =
+        wallMs > 0 ? Math.max(0, Math.round(((s1.cpuMs - s0.cpuMs) / wallMs) * 100)) : 0;
+      return {
+        pid,
+        rssMb: Math.round(s1.rssBytes / 1024 / 1024),
+        cpuPercent,
+      };
+    }
+    return null;
   } catch {
     return null;
   }

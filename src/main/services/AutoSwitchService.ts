@@ -296,18 +296,24 @@ export class AutoSwitchService extends EventEmitter {
       const bestLatency = measured.results.get(best.id)!;
       this.logManager.addLog('info', `选中最优节点: ${best.name} (${bestLatency}ms)`, 'AutoSwitch');
 
-      // 切换配置（先落盘，保证 UI/重启都用新选中节点）
-      const newConfig = { ...latest, selectedServerId: best.id };
-      await this.configManager.saveConfig(newConfig);
+      // 切换配置（mutateConfig 临界区：仅当选中项仍是我们观测到的 currentId 时才写入，避免覆盖并发编辑）
+      let aborted = false;
+      const newConfig = await this.configManager.mutateConfig((config) => {
+        if (config.selectedServerId !== currentId || config.proxyMode === 'direct') {
+          aborted = true;
+          return;
+        }
+        config.selectedServerId = best.id;
+      });
+      if (aborted) return;
 
       // 优先经 clash_api 热切换（switchMode 内部 canHotSwitch，失败/不适用自动退回重启）
       try {
         await this.proxyManager.switchMode(newConfig);
       } catch (error) {
-        const afterFailure = await this.configManager.loadConfig();
-        if (afterFailure.selectedServerId === best.id) {
-          await this.configManager.saveConfig({ ...afterFailure, selectedServerId: currentId });
-        }
+        await this.configManager.mutateConfig((config) => {
+          if (config.selectedServerId === best.id) config.selectedServerId = currentId;
+        });
         throw error;
       }
 

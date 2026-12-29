@@ -591,7 +591,7 @@ test('网站在顶部，应用点和出口点单独筛选，连线交集筛选�
       .locator('.client-filter-select')
       .filter({ has: page.getByRole('combobox', { name, exact: true }) });
     await filter.hover();
-    await filter.getByRole('button', { name: 'Clear', exact: true }).click();
+    await filter.getByRole('button', { name: /^(?:Clear|清除)$/ }).click();
   }
   await expect(page.getByText('共 16 条数据', { exact: true })).toBeVisible();
   await page.getByRole('searchbox', { name: '连接', exact: true }).fill('unknown.example.com');

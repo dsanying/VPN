@@ -712,16 +712,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   // 1.14 api STATUS 是单一真值（无整表刷新 / 无乐观代际防覆盖：无并发整表覆盖竞态，纯单点写）。
   setTailscaleLoginState: (serverId, loggedIn, opts) => {
     set((s) => {
-      const tailscaleLoginStates = { ...s.tailscaleLoginStates, [serverId]: loggedIn };
-      const patch: Partial<AppState> = { tailscaleLoginStates };
+      const sameLogin = s.tailscaleLoginStates[serverId] === loggedIn;
+      const hasAuthUrl = s.tailscaleAuthUrls[serverId] !== undefined;
+      const hasInitiated = s.tailscaleLoginInitiated[serverId] === true;
+      if (sameLogin && !(loggedIn && (hasAuthUrl || hasInitiated))) return {};
+      const patch: Partial<AppState> = {};
+      if (!sameLogin)
+        patch.tailscaleLoginStates = { ...s.tailscaleLoginStates, [serverId]: loggedIn };
       // 登录成功后旧 AUTH_URL 失效：清掉该 serverId 的缓存 URL，避免点角标开过期登录页（无则原样返回引用）。
-      if (loggedIn && s.tailscaleAuthUrls[serverId] !== undefined) {
+      if (loggedIn && hasAuthUrl) {
         const tailscaleAuthUrls = { ...s.tailscaleAuthUrls };
         delete tailscaleAuthUrls[serverId];
         patch.tailscaleAuthUrls = tailscaleAuthUrls;
       }
       // 登录成功即退出「用户发起登录」态（下次的 always-emit URL 不应再让卡片显「连接中」）。
-      if (loggedIn && s.tailscaleLoginInitiated[serverId]) {
+      if (loggedIn && hasInitiated) {
         const tailscaleLoginInitiated = { ...s.tailscaleLoginInitiated };
         delete tailscaleLoginInitiated[serverId];
         patch.tailscaleLoginInitiated = tailscaleLoginInitiated;

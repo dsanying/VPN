@@ -134,12 +134,13 @@ export class IpcClient {
     const record: ListenerRecord = {
       original: listener as EventListener,
       wrapped: (_event: unknown, data: T) => {
-        this.removeListener(channel, record, false);
+        this.removeListener(channel, record);
         listener(data);
       },
     };
 
-    this.ipcRenderer.once(channel, record.wrapped);
+    // 复用 on 的身份守恒退订闭包；transport.once 不返回 unsubscribe，off() 无法按原引用注销。
+    record.unsubscribe = this.ipcRenderer.on(channel, record.wrapped);
     this.addListener(channel, record);
   }
 

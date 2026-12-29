@@ -42,7 +42,15 @@ jest.mock('child_process', () => {
   let calls = 0;
   return {
     ...actual,
-    exec: (_cmd: string, cb: (e: unknown, r: { stdout: string }) => void) => {
+    exec: (
+      _cmd: string,
+      optsOrCb: unknown,
+      maybeCb?: (e: unknown, r: { stdout: string }) => void
+    ) => {
+      const cb = (typeof optsOrCb === 'function' ? optsOrCb : maybeCb) as (
+        e: unknown,
+        r: { stdout: string }
+      ) => void;
       calls += 1;
       inFlight += 1;
       if (inFlight > maxInFlight) maxInFlight = inFlight;
@@ -110,13 +118,21 @@ describe('spawnCoreVersionFirstLine 串行化（issue #150）', () => {
     // 第一次 exec 抛错（回调 err），其余正常
     let first = true;
     const orig = cp.exec;
-    cp.exec = (cmd: string, cb: (e: unknown, r?: { stdout: string }) => void) => {
+    cp.exec = (
+      cmd: string,
+      optsOrCb: unknown,
+      maybeCb?: (e: unknown, r?: { stdout: string }) => void
+    ) => {
+      const cb = (typeof optsOrCb === 'function' ? optsOrCb : maybeCb) as (
+        e: unknown,
+        r?: { stdout: string }
+      ) => void;
       if (first) {
         first = false;
         setTimeout(() => cb(new Error('boom')), 5);
         return;
       }
-      orig(cmd, cb as any);
+      orig(cmd, optsOrCb, maybeCb);
     };
 
     const failed = await svc.getCoreVersion(true); // 失败 → 回落随包基线（不抛）

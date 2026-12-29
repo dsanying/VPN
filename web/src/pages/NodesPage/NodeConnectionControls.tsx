@@ -14,7 +14,7 @@ import { patchConfig } from '@/store/config-mutations';
 import { api } from '@/ipc';
 import { notifyActionFailed, notifyActionSuccess } from '@/utils/feedback';
 import { isServerComplete } from '@shared/server-completeness';
-import { isDirectSelection } from '@shared/direct-selection';
+import { DIRECT_SERVER_ID, isDirectSelection } from '@shared/direct-selection';
 import { meshNodeCarriesFullTunnel } from '@shared/endpoint-routes';
 export function NodeConnectionControls({ onAdd }: { onAdd: () => void }) {
   const config = useAppStore((s) => s.config);
@@ -77,7 +77,7 @@ export function NodeConnectionControls({ onAdd }: { onAdd: () => void }) {
                     servers={choices}
                     subscriptions={config?.subscriptions}
                     nodeGroups={config?.nodeGroups}
-                    onChange={(id) => void change({ selectedServerId: id ?? null })}
+                    onChange={(id) => void change({ selectedServerId: id ?? DIRECT_SERVER_ID })}
                   />
                   {/* 直连哨兵不是「未选择」：选择器留空，但用标签如实显示当前出口是直连。 */}
                   {isDirectSelection(config?.selectedServerId) ? (

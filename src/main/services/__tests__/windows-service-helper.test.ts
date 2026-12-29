@@ -76,7 +76,8 @@ describe('WindowsServiceHelper', () => {
         sb: string,
         conf: string,
         token: string,
-        pins: string
+        pins: string,
+        pinsSha256: string
       ): string;
       buildUninstallScript(): string;
       psq(s: string): string;
@@ -93,7 +94,8 @@ describe('WindowsServiceHelper', () => {
         'C:\\Program Files\\暗影VPN\\sing-box.exe',
         'C:\\Users\\doveh\\AppData\\Roaming\\暗影VPN',
         'deadbeefdeadbeef',
-        'C:\\Users\\doveh\\AppData\\Local\\Temp\\shadowvpn-core-pins-test.json'
+        'C:\\Users\\doveh\\AppData\\Local\\Temp\\shadowvpn-core-pins-test.json',
+        'a'.repeat(64)
       );
       // New-Service（非 sc create binPath=）：BinaryPathName 单一字符串直达 CreateService，绕开 CommandLineToArgvW 碎裂
       expect(script).toContain('New-Service -Name ShadowVPNHelper -BinaryPathName $bp');

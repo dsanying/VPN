@@ -16,6 +16,7 @@ export function stageHelperInstallation(
   pins: string;
   helperSha256: string;
   coreSha256: string;
+  pinsSha256: string;
   dispose: () => void;
 } {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shadowvpn-helper-install-'));
@@ -43,6 +44,7 @@ export function stageHelperInstallation(
       pins: pinsPath,
       helperSha256: helperFile.digest,
       coreSha256: coreFile.digest,
+      pinsSha256: sha256File(pinsPath),
       dispose,
     };
   } catch (error) {

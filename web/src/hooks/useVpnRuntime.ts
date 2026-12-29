@@ -1,6 +1,6 @@
 import { clientHost } from '@/config/client-host';
 import { useSpeedTestStore } from '@/store/useSpeedTestStore';
-import i18n from '@/i18n';
+import i18n, { applyConfigLanguage, isLanguageSyncActive } from '@/i18n';
 import { notifyActionFailed, notifyActionSuccess, notifyWarning } from '@/utils/feedback';
 import { useThemeStore } from '@/store/useThemeStore';
 import { patchConfig } from '@/store/config-mutations';
@@ -14,6 +14,15 @@ import type { NodeProbeDetails } from '@shared/speed-test';
 import type { UserConfig } from '@shared/types';
 
 const state = () => useAppStore.getState();
+function applyConfigPreferences(config: UserConfig | null | undefined): void {
+  if (!config) return;
+  if (config.language) applyConfigLanguage(config.language);
+  const theme = config.uiTheme;
+  if (theme === 'light' || theme === 'dark' || theme === 'system') {
+    const store = useThemeStore.getState();
+    if (store.preference !== theme) store.setPreference(theme);
+  }
+}
 // Android 自动连接：由前台渲染端发起（后台隔离环境无法弹 VPN 授权框，失败也无法 toast）。
 // 每次应用启动只尝试一次；用户手动断开后不会被再次拉起。
 let mobileAutoConnectAttempted = false;
@@ -130,6 +139,7 @@ function subscribeOperationalFeedback() {
         });
   });
   const languageChanged = (language: string) => {
+    if (isLanguageSyncActive()) return;
     if (state().config && state().config?.language !== language)
       void patchConfig((config) => ({ ...config, language }))
         .then(() => notifyActionSuccess('save'))
@@ -256,6 +266,10 @@ export function useVpnRuntime() {
       ),
       ipcClient.on<string>(IPC_CHANNELS.EVENT_NAVIGATE, (path) => navigateFromEvent(path)),
     ];
+    applyConfigPreferences(state().config);
+    const offConfigPreferences = useAppStore.subscribe((next, previous) => {
+      if (next.config !== previous.config) applyConfigPreferences(next.config);
+    });
     void state().loadConfig();
     void unlockApi
       .get()
@@ -271,6 +285,7 @@ export function useVpnRuntime() {
       .catch(() => {});
     void window.electron?.ipcRenderer.invoke(IPC_CHANNELS.RENDERER_READY).catch(() => {});
     return () => {
+      offConfigPreferences();
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
   }, []);

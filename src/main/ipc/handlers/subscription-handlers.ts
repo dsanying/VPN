@@ -134,15 +134,6 @@ export function registerSubscriptionHandlers(
   );
 
   const syncFlights = new Map<string, Promise<SubscriptionUpdateResult>>();
-  let commitTail = Promise.resolve();
-  const commit = <T>(work: () => Promise<T>): Promise<T> => {
-    const task = commitTail.then(work);
-    commitTail = task.then(
-      () => {},
-      () => {}
-    );
-    return task;
-  };
   const syncSubscription = async (
     subscriptionId: string,
     options?: { prepareOnly?: boolean }
@@ -150,7 +141,7 @@ export function registerSubscriptionHandlers(
     const existing = syncFlights.get(subscriptionId);
     if (existing) return existing;
     const task = (async (): Promise<SubscriptionUpdateResult> => {
-      let config = await configManager.loadConfig();
+      const config = await configManager.loadConfig();
       if (!config.subscriptions) throw new Error('没有订阅配置');
 
       const candidate = config.subscriptions.find((s) => s.id === subscriptionId);
@@ -172,29 +163,24 @@ export function registerSubscriptionHandlers(
           conditional
         );
 
-        return await commit(async () => {
-          const fresh = await configManager.loadConfig();
-          const live = fresh.subscriptions?.find((item) => item.id === subscriptionId);
+        let stale = false;
+        let committed!: ReturnType<typeof commitSubscriptionResult>;
+        const saved = await configManager.mutateConfig(async (draft) => {
+          const live = draft.subscriptions?.find((item) => item.id === subscriptionId);
           if (!live || live.url !== subscription.url) {
-            return {
-              success: false,
-              addedServers: 0,
-              updatedServers: 0,
-              deletedServers: 0,
-              error: 'Subscription changed during synchronization',
-            };
+            stale = true;
+            return;
           }
-          config = fresh;
           subscription = live;
 
-          const prevSelectedId = config.selectedServerId;
+          const prevSelectedId = draft.selectedServerId;
           // 统一出口重选上下文：把已测延迟/地区记录喂给同订阅>同地区>延迟排序；
-          // store 失败降级为无测量兜底（列表序），不阻断订阅提交。
+          // store 失败降级为无测量兜底（列表序），不阻断订阅提交。整个读改写在 mutateConfig 临界区内。
           const records = await getNodeMeasurementStore(configManager)
-            ?.get(config.servers, DEFAULT_SPEED_TEST_URL)
+            ?.get(draft.servers, DEFAULT_SPEED_TEST_URL)
             .catch(() => undefined);
-          const committed = commitSubscriptionResult(
-            config,
+          committed = commitSubscriptionResult(
+            draft,
             subscription,
             result,
             new Date().toISOString(),
@@ -211,10 +197,10 @@ export function registerSubscriptionHandlers(
               ),
             }
           );
-          if (config.selectedServerId !== prevSelectedId) {
+          if (draft.selectedServerId !== prevSelectedId) {
             const nextName =
-              config.servers.find((s) => s.id === config.selectedServerId)?.name ??
-              String(config.selectedServerId);
+              draft.servers.find((s) => s.id === draft.selectedServerId)?.name ??
+              String(draft.selectedServerId);
             logManager?.addLog(
               'warn',
               `订阅 ${subscription.name ?? subscriptionId} 更新下架了选中节点，已自动重选为 ${nextName}` +
@@ -222,27 +208,37 @@ export function registerSubscriptionHandlers(
               'Subscription'
             );
           }
-          await configManager.saveConfig(config);
-          ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
-            newValue: { ...config },
-          });
-          if (committed.restartRequired && !options?.prepareOnly)
-            applyConfigForcingRestart?.(config);
-          return committed.result;
         });
+        if (stale) {
+          return {
+            success: false,
+            addedServers: 0,
+            updatedServers: 0,
+            deletedServers: 0,
+            error: 'Subscription changed during synchronization',
+          };
+        }
+        ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
+          newValue: { ...saved },
+        });
+        if (committed.restartRequired && !options?.prepareOnly) applyConfigForcingRestart?.(saved);
+        return committed.result;
       } catch (error: any) {
         // 失败诊断持久化：节点保留原样（防穿仓），把失败原因+响应体预览写到订阅记录，
         // UI 无需翻 app.log 即可看到原因；成功/304 提交时由 commitSubscriptionResult 清除。
         // 仅在订阅仍存在且 URL 未被并发编辑时写入（防覆盖 rename/delete）。
         try {
-          const fresh = await configManager.loadConfig();
-          const live = fresh.subscriptions?.find((item) => item.id === subscriptionId);
-          if (live && live.url === candidate.url) {
+          let updated = false;
+          const fresh = await configManager.mutateConfig((draft) => {
+            const live = draft.subscriptions?.find((item) => item.id === subscriptionId);
+            if (!live || live.url !== candidate.url) return;
             live.lastSyncError = buildLastSyncError(error, new Date().toISOString());
             // 失败响应若携带用量头（流量用尽/停用时机场仍回 200+用量头）→ 一并回写，
             // UI 用量条即时反映最新余量，不冻结在旧值。
             if (error?.userInfo) live.userInfo = error.userInfo;
-            await configManager.saveConfig(fresh);
+            updated = true;
+          });
+          if (updated) {
             ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
               newValue: { ...fresh },
             });
@@ -304,9 +300,11 @@ export function registerSubscriptionHandlers(
   // GROUP_REORDER 是同一 handler 的别名（channel 名向后兼容）。
   const reorderGroups = async (_event: unknown, args: { orderedIds: string[] }) => {
     // 排序语义唯一实现归 @shared/node-group-operations(便携层共用,禁止两端各写一份漂移)。
-    const config = await configManager.loadConfig();
-    if (!reorderSubscriptionGroups(config, args?.orderedIds)) return;
-    await configManager.saveConfig(config);
+    let changed = false;
+    const config = await configManager.mutateConfig((draft) => {
+      changed = reorderSubscriptionGroups(draft, args?.orderedIds);
+    });
+    if (!changed) return;
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
       newValue: { ...config },
     });
@@ -322,9 +320,10 @@ export function registerSubscriptionHandlers(
   registerIpcHandler<{ name: string }, NodeGroupConfig>(
     IPC_CHANNELS.NODE_GROUP_ADD,
     async (_event, args) => {
-      const config = await configManager.loadConfig();
-      const group = addNodeGroup(config, args?.name);
-      await configManager.saveConfig(config);
+      let group!: NodeGroupConfig;
+      const config = await configManager.mutateConfig((draft) => {
+        group = addNodeGroup(draft, args?.name);
+      });
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
         newValue: { ...config },
       });
@@ -334,18 +333,18 @@ export function registerSubscriptionHandlers(
   registerIpcHandler<{ id: string; name: string }, void>(
     IPC_CHANNELS.NODE_GROUP_RENAME,
     async (_event, args) => {
-      const config = await configManager.loadConfig();
-      renameNodeGroup(config, args?.id, args?.name);
-      await configManager.saveConfig(config);
+      const config = await configManager.mutateConfig((draft) => {
+        renameNodeGroup(draft, args?.id, args?.name);
+      });
       ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
         newValue: { ...config },
       });
     }
   );
   registerIpcHandler<{ id: string }, void>(IPC_CHANNELS.NODE_GROUP_DELETE, async (_event, args) => {
-    const config = await configManager.loadConfig();
-    deleteNodeGroup(config, args?.id);
-    await configManager.saveConfig(config);
+    const config = await configManager.mutateConfig((draft) => {
+      deleteNodeGroup(draft, args?.id);
+    });
     ipcEventEmitter.sendToAll(IPC_CHANNELS.EVENT_CONFIG_CHANGED, {
       newValue: { ...config },
     });

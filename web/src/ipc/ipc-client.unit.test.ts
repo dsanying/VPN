@@ -74,6 +74,13 @@ test('once clears its local tracking after firing and removeAllListeners clears 
   emit('once', 2);
   assert.deepEqual(received, [1]);
   assert.equal(client.getListenerCount('once'), 0);
+  let removable = 0;
+  const removableListener = () => removable++;
+  client.once('removable', removableListener);
+  client.off('removable', removableListener);
+  emit('removable', 1);
+  assert.equal(removable, 0);
+  assert.equal(client.getListenerCount('removable'), 0);
   client.on<string>('multi', () => {});
   client.removeAllListeners();
   assert.deepEqual(client.getRegisteredChannels(), []);

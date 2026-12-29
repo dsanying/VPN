@@ -16,6 +16,10 @@ function setup(config: UserConfig) {
     saveConfig: jest.fn(async (next: UserConfig) => {
       current = next;
     }),
+    mutateConfig: jest.fn(async (mutation: (config: UserConfig) => void | Promise<void>) => {
+      await mutation(current);
+      return current;
+    }),
   };
   registerSubscriptionHandlers(
     { fetchSubscription: async () => ({ notModified: true }) } as never,

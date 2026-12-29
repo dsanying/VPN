@@ -55,6 +55,12 @@ function statusView(
   return { tone: 'neutral', text: statuses.idle };
 }
 
+function blockedReasonText(reason: NonNullable<ReturnType<typeof useAppStore.getState>['unlock']['blockedReason']>, t: (key: string) => string): string {
+  if (reason === 'exit-invalid') return t('vpn.exitUnavailable');
+  if (reason === 'proxy-not-selected') return t('vpn.selectNode');
+  return t('vpn.disconnected');
+}
+
 // 无 props：父页每秒的实时帧重渲染与它无关（数据只来自 unlock store），memo 隔离。
 export const ServiceAvailability = memo(function ServiceAvailability() {
   const { t } = useTranslation();
@@ -80,7 +86,12 @@ export const ServiceAvailability = memo(function ServiceAvailability() {
               useAppStore.getState().beginUnlockCheck();
               const result = await unlockApi.run(true);
               useAppStore.getState().applyUnlockSnapshot(result);
-              if (result.checkedAt) notifyActionSuccess('checkConnectivity');
+              if (result.blockedReason)
+                notifyActionFailed(
+                  'checkConnectivity',
+                  new Error(blockedReasonText(result.blockedReason, t))
+                );
+              else if (result.checkedAt) notifyActionSuccess('checkConnectivity');
               else notifyActionFailed('checkConnectivity', new Error(t('vpn.networkFailure')));
             } catch (e) {
               notifyActionFailed('checkConnectivity', e);
@@ -106,6 +117,11 @@ export const ServiceAvailability = memo(function ServiceAvailability() {
         ) : null}
         {snapshot.checkedAt ? (
           <Typography.Text type="secondary">{formatDateTime(snapshot.checkedAt)}</Typography.Text>
+        ) : null}
+        {snapshot.blockedReason ? (
+          <Typography.Text type="warning">
+            {blockedReasonText(snapshot.blockedReason, t)}
+          </Typography.Text>
         ) : null}
       </Stack>
       {/* 表格感栅格：等宽列、词条左对齐（列首竖直成线），状态值靠右成第二列。 */}

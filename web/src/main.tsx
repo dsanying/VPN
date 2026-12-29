@@ -9,6 +9,7 @@ import { App } from '@/App';
 import { ClientStartup } from '@/components/vpn/ClientStartup';
 import { bootstrapPersistedTheme } from '@/store/useThemeStore';
 import { installOverflowScroll } from '@/components/client';
+import { ipcClient } from '@/ipc/ipc-client';
 
 // React 挂载前应用持久化主题偏好，避免首帧闪白/闪黑。
 bootstrapPersistedTheme();
@@ -54,7 +55,6 @@ async function mountClient() {
     reactRoot.render(<ClientStartup />);
     if (Capacitor.getPlatform() !== 'android') throw new Error('Unsupported native platform');
     const { createMobileRuntime } = await import('./mobile/runtime');
-    const { ipcClient } = await import('./ipc/ipc-client');
     const runtime = await createMobileRuntime();
     ipcClient.installTransport(runtime.transport);
     installClientHost({

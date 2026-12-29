@@ -55,9 +55,6 @@ export class SubscriptionService {
 
   private protocolParser: ProtocolParser;
   private logManager: LogManager;
-  // 固定代理入口会话按端口隔离，避免重启改变正在执行的请求路径。
-  private proxiedSession: Session | null = null;
-  private proxiedSessionPort: number | null = null;
   // 固定路径端口读取器；由宿主注入，代理不可用不伪装为直连成功。
   private requestPortsProvider: (() => { direct: number; proxy: number } | null) | null = null;
 
@@ -72,7 +69,9 @@ export class SubscriptionService {
   }
 
   private async getDirectSession(port: number): Promise<Session> {
-    const routed = session.fromPartition(`shadowvpn-subscription-direct-${port}`);
+    // 固定 partition，不把每次重启变化的临时端口写进 session key（否则旧 Session 永久累积）；
+    // 每次请求前 setProxy 绑定当前入口端口。
+    const routed = session.fromPartition('shadowvpn-subscription-direct');
     await routed.setProxy({
       proxyRules: `http://127.0.0.1:${port}`,
       proxyBypassRules: '<-loopback>',
@@ -80,13 +79,10 @@ export class SubscriptionService {
     return routed;
   }
 
-  /** 固定代理 mixed 入口；每个端口使用独立会话，禁用隐式绕过。 */
+  /** 固定代理 mixed 入口；复用固定会话并每次绑定当前端口，禁用隐式绕过。 */
   private async getProxiedSession(port: number): Promise<Session> {
-    if (this.proxiedSession && this.proxiedSessionPort === port) return this.proxiedSession;
-    const s = session.fromPartition(`shadowvpn-subscription-proxied-${port}`);
+    const s = session.fromPartition('shadowvpn-subscription-proxied');
     await s.setProxy({ proxyRules: `http://127.0.0.1:${port}`, proxyBypassRules: '<-loopback>' });
-    this.proxiedSession = s;
-    this.proxiedSessionPort = port;
     return s;
   }
 

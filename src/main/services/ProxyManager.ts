@@ -3455,7 +3455,11 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   /** 实际 spawn `sing-box version`（不含串行排队）；仅供 spawnCoreVersionFirstLine 经 versionProbeChain 调用。 */
   private async doSpawnCoreVersionFirstLine(): Promise<string> {
     const execAsync = require('util').promisify(require('child_process').exec);
-    const { stdout } = await execAsync(`"${this.singboxPath}" version`);
+    // 损坏二进制/网络盘/AV 钩子可能挂死；带上限，超时走调用方既有的随包版本兜底。
+    const { stdout } = await execAsync(`"${this.singboxPath}" version`, {
+      timeout: 5000,
+      windowsHide: true,
+    });
     return String(stdout).split('\n')[0]?.trim() || '';
   }
 
@@ -4044,9 +4048,10 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
   // 节点反复编辑(新 sha1)产生新 key，旧 key 永不清除 → 慢速泄漏。2048 覆盖真实长会话工作集
   // （大订阅 300-500 节点 + 多次换核/编辑累积，实测 ~1130 key），单条结果对象仅 ~150 字节（2048 条 ~300KB），
   // 内存代价可忽略，换取高命中率——未命中意味着重新 spawn sing-box check 子进程（50-300ms，批量 probe 可感）。
-  // 上限本质是"防极端泄漏的安全网"，长期更优解是随核切换主动清理旧 binId 的 key（后续优化）。
-  // 超限按插入序驱逐最旧（近似 LRU，与 StatsService.connMap 同模式）。
+  // 超限按插入序驱逐最旧（近似 LRU，与 StatsService.connMap 同模式）；核身份变化时立即清空旧键。
   private static readonly MAX_PROBE_CACHE = 2048;
+  /** 上次 probe 使用的内核身份（版本 + 二进制 size/mtime），变化即丢弃旧内核的缓存结果。 */
+  private probeCacheIdentity: string | null = null;
 
   /**
    * 用当前内核 probe 一个 outbound/endpoint 是否被支持（自定义协议门控的单一真值 = 内核本身）：
@@ -4075,8 +4080,13 @@ export class ProxyManager extends EventEmitter implements IProxyManager {
     } catch {
       /* 核缺失：用 version 兜底键 */
     }
+    const identity = `${version}|${binId}`;
+    if (this.probeCacheIdentity !== identity) {
+      this.probeCache.clear();
+      this.probeCacheIdentity = identity;
+    }
     const norm = JSON.stringify(outbound);
-    const key = `${version}|${binId}|${isEndpoint ? 'ep' : 'ob'}|${crypto.createHash('sha1').update(norm).digest('hex')}`;
+    const key = `${identity}|${isEndpoint ? 'ep' : 'ob'}|${crypto.createHash('sha1').update(norm).digest('hex')}`;
     const cached = this.probeCache.get(key);
     if (cached) return cached;
 

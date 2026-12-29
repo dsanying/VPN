@@ -12,8 +12,27 @@ const languageFor = (input?: string | null): SupportedLanguage | undefined => {
   const base = input?.toLowerCase().split('-')[0];
   return base === 'zh' ? 'zh-CN' : base === 'en' ? 'en-US' : undefined;
 };
+export function resolveRendererLanguage(
+  choice?: string | null,
+  systemLanguages?: readonly string[] | null
+): SupportedLanguage | undefined {
+  if (!choice) return undefined;
+  if (choice === 'auto') {
+    for (const raw of systemLanguages ?? []) {
+      const language = languageFor(raw);
+      if (language) return language;
+    }
+    return undefined;
+  }
+  return languageFor(choice);
+}
 export function detectLanguage(): SupportedLanguage {
   if (typeof window === 'undefined') return 'zh-CN';
+  const injected = resolveRendererLanguage(
+    window.electron?.languageChoice,
+    window.electron?.systemLanguages
+  );
+  if (injected) return injected;
   let preference: string | null = null;
   try {
     preference = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
@@ -26,6 +45,20 @@ export function detectLanguage(): SupportedLanguage {
     languageFor(document.documentElement.lang) ??
     'zh-CN'
   );
+}
+let syncingLanguage = false;
+export function isLanguageSyncActive(): boolean {
+  return syncingLanguage;
+}
+/** Apply config.language without echoing the resolved language back into the stored choice ('auto'). */
+export function applyConfigLanguage(choice?: string | null): void {
+  if (typeof window === 'undefined' || !choice) return;
+  const target = resolveRendererLanguage(choice, window.electron?.systemLanguages);
+  if (!target || languageFor(i18n.resolvedLanguage ?? i18n.language) === target) return;
+  syncingLanguage = true;
+  void i18n.changeLanguage(target).finally(() => {
+    syncingLanguage = false;
+  });
 }
 export function syncDocumentLanguage(language?: string): void {
   if (typeof document !== 'undefined')

@@ -590,7 +590,8 @@ export class HelperManager implements IPrivilegedHelper {
           token,
           resourceManager.getProtectedCoreDir(),
           staged.helperSha256,
-          staged.coreSha256
+          staged.coreSha256,
+          staged.pinsSha256
         );
         result = await this.runRootScript('shadowvpn-helper-install.sh', script);
       } finally {
@@ -886,7 +887,8 @@ export class HelperManager implements IPrivilegedHelper {
     token: string,
     coreDir: string,
     helperSha256: string,
-    coreSha256: string
+    coreSha256: string,
+    pinsSha256: string
   ): string {
     // plist 在 JS 侧完整成形（含转义），脚本用「带引号 heredoc」原样写出，避免 shell 二次展开。
     const plist = `<?xml version="1.0" encoding="UTF-8"?>
@@ -918,6 +920,7 @@ PLIST=${shq(PLIST_PATH)}
 # 在修改已安装服务前校验临时资源，避免用户目录权限或文件变化留下半安装状态。
 test "$(/usr/bin/shasum -a 256 "$SRC" | /usr/bin/awk '{print $1}')" = ${shq(helperSha256)}
 test "$(/usr/bin/shasum -a 256 ${shq(bundledSingbox)} | /usr/bin/awk '{print $1}')" = ${shq(coreSha256)}
+test "$(/usr/bin/shasum -a 256 ${shq(pinsSource)} | /usr/bin/awk '{print $1}')" = ${shq(pinsSha256)}
 mkdir -p /Library/PrivilegedHelperTools "$SUPPORT"
 # 关键：umask 077 会把新建目录设成 700 → 普通用户 app 无法穿越该目录连接 socket(EACCES)。
 # 目录必须 755 可穿越（socket 内部仍靠 token 鉴权 + token 文件 600 保护）。

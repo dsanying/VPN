@@ -1414,6 +1414,53 @@ async function cleanupResources(): Promise<void> {
   return cleanupPromise;
 }
 
+async function restoreSystemProxyAndDns(): Promise<void> {
+  // 清理系统代理设置（marker 门控：仅关 暗影VPN 自己设置的系统代理；TUN 模式 / 用户自配的企业/第三方
+  // 代理无 marker → 不动，符合通用-E「仅 暗影VPN 自己设置的才被强关」不变量。跨会话残留由 marker 兜）。
+  try {
+    const proxyStatus = await systemProxyManager?.getProxyStatus();
+    const marker = SystemProxyBase.readMarker();
+    if (marker && proxyStatus && isSystemProxyOwnedByMarker(proxyStatus, marker)) {
+      logManager?.addLog('info', 'Disabling system proxy...', 'Main');
+      await systemProxyManager.disableProxy();
+      logManager?.addLog('info', 'System proxy disabled', 'Main');
+    } else if (marker) {
+      // 当前代理不是我们（用户已改走第三方本地代理等）→ 只清失效 marker，绝不动系统设置；
+      // 同时避免后续 syncCleanupOnExit 仅凭 marker 存在就同步强关用户代理。
+      SystemProxyBase.clearMarkerFile();
+    }
+  } catch (error) {
+    // 系统代理清理失败不应阻止应用退出
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logManager?.addLog('warn', `Failed to disable system proxy: ${errorMessage}`, 'Main');
+    console.warn('Failed to disable system proxy:', error);
+  }
+
+  // 还原系统 DNS（marker 门控：仅还原本应用接管过的；非 TUN / 无接管无 marker → 不动）。
+  // 与系统代理同级：跨会话残留由启动期 marker 恢复兜，正常退出由此还原。
+  try {
+    if (systemDnsManager?.hasMarker()) {
+      logManager.addLog('info', 'Restoring system DNS...', 'Main');
+      await systemDnsManager.restoreDns();
+      logManager.addLog('info', 'System DNS restored', 'Main');
+    }
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logManager?.addLog('warn', `Failed to restore system DNS: ${errorMessage}`, 'Main');
+  }
+}
+
+/** 安装更新前只拆网络代理与系统代理/DNS，不销毁统计、更新、自动切换等常驻服务：
+ * 安装失败后应用仍可继续正常运行，不会留下一个「代理已停、后台服务全死」的残躯。 */
+async function prepareForUpdateInstall(): Promise<void> {
+  if (proxyManager) {
+    logManager.addLog('info', 'Tearing down proxy for update install...', 'Main');
+    await proxyManager.teardownForQuit();
+    logManager.addLog('info', 'Proxy torn down', 'Main');
+  }
+  await restoreSystemProxyAndDns();
+}
+
 async function runCleanup(): Promise<void> {
   try {
     await enterpriseService?.disconnect();
@@ -1435,39 +1482,7 @@ async function runCleanup(): Promise<void> {
       logManager.addLog('info', 'Proxy torn down', 'Main');
     }
 
-    // 2. 清理系统代理设置（marker 门控：仅关 暗影VPN 自己设置的系统代理；TUN 模式 / 用户自配的企业/第三方
-    //    代理无 marker → 不动，符合通用-E「仅 暗影VPN 自己设置的才被强关」不变量。跨会话残留由 marker 兜）。
-    try {
-      const proxyStatus = await systemProxyManager?.getProxyStatus();
-      const marker = SystemProxyBase.readMarker();
-      if (marker && proxyStatus && isSystemProxyOwnedByMarker(proxyStatus, marker)) {
-        logManager?.addLog('info', 'Disabling system proxy...', 'Main');
-        await systemProxyManager.disableProxy();
-        logManager?.addLog('info', 'System proxy disabled', 'Main');
-      } else if (marker) {
-        // 当前代理不是我们（用户已改走第三方本地代理等）→ 只清失效 marker，绝不动系统设置；
-        // 同时避免后续 syncCleanupOnExit 仅凭 marker 存在就同步强关用户代理。
-        SystemProxyBase.clearMarkerFile();
-      }
-    } catch (error) {
-      // 系统代理清理失败不应阻止应用退出
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      logManager?.addLog('warn', `Failed to disable system proxy: ${errorMessage}`, 'Main');
-      console.warn('Failed to disable system proxy:', error);
-    }
-
-    // 2.5 还原系统 DNS（marker 门控：仅还原本应用接管过的；非 TUN / 无接管无 marker → 不动）。
-    //     与系统代理同级：跨会话残留由启动期 marker 恢复兜，正常退出由此还原。
-    try {
-      if (systemDnsManager?.hasMarker()) {
-        logManager.addLog('info', 'Restoring system DNS...', 'Main');
-        await systemDnsManager.restoreDns();
-        logManager.addLog('info', 'System DNS restored', 'Main');
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      logManager?.addLog('warn', `Failed to restore system DNS: ${errorMessage}`, 'Main');
-    }
+    await restoreSystemProxyAndDns();
 
     logManager?.addLog('info', 'Resource cleanup completed', 'Main');
   } catch (error) {
@@ -2570,10 +2585,8 @@ if (gotTheLock) {
 
     // 注册更新处理器（窗口引用已由 createWindow() 内的刷新逻辑设置，此处无需重复）
     setUpdateService(updateService);
-    // 设置更新前的清理回调，确保在安装更新前停止代理进程
-    // 更新流程用非终态的 runCleanup（不消耗退出管线的一次性清理 promise）：安装失败 app 续命后，
-    // 后续真正退出仍能完整拆除代理；安装成功则 app.exit 直接退，runCleanup 已先行清理。
-    updateService.setCleanupCallback(runCleanup);
+    // 安装更新前只拆代理与系统代理/DNS，不销毁常驻服务：安装失败 app 续命后仍可继续运行。
+    updateService.setCleanupCallback(prepareForUpdateInstall);
     // 更新重启状态恢复：退出前记录代理运行态（须在 runCleanup 停代理之前取态），重启后 startup-tasks 消费恢复。
     updateService.setUpdateRestartCapture(
       () => ({ proxyRunning: !!proxyManager?.getStatus().running }),

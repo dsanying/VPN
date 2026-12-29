@@ -61,7 +61,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByText('错误', { exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByLabel('selected filters')).toHaveText('a,b');
-    await page.locator('.ant-select').getByRole('button', { name: 'Clear' }).click();
+    await page.locator('.ant-select').getByRole('button', { name: /^(?:Clear|清除)$/ }).click();
     await expect(page.getByLabel('selected filters')).toHaveText('');
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await page.getByRole('dialog').locator('.client-help').focus();

@@ -373,9 +373,11 @@ WantedBy=multi-user.target
     if (!pinsTmp) {
       fs.writeFileSync(pinsPath, corePinsJson(CORE_DIR), { mode: 0o600, flag: 'wx' });
     }
+    const pinsSha256 = sha256File(pinsPath);
     return `#!/bin/sh
 set -e
 trap 'rm -f ${shq(pinsPath)}' EXIT
+test "$(sha256sum ${shq(pinsPath)} | awk '{print $1}')" = ${shq(pinsSha256)}
 install -D -o root -g root -m 0755 ${shq(srcBinary)} ${shq(HELPER_DEST)}
 install -D -o root -g root -m 0644 ${shq(pinsPath)} ${shq(PINS_FILE)}
 mkdir -p ${shq(CORE_DIR)}

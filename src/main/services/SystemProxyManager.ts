@@ -215,6 +215,13 @@ export abstract class SystemProxyBase implements ISystemProxyManager {
     bypassList?: string[]
   ): Promise<void>;
   abstract disableProxy(): Promise<void>;
+  /** 启动期崩溃恢复的新进程没有内存快照，从持久化 marker 取回用户原始设置再恢复。 */
+  protected hydrateOriginalSettingsFromMarker(): void {
+    if (this.originalSettings) return;
+    const original = SystemProxyBase.readMarker()?.originalSettings;
+    if (original) this.originalSettings = original;
+  }
+
   abstract disableProxySync(): void;
   abstract getProxyStatus(): Promise<SystemProxyStatus>;
 }
@@ -355,6 +362,7 @@ export class WindowsSystemProxy extends SystemProxyBase {
 
   async disableProxy(): Promise<void> {
     this.log('info', '正在禁用 Windows 系统代理');
+    this.hydrateOriginalSettingsFromMarker();
 
     // 禁用代理时务必清除 QUIC 阻断规则
     await execAsync(
@@ -684,6 +692,7 @@ export class MacOSSystemProxy extends SystemProxyBase {
    */
   async disableProxy(): Promise<void> {
     this.log('info', '正在禁用 macOS 系统代理');
+    this.hydrateOriginalSettingsFromMarker();
 
     try {
       if (this.originalSettings) {
@@ -1001,6 +1010,7 @@ export class LinuxSystemProxy extends SystemProxyBase {
 
   async disableProxy(): Promise<void> {
     this.log('info', '正在禁用 Linux 系统代理');
+    this.hydrateOriginalSettingsFromMarker();
     try {
       // 三平台对称：原仅置 mode=none 丢弃 originalSettings，用户原始代理配置永久丢失
       //（Win/macOS disableProxy 都 restoreProxySettings）。有原始快照（manual + host:port）→ 恢复；否则置 none。

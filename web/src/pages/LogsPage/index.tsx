@@ -130,6 +130,9 @@ export default function LogsPage() {
                 notifyActionSuccess('clear');
               } catch (e) {
                 fetching.current = false;
+                const backlog = buffered.current;
+                buffered.current = [];
+                if (backlog.length) setLogs((old) => mergeLogEntries(old, backlog));
                 setLoading(false);
                 notifyActionFailed('clear', e);
               }

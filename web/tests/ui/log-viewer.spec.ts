@@ -197,12 +197,12 @@ test('日志级别和实际来源可组合多选，清空选择恢复所有日�
   await page
     .locator('.ant-select')
     .first()
-    .getByRole('button', { name: 'Clear', exact: true })
+    .getByRole('button', { name: /^(?:Clear|清除)$/ })
     .click();
   await page
     .locator('.ant-select')
     .nth(1)
-    .getByRole('button', { name: 'Clear', exact: true })
+    .getByRole('button', { name: /^(?:Clear|清除)$/ })
     .click();
   await expect(viewer).toContainText('fatal-log');
   await expect(viewer).toContainText('sync-log');

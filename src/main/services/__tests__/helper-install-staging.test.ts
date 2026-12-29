@@ -21,6 +21,8 @@ describe('提权助手资源暂存', () => {
     expect(fs.readFileSync(staged.helper, 'utf8')).toBe('helper');
     expect(staged.helperSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(staged.coreSha256).not.toBe(staged.helperSha256);
+    expect(staged.pinsSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(staged.pinsSha256).not.toBe(staged.coreSha256);
     staged.dispose();
     expect(fs.existsSync(staged.directory)).toBe(false);
   });
