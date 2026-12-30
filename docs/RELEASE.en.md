@@ -40,7 +40,7 @@ This document describes how to ship a new ShadowVPN release. The single trigger 
 4. **CI builds and publishes automatically**
 
    On a `v*` tag push, `release.yml`:
-   - runs `npm run package:<platform>` in parallel on `windows-2022` / `macos-15` / `ubuntu-latest` (ubuntu covers both Linux desktop and Android);
+   - runs `npm run package:<platform>` in parallel on `windows-2022` / `macos-26` / `ubuntu-latest` (ubuntu covers both Linux desktop and Android);
    - fetches the core and dashboard at build time (see "Build-time external artifacts"); on macOS it also packs both the arm64 and x64 `.app` into DMGs; Linux produces AppImage + deb and verifies the shipped artifact under Xvfb;
    - collects each platform's artifacts, generates Release Notes, and creates the GitHub Release via `softprops/action-gh-release`, uploading all installers.
 
