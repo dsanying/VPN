@@ -36,7 +36,7 @@ jobs:
         include:
           - os: windows-2022
             platform: win
-          - os: macos-26
+          - os: macos-latest
             platform: mac
 
     env:
