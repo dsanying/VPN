@@ -108,6 +108,7 @@ describe('LinuxSystemProxy 跨平台一致性（R6 High/Medium）+ 注入收口�
     execMock.mockReset();
     execFileMock.mockReset();
     execFileSyncMock.mockReset();
+    fs.mkdirSync(path.dirname(MARKER_PATH), { recursive: true });
     clearMarkerFile();
   });
   afterEach(() => {
