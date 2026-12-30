@@ -311,7 +311,7 @@ describe('PlatformPrivilegeService.ensureCapabilities script staging', () => {
       process.getuid = originalGetuid;
     }
     expect(capturedPath).not.toBe(path.join(TMP, 'shadowvpn-linux-tun-setup.sh'));
-    if (process.platform !== 'win32') expect(dirMode).toBe(0o700);
+    if (REAL_PLATFORM !== 'win32') expect(dirMode).toBe(0o700);
     expect(content).toContain('shadowvpn-linux-tun-setup-ok');
     expect(fsSync.existsSync(path.dirname(capturedPath))).toBe(false);
   });
